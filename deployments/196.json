@@ -1,0 +1,14 @@
+{
+  "chainId": 196,
+  "compiler": "0.8.28+commit.7893614a.Emscripten.clang",
+  "handler": {
+    "address": "0xae9be5b357df07bbb5081cfc8326f606dee7c66d",
+    "tx": "0x6ddb8493fb946f4b5f78f2df8e9b6f79dadfe729d91e11b1a8111608af9d4b34",
+    "block": 79936693
+  },
+  "countersign": {
+    "address": "0x6107ade0c3179612f175a7c323131b4d1afe3a05",
+    "tx": "0xe66a39f6b29e67c47bf72ae5940f6b7b72e24b302adb409cbb65846431b78be9",
+    "block": 79936695
+  }
+}

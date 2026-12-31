@@ -1,0 +1,92 @@
+// Works out what a Safe transaction really does, from its bytes alone. Text supplied by whoever proposed it is never used.
+// Anything not fully understood is reported as `blocked`, and the phone then offers no approve button.
+import { decodeFunctionData, encodeFunctionData, getAddress, hexToBigInt, hexToNumber, maxUint256, parseAbi, size, slice, zeroAddress } from 'viem';
+
+export const TOKENS = { '0x779Ded0c9e1022225f8E0630b35a9b54bE713736': { symbol: 'USDT0', decimals: 6 } };
+/** Only these may be called with delegatecall, and only to run a list of ordinary calls. */
+export const MULTISENDS = ['0x9641d764fc13c8B624c04430C7356C1C7C8102e2', '0x40A2aCCbd92BCA938b02010E17A5b8929b49130D'].map((a) => getAddress(a));
+const MAX_ACTIONS = 200;
+
+const token = parseAbi(['function transfer(address to,uint256 amount)', 'function approve(address spender,uint256 amount)', 'function transferFrom(address from,address to,uint256 amount)', 'function increaseAllowance(address spender,uint256 amount)']);
+const safeAbi = parseAbi([
+  'function addOwnerWithThreshold(address owner,uint256 threshold)', 'function removeOwner(address prev,address owner,uint256 threshold)', 'function swapOwner(address prev,address oldOwner,address newOwner)',
+  'function changeThreshold(uint256 threshold)', 'function setGuard(address guard)', 'function setFallbackHandler(address handler)', 'function enableModule(address module)', 'function disableModule(address prev,address module)',
+]);
+const multi = parseAbi(['function multiSend(bytes transactions)']);
+
+/** Decodes only if re-encoding gives the same bytes back, so nothing can hide in padding or trailing data. */
+function exact(abi, data) {
+  try {
+    const d = decodeFunctionData({ abi, data });
+    return encodeFunctionData({ abi, functionName: d.functionName, args: d.args }).toLowerCase() === data.toLowerCase() ? d : null;
+  } catch { return null; }
+}
+
+function splitMultiSend(bytes) {
+  const out = [];
+  let i = 0;
+  const total = size(bytes);
+  while (i < total) {
+    if (total - i < 85) throw new Error('short');
+    const op = hexToNumber(slice(bytes, i, i + 1)), len = Number(hexToBigInt(slice(bytes, i + 53, i + 85)));
+    if (!Number.isSafeInteger(len) || i + 85 + len > total) throw new Error('short');
+    out.push({ operation: op, to: getAddress(slice(bytes, i + 1, i + 21)), value: hexToBigInt(slice(bytes, i + 21, i + 53)), data: len ? slice(bytes, i + 85, i + 85 + len) : '0x' });
+    if (out.length > MAX_ACTIONS) throw new Error('long');
+    i += 85 + len;
+  }
+  if (!out.length) throw new Error('empty');
+  return out;
+}
+
+/**
+ * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null } `extra` lets the contract adapter name its own calls.
+ * @returns { actions, blocked } blocked is null or a reason: 'refund' | 'delegatecall' | 'batch' | 'unknown'
+ */
+export function describe(tx, ctx) {
+  const safe = getAddress(ctx.safe), actions = [];
+  // A refund pays whoever submits the transaction out of the Safe. baseGas alone moves nothing while gasPrice is zero.
+  if (tx.gasPrice !== 0n) return { actions, blocked: 'refund' };
+  let calls = [tx];
+  if (tx.operation === 1) {
+    if (!MULTISENDS.includes(tx.to) || tx.value !== 0n) return { actions, blocked: 'delegatecall' };
+    const d = exact(multi, tx.data);
+    if (!d) return { actions, blocked: 'batch' };
+    try { calls = splitMultiSend(d.args[0]); } catch { return { actions, blocked: 'batch' }; }
+    if (calls.some((c) => c.operation !== 0)) return { actions, blocked: 'delegatecall' };
+  }
+  for (const c of calls) actions.push(one(c, safe, ctx.extra));
+  return { actions, blocked: actions.some((a) => a.kind === 'unknown') ? 'unknown' : null };
+}
+
+function one({ to, value, data }, safe, extra) {
+  const unknown = { kind: 'unknown', to, value, selector: data.slice(0, 10), bytes: size(data) };
+  const own = extra?.({ to, value, data });
+  if (own) return own;
+  if (data === '0x') return to === safe && value === 0n ? { kind: 'cancel' } : { kind: 'send', to, amount: value, token: { symbol: 'OKB', decimals: 18, address: null } };
+  if (value !== 0n) return unknown;
+  if (to === safe) {
+    const d = exact(safeAbi, data);
+    if (!d) return unknown;
+    const [a, b, c] = d.args;
+    switch (d.functionName) {
+      case 'addOwnerWithThreshold': return { kind: 'addOwner', owner: a, threshold: b };
+      case 'removeOwner': return { kind: 'removeOwner', owner: b, threshold: c };
+      case 'swapOwner': return { kind: 'swapOwner', owner: b, newOwner: c };
+      case 'changeThreshold': return { kind: 'threshold', threshold: a };
+      case 'setGuard': return a === zeroAddress ? { kind: 'removeGuard' } : { kind: 'setGuard', guard: a };
+      case 'setFallbackHandler': return { kind: 'setHandler', handler: a };
+      case 'enableModule': return { kind: 'enableModule', module: a };
+      default: return { kind: 'disableModule', module: b };
+    }
+  }
+  const known = TOKENS[to];
+  if (!known) return unknown;
+  const t = { ...known, address: to }, d = exact(token, data);
+  if (!d) return unknown;
+  if (d.functionName === 'transfer') return { kind: 'send', to: d.args[0], amount: d.args[1], token: t };
+  if (d.functionName === 'transferFrom') return { kind: 'pull', from: d.args[0], to: d.args[1], amount: d.args[2], token: t };
+  return { kind: 'allow', spender: d.args[0], amount: d.args[1], unlimited: d.args[1] >= maxUint256 / 2n, token: t };
+}
+
+/** Actions that change who controls the Safe rather than pay someone. The phone shows these as a warning, not as a payment. */
+export const isControl = (a) => !['send', 'cancel'].includes(a.kind);

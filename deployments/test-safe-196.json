@@ -1,0 +1,16 @@
+{
+  "chainId": 196,
+  "safe": "0x0fd93e1e27B2599207726e59456E13b76645c4da",
+  "guard": "0x6107ADE0C3179612F175A7c323131B4d1afE3a05",
+  "tx": {
+    "Create the Safe (2 of 2)": "0x767f1dad8bce6a4764cefe0baa79fe1ee68905008c8e4496e255f20e44f8a93e",
+    "Put 0.00001 OKB in": "0xa54a68203f24a28cf5d749478dde6cf7652535c865ea246379909cdfafa25972",
+    "Register the approval keys": "0x925a82c9328700cd172bd412e8d61029f761551c6d1d25d7c8cd7e4d1bf2df15",
+    "Turn on Countersign": "0x47e48b1832b2869b1986b9f689b9f2cce29189592f4b92eea5c607723889b69c",
+    "THEFT: both owner signatures, no approval": "0xc1048b2172fb9bf9cbdb6b70497c4782fa993e0b07e4185bf3fec289acdcd51e",
+    "Approve with ML-DSA-65": "0x28336a25f6bcc0c835647172151cfa9ae4d43da6323744d6a569896589718411",
+    "Pay": "0xca682fdbbf370412d64967a9ceab565badd018f49f70e852b22d88dbcb91fd11",
+    "Approve with the paper key (SLH-DSA)": "0xc1abe7f44a10e3f9b885d7cd9884bf64c8119475de397f187a8feed59a735a9a",
+    "Pay again": "0x2d388332b022dacdffb57592d6664af67972d7d4785ddda0878f1cb1f6d4557f"
+  }
+}

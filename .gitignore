@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.key
+.test-safe*.json
+# working notes and experiments
+.claude/
+spike/
+CHIEN-LUOC.md
+5-NGUOI-DUNG.md

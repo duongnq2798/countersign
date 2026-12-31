@@ -1,0 +1,87 @@
+// A private copy of X Layer for developing the apps. Reads come from the live chain; anything "sent" is only remembered here
+// and replayed before each read, against the real Safe, token and post-quantum verifiers. Nothing ever leaves this computer
+// except eth_call. Also stands in for Safe's transaction service. Test keys are made at start and live in memory.
+import http from 'node:http';
+import { concat, decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionData, encodeFunctionResult, getAddress, getContractAddress, keccak256, pad, parseAbi, parseTransaction, recoverTransactionAddress, toHex, zeroAddress, zeroHash } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { compile, inputFor } from './compile.mjs';
+import { safeTxHash, parseTx } from '../core/safe-tx.js';
+
+const LIVE = 'https://rpc.xlayer.tech', PORT = Number(process.env.PORT || 8545), FACTORY = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', SINGLETON = '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762', DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', EP = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
+const DRIVER = '0xd0000000000000000000000000000000000000aa', PEEK = '0xd0000000000000000000000000000000000000ab', GASLESS = '0xd000000000000000000000000000000000004337';
+const live = async (method, params) => {
+  for (let i = 0; ; i++) {
+    try { const d = await fetch(LIVE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(20000) }).then((r) => r.json()); if ('result' in d) return d.result; if (i > 3 || !/rate|limit|busy/i.test(d.error.message)) throw Object.assign(new Error(d.error.message), { final: true }); } catch (e) { if (e.final || i > 3) throw e; }
+    await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+  }
+};
+const c = compile({ ...inputFor('contracts/v2/Countersign.sol', 'contracts/v2/CountersignGasless.sol', 'contracts/sim/Driver.sol') });
+const patch = (d, value) => { let h = d.object; for (const r of Object.values(d.immutableReferences).flat()) h = h.slice(0, r.start * 2) + pad(value).slice(2) + h.slice((r.start + r.length) * 2); return '0x' + h; };
+const from = '0x00000000000000000000000000000000000f1234', CORE = getContractAddress({ from, nonce: 0n }), HANDLER = getContractAddress({ from: CORE, nonce: 1n });
+const coreCode = await live('eth_call', [{ from, data: '0x' + c.Countersign.evm.bytecode.object }, 'latest']);
+const owners = [1, 2, 3].map(() => generatePrivateKey()).map((k) => ({ key: k, address: privateKeyToAccount(k).address }));
+const safeAbi = parseAbi(['function setup(address[],uint256,address,bytes,address,address,uint256,address)', 'function createProxyWithNonce(address,bytes,uint256) returns (address)', 'function getStorageAt(uint256,uint256) view returns (bytes)', 'function nonce() view returns (uint256)', 'function getOwners() view returns (address[])']);
+const enc = (functionName, args = []) => encodeFunctionData({ abi: safeAbi, functionName, args });
+const create = enc('createProxyWithNonce', [SINGLETON, enc('setup', [owners.map((o) => o.address), 2n, zeroAddress, '0x', DEFAULT_HANDLER, zeroAddress, 0n, zeroAddress]), BigInt(Date.now())]);
+const SAFE = getAddress('0x' + (await live('eth_call', [{ to: FACTORY, data: create }, 'latest'])).slice(-40));
+const overrides = {
+  [DRIVER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [CORE]: { code: coreCode, nonce: '0x2' }, [HANDLER]: { code: patch(c.CountersignHandler.evm.deployedBytecode, CORE) }, [GASLESS]: { code: patch(c.CountersignGasless.evm.deployedBytecode, CORE) },
+  // calldata = address: returns its code
+  [PEEK]: { code: '0x5f3560601c80' + '3b80' + '5f5f84' + '3c5ff3' }, [SAFE]: { balance: toHex(5n * 10n ** 18n) }, [USDT0]: { stateDiff: { [keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [SAFE, 51n]))]: pad(toHex(48_250_000000n)) } },
+};
+const steps = [{ to: FACTORY, data: create }], txs = new Map(), proposals = new Map();
+async function replay(extra) {
+  const all = [...steps, ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides]);
+  const [r] = decodeAbiParameters([{ type: 'tuple[]', components: [{ name: 'ok', type: 'bool' }, { name: 'gas', type: 'uint256' }, { name: 'ret', type: 'bytes' }] }], out);
+  return r.slice(steps.length);
+}
+const read = async (to, data) => { const [r] = await replay([{ to, data }]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
+const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;bytes callData;bytes32 accountGasLimits;uint256 preVerificationGas;bytes32 gasFees;bytes paymasterAndData;bytes signature;}', 'function handleOps(Op[] ops,address beneficiary)', 'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)']);
+let height = Number(await live('eth_blockNumber', []));
+async function send({ from: sender, to, data = '0x' }) {
+  let step = { to: getAddress(to), data }, op = null;
+  if (step.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; step = { to: getAddress(op.sender), data: op.callData }; }
+  const [r] = await replay([step]), hash = keccak256(concat([toHex(Math.random()), data.slice(0, 74)]));
+  if (r.ok) steps.push(step);
+  const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
+  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), from: sender, to, logs });
+  console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', step.data.slice(0, 10), 'to', step.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
+  return hash;
+}
+const methods = {
+  dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
+  eth_chainId: async () => '0xc4', eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x')),
+  eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
+  eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),
+  eth_getBalance: async ([a]) => toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
+  eth_estimateGas: async ([t]) => { const [r] = await replay([t]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
+  eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },
+  eth_getTransactionReceipt: async ([h]) => txs.get(h) || null,
+};
+// ---- Safe's transaction service, only the parts the app uses
+async function service(req, path, body) {
+  let m;
+  if (req.method === 'POST' && (m = path.match(/^\/v1\/safes\/(0x\w+)\/multisig-transactions\/$/))) {
+    const tx = parseTx(body), hash = safeTxHash(m[1], tx);
+    if (hash !== body.contractTransactionHash) return [422, {}];
+    proposals.set(hash, { ...body, safe: getAddress(m[1]), safeTxHash: hash, nonce: Number(body.nonce), isExecuted: false, confirmations: body.signature ? [{ owner: body.sender, signature: body.signature }] : [] });
+    return [201, {}];
+  }
+  if (req.method === 'POST' && (m = path.match(/^\/v1\/multisig-transactions\/(0x\w+)\/confirmations\/$/))) { proposals.get(m[1])?.confirmations.push({ signature: body.signature }); return [201, {}]; }
+  if ((m = path.match(/^\/v2\/multisig-transactions\/(0x\w+)\/$/))) return proposals.has(m[1]) ? [200, proposals.get(m[1])] : [404, {}];
+  if ((m = path.match(/^\/v1\/owners\/(0x\w+)\/safes\/$/))) return [200, { safes: owners.some((o) => o.address.toLowerCase() === m[1].toLowerCase()) ? [SAFE] : [] }];
+  if ((m = path.match(/^\/v2\/safes\/(0x\w+)\/multisig-transactions\/\?(.*)$/))) {
+    const q = new URLSearchParams(m[2]), now = BigInt(await read(SAFE, enc('nonce'))), done = q.get('executed') === 'true';
+    const results = [...proposals.values()].filter((p) => (BigInt(p.nonce) < now) === done && (!q.has('nonce__gte') || p.nonce >= Number(q.get('nonce__gte')))).map((p) => ({ ...p, isExecuted: done }));
+    return [200, { count: results.length, next: null, results }];
+  }
+  return [404, {}];
+}
+http.createServer(async (req, res) => {
+  res.setHeader('access-control-allow-origin', '*'); res.setHeader('access-control-allow-headers', '*'); res.setHeader('content-type', 'application/json');
+  if (req.method === 'OPTIONS') return res.end();
+  let raw = ''; for await (const x of req) raw += x;
+  const big = (_, v) => (typeof v === 'bigint' ? toHex(v) : v), body = raw ? JSON.parse(raw) : null;
+  if (req.url.startsWith('/service')) { const [code, out] = await service(req, req.url.slice(8), body).catch((e) => [500, { error: e.message }]); res.statusCode = code; return res.end(JSON.stringify(out, big)); }
+  try { res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: await (methods[body.method] ? methods[body.method](body.params || []) : live(body.method, body.params)) }, big)); } catch (e) { res.end(JSON.stringify({ jsonrpc: '2.0', id: body?.id, error: { code: e.code || -32000, message: e.message, data: e.data } })); }
+}).listen(PORT, '127.0.0.1', () => console.log(`private X Layer copy on http://127.0.0.1:${PORT}\nSafe ${SAFE}\nCountersign ${CORE}`));

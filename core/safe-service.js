@@ -1,0 +1,40 @@
+// Safe's own transaction service for X Layer. It carries proposals and owner signatures between people. It is not trusted:
+// it can hide or delay a transaction, but every field and signature it returns is recomputed here before anyone sees it.
+import { getAddress } from 'viem';
+import { BadInput, ownerSignatures, parseTx, safeTxHash } from './safe-tx.js';
+
+export const SERVICE = 'https://api.safe.global/tx-service/okb/api';
+export class ServiceDown extends Error {}
+
+async function get(path, fetcher) {
+  let r;
+  try { r = await fetcher(SERVICE + path, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/json' } }); } catch (e) { throw new ServiceDown(e.message); }
+  if (r.status === 404) return null;
+  if (!r.ok) throw new ServiceDown(`HTTP ${r.status}`);
+  try { return await r.json(); } catch { throw new ServiceDown('unreadable answer'); }
+}
+
+/** Checks one record. `owners` must come from the chain, never from the service. Throws BadInput if the record lies about its hash. */
+export async function checkRecord(safe, raw, owners, approvedBy) {
+  const tx = parseTx(raw), hash = safeTxHash(safe, tx);
+  if (getAddress(raw.safe) !== getAddress(safe)) throw new BadInput('This transaction belongs to another Safe');
+  if (String(raw.safeTxHash).toLowerCase() !== hash) throw new BadInput('The hash does not match the transaction');
+  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners, approvedBy) };
+}
+
+/** Transactions waiting at or after `nonce`. Records that fail a check are counted, not shown. */
+export async function pending(safe, nonce, owners, fetcher = fetch) {
+  const page = await get(`/v2/safes/${getAddress(safe)}/multisig-transactions/?executed=false&nonce__gte=${nonce}&ordering=nonce&limit=50`, fetcher);
+  const items = [];
+  let rejected = 0;
+  for (const raw of page?.results || []) try { items.push(await checkRecord(safe, raw, owners)); } catch { rejected++; }
+  return { items, rejected, more: !!page?.next };
+}
+
+export async function byHash(safe, hash, owners, fetcher = fetch) {
+  const raw = await get(`/v2/multisig-transactions/${hash}/`, fetcher);
+  if (!raw) return null;
+  const r = await checkRecord(safe, raw, owners);
+  if (r.hash !== hash.toLowerCase()) throw new BadInput('The service answered with another transaction');
+  return r;
+}
