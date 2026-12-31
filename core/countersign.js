@@ -19,7 +19,7 @@ export const abi = parseAbi([
   'event Enrolled(address indexed safe,address indexed policy)', 'event Protected(address indexed safe,address indexed policy)', 'event Countersigned(address indexed safe,bytes32 indexed safeTxHash,uint256 signers)', 'event Decided(address indexed safe,bytes32 indexed safeTxHash,uint256 decision,uint8 signers)',
   'event EscapeQueued(address indexed safe,address indexed newPolicy,uint256 readyAt)', 'event Vetoed(address indexed safe,uint256 vetoPowerEndsAt,uint8 signers)', 'event RuleUsed(address indexed safe,bytes32 indexed ruleId,uint256 amount)', 'event EscapeUsed(address indexed safe,address indexed newPolicy)', 'event Left(address indexed safe)',
   'event PayeeSet(address indexed safe,address indexed token,address indexed to,uint96 cap,uint8 period,uint24 lastDay)', 'event OrderSet(address indexed safe,bytes32 indexed ruleId,uint96 runs,uint8 period,uint24 lastDay)',
-  'error BadPolicy()', 'error BadRule()', 'error BadCall()', 'error NotExecuted()', 'error BadSignature()', 'error BadOwnerSignatures()', 'error Expired()', 'error Refused()', 'error NotProtected()', 'error UnknownSafe()', 'error WrongGuard()', 'error WrongHandler()', 'error ModulesPossible()', 'error AlreadyQueued()', 'error VetoPowerEnded()', 'error PostQuantumApprovalRequired()', 'error Error(string)',
+  'error BadPolicy()', 'error BadRule()', 'error BadCall()', 'error NotExecuted()', 'error BadSignature()', 'error BadOwnerSignatures()', 'error Expired()', 'error Refused()', 'error NotProtected()', 'error UnknownSafe()', 'error WrongGuard()', 'error WrongHandler()', 'error ModulesPossible()', 'error AlreadyQueued()', 'error VetoPowerEnded()', 'error AlreadyVetoed()', 'error PostQuantumApprovalRequired()', 'error Error(string)',
 ]);
 export const encode = (functionName, args = []) => encodeFunctionData({ abi, functionName, args });
 
@@ -104,6 +104,8 @@ export const removeCalls = (safe, version, handler = '0xfd0732Dc9E303f09fCEf3a73
   { to: safe, data: safeCall('setFallbackHandler', [handler]) }, ...(version === '1.5.0' ? [{ to: safe, data: safeCall('setModuleGuard', [zeroAddress]) }] : []), { to: safe, data: safeCall('setGuard', [zeroAddress]) },
 ];
 
+/** Ends a regular payment. rule is what `rules(id)` returned: [cap, used, window, lastDay, period]. */
+export const stopCall = (core, a, rule) => ({ to: core, data: a.kind === 'budget' ? encode('setPayee', [a.token, a.to, 0n, rule[4], rule[3]]) : encode('setOrder', [a.call.to, a.call.value, a.call.data, a.call.operation, 0n, rule[4], rule[3]]) });
 /** For core/decode.js: names Countersign's own calls so that a phone can show them. Unknown bytes stay unknown. */
 export const namer = (core, handler, describeBatch) => ({ to, value, data }) => {
   if (value !== 0n) return null;
@@ -131,6 +133,6 @@ export function readExit(state, escape, now) {
   const live = state.policy !== zeroAddress && escape.queuedAt > floor && now <= escape.readyAt + 7 * DAY;
   return { live, newPolicy: escape.newPolicy, readyAt: escape.readyAt, endsAt: escape.readyAt + 7 * DAY, usable: live && now >= escape.readyAt, contested, rulesFrozen: contested, vetoEndsAt: contested ? state.contestedSince + 30 * DAY : null, canVeto: !contested || now <= state.contestedSince + 30 * DAY, since: BigInt(floor), earliest: Math.max(now + 7 * DAY, state.lastJoint + 30 * DAY) };
 }
-/** Short words two people can compare aloud: the first 44 bits of the policy address hash. */
-export const fingerprint = (policy, words) => { let n = hexToBigInt(slice(keccak256(getAddress(policy)), 0, 6)) >> 4n; const out = []; for (let i = 0; i < 4; i++) { out.unshift(words[Number(n & 2047n)]); n >>= 11n; } return out; };
+/** Seven words two people can compare aloud: the first 77 bits of the policy address hash. A key set has free bytes, so with few words someone could search for a set that shows the same ones. */
+export const fingerprint = (policy, words) => { let n = hexToBigInt(slice(keccak256(getAddress(policy)), 0, 10)) >> 3n; const out = []; for (let i = 0; i < 7; i++) { out.unshift(words[Number(n & 2047n)]); n >>= 11n; } return out; };
 export const ruleId = { payee: (safe, gen, token, to) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,address d'), [safe, BigInt(gen), token, to])), order: (safe, gen, x) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,uint256 d,bytes32 e,uint8 f'), [safe, BigInt(gen), x.to, x.value, keccak256(x.data), x.operation])) };

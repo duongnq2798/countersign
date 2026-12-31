@@ -2,12 +2,14 @@
 import fs from 'node:fs';
 import { concat, createPublicClient, encodeFunctionData, getAddress, http, keccak256, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { MULTISENDS, describe, isControl } from '../core/decode.js';
+import * as C from '../core/countersign.js';
+import { MULTISENDS, describe, isControl, isStop } from '../core/decode.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
-import { fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
+import { readPayments } from '../core/payments.js';
+import { WORDS, fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
 import { BadInput, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash } from '../core/safe-tx.js';
-import { SERVICE, ServiceDown, byHash, checkRecord, pending } from '../core/safe-service.js';
+import { SERVICE, ServiceDown, byHash, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
 
 let bad = 0, n = 0;
 const is = (label, ok, extra = '') => { n++; if (!ok) bad++; console.log(`${ok ? 'pass' : 'FAIL'}  ${label} ${ok ? '' : extra}`); };
@@ -43,7 +45,7 @@ is('on-chain approval is encoded for the Safe', (await ownerSignatures(h, [], [A
 for (const v of ['-1', '1.5', '0x10', '', ' 1', 1.5, 2 ** 60, null, (2n ** 256n).toString()]) await throws(`value ${JSON.stringify(v)} is refused`, () => parseTx({ ...raw, value: v }), BadInput);
 
 // --- decoding
-const t = parseAbi(['function transfer(address,uint256)', 'function approve(address,uint256)', 'function setGuard(address)', 'function enableModule(address)', 'function multiSend(bytes)', 'function swapOwner(address,address,address)']);
+const t = parseAbi(['function transfer(address,uint256)', 'function approve(address,uint256)', 'function setGuard(address)', 'function enableModule(address)', 'function multiSend(bytes)', 'function swapOwner(address,address,address)', 'function transferFrom(address,address,uint256)', 'function addOwnerWithThreshold(address,uint256)', 'function removeOwner(address,address,uint256)']);
 const enc = (functionName, args) => encodeFunctionData({ abi: t, functionName, args });
 const d = (x) => describe(plainTx({ nonce: 1n, ...x }), { safe: SAFE });
 const pay = enc('transfer', [A, 250_000000n]);
@@ -70,6 +72,51 @@ is('a huge length is blocked', batch(part(USDT0, pay, 0n, '0x00', 2n ** 255n)).b
 is('one unknown call blocks the whole batch', batch(part(USDT0, pay), part(B, '0x12345678')).blocked === 'unknown');
 is('a batch called normally is blocked', d({ to: MULTISENDS[0], data: enc('multiSend', [part(USDT0, pay)]) }).blocked === 'unknown');
 is('MultiSend addresses hold code on X Layer', (await Promise.all(MULTISENDS.map((address) => pub.getCode({ address })))).every((c) => c?.length > 2));
+
+r = batch(part(USDT0, enc('approve', [SAFE, 500n])), part(USDT0, enc('transferFrom', [SAFE, A, 500n])));
+is('money pulled out of the Safe itself is shown as a payment', !r.blocked && r.actions[1].kind === 'send' && r.actions[1].to === A && r.actions[1].amount === 500n && r.actions[1].token.symbol === 'USDT0');
+r = d({ to: USDT0, data: enc('transferFrom', [B, A, 5n]) }); is('money moved between others names both sides', r.actions[0].kind === 'pull' && r.actions[0].from === B && r.actions[0].to === A);
+is('owner changes carry the new threshold', d({ to: SAFE, data: enc('addOwnerWithThreshold', [B, 1n]) }).actions[0].threshold === 1n && d({ to: SAFE, data: enc('removeOwner', [A, B, 1n]) }).actions[0].threshold === 1n);
+r = d({ to: SAFE, data: enc('swapOwner', [A, SAFE, B]) }); is('an owner swap names who leaves', r.actions[0].owner === getAddress(SAFE) && r.actions[0].newOwner === B);
+r = describe({ ...plainTx({ to: USDT0, data: pay, nonce: 1n }), safeTxGas: 1n }, { safe: SAFE }); is('a payment that may fail in silence is blocked, but still listed', r.blocked === 'gas' && r.actions[0].kind === 'send');
+is('an unknown call stays unknown when it also sets safeTxGas', describe({ ...plainTx({ to: B, data: pay, nonce: 1n }), safeTxGas: 1n }, { safe: SAFE }).blocked === 'unknown');
+
+// --- regular payments: stopping one
+const CORE = getAddress(pad('0xc0de', { size: 20 })), see = (call) => describe(plainTx({ nonce: 1n, ...call }), { safe: SAFE, extra: C.namer(CORE, A, (x) => describe({ ...x, gasPrice: 0n }, { safe: SAFE })) }).actions[0];
+const payroll = C.batch([{ to: USDT0, data: pay }, { to: B, value: 3n }]), budget = see({ to: CORE, data: C.encode('setPayee', [USDT0, A, 9n, 1, 30000]) }), order = see({ to: CORE, data: C.encode('setOrder', [payroll.to, 0n, payroll.data, 1, 1n, 2, 30000]) });
+is('a budget and a standing list are not a stop, and are readable without safeTxGas', !isStop(budget) && !isStop(order) && order.inner.blocked === null && order.inner.actions.length === 2);
+const noBudget = see(C.stopCall(CORE, budget, [9n, 0n, 1, 30000, 1])), noOrder = see(C.stopCall(CORE, order, [1n, 0n, 1, 30000, 2]));
+is('stopping a budget names the same payee', isStop(noBudget) && noBudget.to === A && noBudget.token === USDT0);
+is('stopping a list names the same list', isStop(noOrder) && C.ruleId.order(SAFE, 0, noOrder.call) === C.ruleId.order(SAFE, 0, order.call));
+
+// --- lists of payments, as people type them
+const read = (text, lang, token = 'USDT0') => { const x = readPayments(text, token, lang); return [x.rows.map((y) => y.amount).join(), x.bad.join(), x.vague.join()].join('|'); };
+is('comma, tab, semicolon and space all work', read(`${A}, 1\n${A}\t2\n${A};3\n${A} 4.5`) === '1000000,2000000,3000000,4500000||');
+is('names around a payment are ignored', read(`An Nguyen, ${A}, 1 USDT0`) === '1000000||');
+is('a heading is skipped, also one that says USDT0', read(`Name, Address, Amount USDT0\n${A}, 1`) === '1000000||' && read(`\nAddress, Amount\n${A}, 1`) === '1000000||');
+is('a first line with a name and an amount is not a heading', read(`An, 5\n${A}, 1`) === '1000000|1|');
+is('an address without 0x is noticed', read(`${A.slice(2)}, 5\n${A}, 1`) === '1000000|1|' && read(`${A.slice(2)}, ${A}, 1`) === '|1|');
+is('two addresses in one line are noticed, also a damaged one', read(`${A}, ${B}, 1`) === '|1|' && read(`${A}, 0x22, 1`) === '|1|');
+is('two amounts are noticed, however they are written', ['1,200.50', '1.200,50', '1.200.000 5', '-1', '0', '1.0000001'].every((x) => read(`${A}, ${x}`) === '|1|'));
+is('a sign or unit glued to a grouped number never pays a part of it', ['$1,200.50', '"$1,200.50"', '€1,200', 'US$1,200', 'USD1,200', '1,200USDT0', '1,200đ', '2 500đ', '1.200,50đ', '$100'].every((x) => ['en', 'vi'].every((l) => read(`${A}, ${x}`, l) === '|1|')));
+is('a name with a number in it is still only a name', read(`Shop2, ${A}, 5 USDT0`) === '5000000||');
+is('a mistyped address is noticed', read('0x779Ded0c9e1022225f8E0630b35a9b54bE713737, 1') === '|1|');
+is('1.200 is asked about in Vietnamese only', read(`${A}, 1.200`, 'vi') === '||1' && read(`${A}, 1.200`, 'en') === '1200000||');
+is('clear amounts pass in Vietnamese', read(`${A}, 1200\n${A}, 1.2\n${A}, 0.125\n${A}, 1200.500\n${A}, 1200.50`, 'vi') === '1200000000,1200000,125000,1200500000,1200500000||');
+is('OKB keeps 18 decimals', read(`${A}, 0.000000000000000001`, 'en', 'OKB') === '1||');
+
+// --- numbers and check words
+const waits = (...l) => l.map((nonce) => ({ tx: { nonce } }));
+is('a far-away number does not push new payments away', firstFree(5n, waits(1000000n)) === 5n && firstFree(5n, waits(5n, 6n, 8n, 6n, 1000000n)) === 7n && firstFree(5n, []) === 5n);
+{ // 50 junk proposals on number 5 fill the first page; 6 and 7 are taken on the next one
+  const at = (nonce, i) => { const r = { ...raw, nonce: String(nonce), value: String(i), confirmations: [] }; return { ...r, safeTxHash: safeTxHash(SAFE, parseTx(r)) }; };
+  const list = [...Array.from({ length: 50 }, (_, i) => at(5, i)), at(6, 1), at(7, 1)];
+  const serve = async (url) => { const from = Number(new URL(url).searchParams.get('nonce__gte')), l = list.filter((r) => Number(r.nonce) >= from); return Response.json({ results: l.slice(0, 50), next: l.length > 50 ? 'x' : null }); };
+  is('a crowd on one number does not hide the numbers taken after it', (await nextFree(SAFE, 5n, owners, serve)) === 8n);
+}
+const seven = C.fingerprint(A, WORDS), bits = BigInt(keccak256(A)) >> 179n;
+is('seven check words carry the first 77 bits', seven.length === 7 && seven.reduce((v, w) => (v << 11n) | BigInt(WORDS.indexOf(w)), 0n) === bits);
+is('check words do not depend on letter case, and differ between key sets', C.fingerprint(SAFE.toLowerCase(), WORDS).join() === C.fingerprint(getAddress(SAFE), WORDS).join() && C.fingerprint(B, WORDS).join() !== seven.join());
 
 // --- paper key
 const root = newRoot(), words = toWords(root), key = paperKey(root.slice());

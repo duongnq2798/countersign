@@ -40,6 +40,12 @@ await K.run('stored approvals, refusals, ranks',[...await on(),
  ['ok','paper approval still stands',S,await K.exec(pay,3n)],
  ['ok','stored approval with expiry',G,g('approve',[S,[K.hash(pay,4n)],P.proof('Transaction',K.hash(pay,4n),[a,b],Number(T0+3600n))])],K.at(T0+3601n),[PQ,'it expires',S,await K.exec(pay,4n)]])}
 
+{const h=K.hash(pay,1n),pr=(w,u)=>g('approve',[S,[h],P.proof('Transaction',h,w,Number(u))]),until=u=>['ok','approved until day '+(u-T0)/D,G,g('decision',[S,h]),r=>(BigInt(r)&(2n**48n-1n))===u],short=pr(paper,T0+D),long=pr(paper,T0+30n*D);
+await K.run('review: an older approval cannot shorten a newer one',[...await on(),['ok','phones approve for 40 days',G,pr([a,b],T0+40n*D)],['ok','paper replaces it, 1 day',G,short],until(T0+D),['ok','paper again, 30 days',G,long],until(T0+30n*D),
+ ['ok','ATTACK stranger replays the 1-day paper approval',G,short],until(T0+30n*D),K.at(T0+2n*D),['ok','owners pay on day 2',S,await K.exec(pay,1n)]]);
+await K.run('review: paper approvals can still be renewed and refused',[...await on(),['ok','paper, 1 day',G,short],K.at(T0+2n*D),['ok','expired: phones may approve',G,pr([a,b],T0+5n*D)],until(T0+5n*D),['ok','paper, 30 days',G,long],until(T0+30n*D),
+ ['ok','paper refuses',G,g('refuse',[S,h,P.proof('Refuse',h,paper)])],[PQ,'blocked',S,await K.exec(pay,1n)],['Refused','ATTACK replay the paper approval',G,long]])}
+
 const q=(s,p=Z)=>K.esc(p,s);const vet=(P0,fl,w)=>g('veto',[S,P0.proof('Veto',V.pad(hex(fl)),w)]);
 await K.run('escape: thief holds ALL owner keys',[...await on(),K.at(T0+D),
  ['BadOwnerSignatures','ATTACK one owner starts the clock',G,await K.esc(Z,T0,[E[0]])],['BadPolicy','ATTACK queue unenrolled policy',G,await K.esc(THIEF,T0)],

@@ -67,6 +67,7 @@ The contract tests are read-only calls against live X Layer state, using the rea
 
 - **Not audited.** Use small amounts.
 - An approver who approves a bad payment is not protected. The approving device has to show what the payment does.
+- **Someone must watch the Safe.** A thief with enough owner keys can announce an exit. If nobody objects or sends an approved payment before it takes effect, they can remove Countersign and take the funds.
 - Token allowances given before setup are outside any Safe guard.
 - On Safe 1.3.0 and 1.4.1, a module planted before setup cannot be seen on-chain.
 - X Layer itself, and the ordinary owner keys, still use classical signatures. Countersign adds a post-quantum factor on top.

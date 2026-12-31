@@ -50,6 +50,7 @@ flowchart LR
 |---|---|---|
 | Every owner key | pay inside rules you approved; announce an exit, which waits at least 7 days, and at least 30 days after your last approved transaction | pay anything else, remove the guard, change keys, add a rule, enable a module, sign for USDT0 |
 | One phone of several | refuse payments; object to an exit | approve. The paper key overrules its refusals |
+| Every owner key and one phone of several | object once to start the 30-day clock, let it run out, then announce an exit nobody can object to | do this if the team sends one approved transaction, or changes keys, within those 30 days |
 | The only phone, or the paper key | refuse; object to an exit, for 30 days from the first objection | pay, without the owners |
 | Owners and enough approvers | everything | |
 | The Safe service, or a link they sent you | hide or delay payments | change what the phone shows or signs |
@@ -72,6 +73,8 @@ flowchart LR
 - X Layer itself, and the owners' keys, still use classical signatures. A quantum attacker who controls the chain is out of scope.
 - Someone has to notice an exit. The alert service helps, but it is one more thing that can fail; check the Safety page.
 - If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
+- While owners wait for an exit, they should sign no other payment, not even one inside a budget. A hostile approver can approve it, and an approved payment cancels the exit.
+- After an objection your team did not make, send one approved transaction or change keys within 30 days.
 - A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer and Safe's service.
 
 ## Tests
@@ -86,5 +89,5 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/mutants.mjs` | Breaks one defence at a time and fails if the suites do not notice |
 | `test/v2/core-match.mjs` | What the app builds is what the contract accepts |
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
-| `test/alerts.mjs` | The alert service: no missed, repeated or leaked alerts |
+| `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `web/test/journey.js` | The real screens, on a private copy of X Layer |

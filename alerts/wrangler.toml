@@ -1,9 +1,30 @@
+# To run this, from the alerts folder:
+# 1. Talk to @BotFather on Telegram, create a bot and keep its token.
+# 2. wrangler d1 create countersign-alerts, then put the id in database_id below.
+#    wrangler d1 execute countersign-alerts --remote --file schema.sql
+# 3. Fill in CORE, HANDLER and APP. Add a random ending to `name`: anyone who knows the address can use up the account's
+#    100,000 free requests a day. Do not publish the address, and use a Cloudflare account that runs nothing else.
+# 4. wrangler secret put TELEGRAM_TOKEN, wrangler secret put TELEGRAM_SECRET (a long random text of letters and digits), wrangler deploy
+# 5. Call Telegram's setWebhook with url = https://<worker address>/telegram, secret_token = TELEGRAM_SECRET,
+#    allowed_updates = ["message"].
+# 6. Point an uptime monitor at https://<worker address>/health. 503 means people may not be hearing about something.
+#
+# Built for the Workers Free plan: 10 ms CPU and 50 outside requests a run, 100,000 D1 row writes and 5 million row reads a
+# day. Free gives no promise about CPU. If the dashboard shows "exceededCpu", move to Workers Paid.
 name = "countersign-alerts"
 main = "worker.js"
 compatibility_date = "2026-11-01"
 
+# Each line is a run of its own, so that payments can never take exit alerts down. worker.js knows them by this exact text.
 [triggers]
-crons = ["* * * * *"]
+crons = [
+  "* * * * *",    # exits
+  "*/2 * * * *",  # waiting payments
+  "17 3 * * *",   # cleaning
+]
+
+[observability]
+enabled = true
 
 [vars]
 RPC = "https://rpc.xlayer.tech"

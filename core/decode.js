@@ -40,7 +40,7 @@ function splitMultiSend(bytes) {
 
 /**
  * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null } `extra` lets the contract adapter name its own calls.
- * @returns { actions, blocked } blocked is null or a reason: 'refund' | 'delegatecall' | 'batch' | 'unknown'
+ * @returns { actions, blocked } blocked is null or a reason: 'refund' | 'delegatecall' | 'batch' | 'unknown' | 'gas'
  */
 export function describe(tx, ctx) {
   const safe = getAddress(ctx.safe), actions = [];
@@ -57,7 +57,8 @@ export function describe(tx, ctx) {
     if (calls.some((c) => c.operation !== 0)) return { actions, blocked: 'delegatecall' };
   }
   for (const c of calls) actions.push(one(c, safe, ctx.extra));
-  return { actions, blocked: actions.some((a) => a.kind === 'unknown') ? 'unknown' : null };
+  // With safeTxGas set, a Safe reports a failed payment as done. The actions are still listed, for reading history.
+  return { actions, blocked: actions.some((a) => a.kind === 'unknown') ? 'unknown' : (tx.safeTxGas ?? 0n) !== 0n ? 'gas' : null };
 }
 
 function one({ to, value, data }, safe, extra) {
@@ -86,9 +87,12 @@ function one({ to, value, data }, safe, extra) {
   const t = { ...known, address: to }, d = exact(token, data);
   if (!d) return unknown;
   if (d.functionName === 'transfer') return { kind: 'send', to: d.args[0], amount: d.args[1], token: t };
-  if (d.functionName === 'transferFrom') return { kind: 'pull', from: d.args[0], to: d.args[1], amount: d.args[2], token: t };
+  // Out of the Safe itself (after it allowed itself to spend) this is an ordinary payment, whatever the function is called.
+  if (d.functionName === 'transferFrom') return d.args[0] === safe ? { kind: 'send', to: d.args[1], amount: d.args[2], token: t } : { kind: 'pull', from: d.args[0], to: d.args[1], amount: d.args[2], token: t };
   return { kind: 'allow', spender: d.args[0], amount: d.args[1], unlimited: d.args[1] >= maxUint256 / 2n, token: t };
 }
 
 /** Actions that change who controls the Safe rather than pay someone. The phone shows these as a warning, not as a payment. */
 export const isControl = (a) => !['send', 'cancel'].includes(a.kind);
+/** Ends a regular payment: a budget of zero, or a standing list that may run zero times. */
+export const isStop = (a) => (a.kind === 'budget' && a.cap === 0n) || (a.kind === 'order' && a.runs === 0n);

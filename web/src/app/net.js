@@ -5,7 +5,7 @@ import live from './addresses.json';
 import { NetworkError } from '../chain.js';
 import * as C from '../../../core/countersign.js';
 import { freeSucceeded, sendFree } from '../../../core/gasless.js';
-import { SERVICE, byHash, pending } from '../../../core/safe-service.js';
+import { SERVICE, ServiceDown, byHash, nextFree, pending } from '../../../core/safe-service.js';
 import { safeTxHash } from '../../../core/safe-tx.js';
 
 // Only a development build can be pointed at the private test chain.
@@ -54,7 +54,8 @@ export async function readMany(list) {
 }
 const policies = new Map();
 export async function loadPolicy(address) {
-  if (!policies.has(address)) policies.set(address, C.readPolicy(net.core, address, await rpc('eth_getCode', [address, 'latest'])));
+  // Only a key set that was found is remembered: a node one block behind may not have it yet.
+  if (!policies.has(address)) { const p = C.readPolicy(net.core, address, await rpc('eth_getCode', [address, 'latest'])); if (!p) return null; policies.set(address, p); }
   return policies.get(address);
 }
 /** Everything the screens show about a Safe. Null when the address is not a Safe. */
@@ -65,20 +66,23 @@ export async function loadSafe(address) {
     [safeAbi, USDT0, 'balanceOf', [safe]], [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('vetoedAt')]);
   if (!owners || threshold === null || nonce === null) return null;
   if (time === null || state === null || level === null || escape === null || vetoed === null) throw new NetworkError('incomplete answer');
-  const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), a = (w) => getAddress(`0x${w.slice(-40)}`);
+  const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), policy = st.policy === zeroAddress ? null : await loadPolicy(st.policy), a = (w) => getAddress(`0x${w.slice(-40)}`);
+  if (!policy && st.policy !== zeroAddress) throw new NetworkError('keys not readable yet');
   return {
     address: safe, version, threshold: Number(threshold), owners: [...owners], nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), usdt, okb, now, state: st, level: Number(level), generation: st.generation,
-    on: Number(level) > 0, policy: st.policy === zeroAddress ? null : await loadPolicy(st.policy), exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, now),
+    on: Number(level) > 0, policy, exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, now),
   };
 }
 const svcFetch = (url, o) => fetch(url.replace(SERVICE, net.service), o);
 export const loadPending = (safe) => pending(safe.address, safe.nonce, safe.owners, svcFetch);
+/** The number for a new proposal, read afresh, because the screen's own list can be 15 seconds old. */
+export async function freeNumber(safe) { const [nonce] = await readMany([[safeAbi, safe.address, 'nonce']]); if (nonce === null) throw new NetworkError('incomplete answer'); return nextFree(safe.address, nonce, safe.owners, svcFetch); }
 export const loadOne = (safe, hash) => byHash(safe.address, hash, safe.owners, svcFetch);
 export async function safesOf(owner) { const r = await svcFetch(`${SERVICE}/v1/owners/${getAddress(owner)}/safes/`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); return (await r.json()).safes.map((x) => getAddress(x)); }
 /** Executed transactions that touched Countersign, newest first: the app finds standing rules in them and reads each from the chain. */
 export async function ruleHistory(safe) { const r = await svcFetch(`${SERVICE}/v2/safes/${safe.address}/multisig-transactions/?executed=true&ordering=-nonce&limit=100`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); return (await r.json()).results; }
 
-const post = async (path, body) => { const r = await svcFetch(SERVICE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); };
+const post = async (path, body) => { const r = await svcFetch(SERVICE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }).catch((e) => { throw new ServiceDown(e.message); }); if (!r.ok) throw new ServiceDown(`HTTP ${r.status}`); };
 export const propose = (safe, tx, sender, signature) => post(`/v1/safes/${safe.address}/multisig-transactions/`, { ...Object.fromEntries(Object.entries(tx).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v])), safe: safe.address, contractTransactionHash: safeTxHash(safe.address, tx), sender, signature, origin: 'Countersign' });
 export const confirmTx = (hash, signature) => post(`/v1/multisig-transactions/${hash}/confirmations/`, { signature });
 
@@ -98,7 +102,7 @@ export async function deliver(to, data, wallet, onStage = () => {}) {
   if (net.gasless) try {
     const gas = BigInt(await rpc('eth_estimateGas', [{ to: net.gasless, data: inner }]));
     onStage('sending'); hash = await sendFree(rpc, net.gasless, inner, (gas * 13n) / 10n); free = true;
-  } catch (e) { if (e instanceof Reverted) throw e; console.warn('free route:', e.message); }
+  } catch (e) { console.warn('free route:', e.message); } // also when it reverts: the call itself was just checked, and this route serves only protected Safes
   if (!hash) { if (!wallet) throw new Error('needs wallet'); onStage('wallet'); hash = await wallet.send(to, data); }
   onStage('waiting');
   for (let i = 0; i < 60; i++) {

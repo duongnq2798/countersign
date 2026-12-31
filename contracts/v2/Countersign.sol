@@ -190,6 +190,7 @@ contract Countersign {
     error ModulesPossible();
     error AlreadyQueued();
     error VetoPowerEnded();
+    error AlreadyVetoed();
     error PostQuantumApprovalRequired();
 
     // ------------------------------------------------------------------ policy
@@ -284,15 +285,18 @@ contract Countersign {
         for (uint256 i; i < hashes.length; ++i) {
             uint256 d = _decision(policy, gen, hashes[i]);
             if (_isNo(d, paper)) revert Refused();
-            // A phone may not touch a live paper approval, and replaying an older phone approval cannot shorten a newer one.
-            if (!paper && uint48(d) >= (d & BY_PAPER != 0 ? block.timestamp : until)) continue;
+            // A phone may not touch a live paper approval. Replaying an older approval of the same kind cannot shorten a
+            // newer one.
+            bool stored = d & BY_PAPER != 0; // by paper
+            if ((stored || !paper) && uint48(d) >= (stored && !paper ? block.timestamp : until)) continue;
             d = (d & (NO_PHONE | NO_PAPER)) | until | (paper ? BY_PAPER : 0) | gen << GENERATION;
             decisions[policy][hashes[i]] = d;
             emit Decided(safe, hashes[i], d, uint8(proof[0]));
         }
     }
 
-    /// @notice Refuse a transaction or message for good. One key is enough. A phone cannot refuse what paper approves.
+    /// @notice Refuse to approve a transaction or message, for good. One key is enough. A phone cannot refuse what paper
+    /// approves. This does not stop a payment that fits a live rule: owners can still send it. Remove the rule or veto.
     function refuse(address safe, bytes32 hash, bytes calldata proof) external {
         (address policy, uint256 gen) = _policy(safe);
         (bool paper,) = _verify(safe, policy, gen, Action.Refuse, hash, proof, false);
@@ -340,8 +344,12 @@ contract Countersign {
         } else {
             s.contestedSince = uint32(block.timestamp > s.lastJoint ? block.timestamp : s.lastJoint + 1);
         }
-        _verify(safe, s.policy, s.generation, Action.Veto, bytes32(_floor(safe, s)), proof, false);
-        vetoedAt[safe] = block.timestamp;
+        // Every veto moves the floor it was signed for, even within one second, so nobody can send the same one again.
+        // The floor never runs further ahead than one second.
+        uint256 since = _floor(safe, s);
+        if (since > block.timestamp) revert AlreadyVetoed();
+        _verify(safe, s.policy, s.generation, Action.Veto, bytes32(since), proof, false);
+        vetoedAt[safe] = block.timestamp > since ? block.timestamp : since + 1;
         state[safe] = s;
         emit Vetoed(safe, s.contestedSince + VETO_LIFE, uint8(proof[0]));
     }
@@ -436,7 +444,8 @@ contract Countersign {
         }
 
         if (_approved(s.policy, s.generation, h)) {
-            state[msg.sender].lastJoint = uint32(block.timestamp); // also voids a queued escape
+            // Voids a queued escape and ends a freeze, also when the veto came in this very second.
+            (state[msg.sender].lastJoint, state[msg.sender].contestedSince) = (uint32(block.timestamp), 0);
             return;
         }
         // Without approval: no refunds, and safeTxGas = 0 so a failing inner call reverts everything.

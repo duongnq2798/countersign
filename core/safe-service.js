@@ -31,6 +31,20 @@ export async function pending(safe, nonce, owners, fetcher = fetch) {
   return { items, rejected, more: !!page?.next };
 }
 
+/** The first number nobody waits on. Not "highest plus one": a single owner key could then push every new payment out of reach. */
+export function firstFree(nonce, items) { const used = new Set(items.map((i) => i.tx.nonce)); let n = nonce; while (used.has(n)) n++; return n; }
+/** The same, read from the service. It lists 50 at a time in order, so a full page is only trusted up to its last number. */
+export async function nextFree(safe, nonce, owners, fetcher = fetch) {
+  let n = nonce;
+  for (let page = 0; page < 5; page++) {
+    const { items, more } = await pending(safe, n, owners, fetcher);
+    const last = items.reduce((m, i) => (i.tx.nonce > m ? i.tx.nonce : m), n);
+    n = firstFree(n, items);
+    if (!more || n < last) break;
+  }
+  return n;
+}
+
 export async function byHash(safe, hash, owners, fetcher = fetch) {
   const raw = await get(`/v2/multisig-transactions/${hash}/`, fetcher);
   if (!raw) return null;
