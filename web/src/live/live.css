@@ -11,3 +11,5 @@
 @media(max-width:760px){.live-page header .back{order:0}.txs li a{grid-template-columns:1fr}.txs i,.txs u{text-align:left}}
 @media(prefers-reduced-motion:reduce){.wait i{animation:none}}
 .own.quiet{background:var(--up2);color:var(--ink)}
+.live-page .held b{font-size:38px}.live-page .o-main .big{font-size:clamp(40px,4.2vw,56px)}.live-page .intro h1{font-size:clamp(34px,5.6vw,72px)}.txs .no{color:inherit}
+@media(max-width:620px){.live-page .held b{font-size:28px}.live-page .o-main .big{font-size:31px}.live-page header .back{padding-right:0}}

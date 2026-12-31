@@ -1,0 +1,68 @@
+# Design research for the Countersign site
+
+Written on 31 December 2026, before the redesign. It records what we looked at, what we took and what we left out.
+
+## Where the project stood
+
+- **Stack.** React 19, Vite 8, motion 15, plain CSS with custom properties. Two fonts, both self-hosted. A strict content security policy: scripts only from the site itself, no frames, no media. Three pages: the site, the app and the mainnet demo.
+- **Strongest asset.** A demo that is not a video. The visitor holds both owner keys and robs a Safe. Every answer comes from an X Layer node running the real contracts.
+- **Strongest image.** A payment order on security paper, with ink signatures, a third line and a rubber stamp. No other product in this field looks like it.
+- **What held it back.**
+  - The proof, the explanation and the prices were three rows of equal cards, the layout every generated page has.
+  - More than a dozen text sizes, several of them too close together to read as a hierarchy.
+  - Both signatures were drawn at the same moment, so it looked like one machine and not two people.
+  - The page ended on a price list, not on the visitor's own Safe.
+  - One button, "Protect this Safe", had almost no contrast on its card.
+
+## Repositories
+
+Nothing from these repositories was installed. We read their documentation and source and used the ideas with what the project already has.
+
+### Worth integrating as rules
+
+| Repository | What we use |
+|---|---|
+| [emilkowalski/skills](https://github.com/emilkowalski/skills) | Durations and curves as tokens; one lead per moment; reduced motion means gentler, not none |
+| [anthropics/skills](https://github.com/anthropics/skills), frontend-design | Open with the most characteristic thing the product has; one name per action from start to end |
+
+### Techniques worth adapting
+
+| Repository | What we take from it |
+|---|---|
+| [lochie/torph](https://github.com/lochie/torph) | The timing of its stamp: fast fall, a hard stop, then rest. The paper shakes at the moment of contact |
+| [rough-stuff/rough-notation](https://github.com/rough-stuff/rough-notation) | Hand-drawn pen marks, used rarely and only on facts, as fixed SVG paths |
+| [codrops/LineHoverStyles](https://github.com/codrops/LineHoverStyles) | A line that is drawn under text links |
+| [enesozturk/dimensional-drawing](https://github.com/enesozturk/dimensional-drawing) | Explaining by annotating the real object |
+| [Leonxlnx/cinetic](https://github.com/Leonxlnx/cinetic) | One object that survives every scene: the payment order |
+| [heygen-com/hyperframes](https://github.com/heygen-com/hyperframes) | Cause, pause, result |
+| [pbakaus/impeccable](https://github.com/pbakaus/impeccable) | One authored moment per page |
+| [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill) | Sections that follow from one another |
+| [Nutlope/hallmark](https://github.com/Nutlope/hallmark) | One print texture and a budget for it; no two neighbouring sections with the same composition |
+
+### Worth studying
+
+| Repository | Why only that |
+|---|---|
+| [codrops/OnScrollTypographyAnimations](https://github.com/codrops/OnScrollTypographyAnimations) | Shows how scale alone can carry a section. Its scroll effects need GSAP |
+| [greensock/gsap-skills](https://github.com/greensock/gsap-skills) | Good vocabulary. A second animation library would add weight for things motion already does |
+| [kaankiziltug/logo-design-skill](https://github.com/kaankiziltug/logo-design-skill) | Used as a check of the mark: its stroke was too thin at small sizes |
+| [VoltAgent/awesome-design-md](https://github.com/VoltAgent/awesome-design-md) | Confirms giving each colour one job |
+
+### Left out
+
+| Repository | Why |
+|---|---|
+| [Ephibbs/flowtoken](https://github.com/Ephibbs/flowtoken) | For streamed chat text, which this page does not have |
+| [WinterCore/react-text-transition](https://github.com/WinterCore/react-text-transition) | motion already does this |
+| [tameemsafi/typewriterjs](https://github.com/tameemsafi/typewriterjs) | Typed text makes people wait to read |
+| [codrops/ScrollBlurTypography](https://github.com/codrops/ScrollBlurTypography) | Blurred headings hurt reading, and it bundles GSAP |
+| [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Its suggestions for crypto and security are the look we want to avoid |
+
+We also looked at the first screens of linear.app, stripe.com, family.co, 1password.com and safe.global. All of them show one headline, one or two buttons and little else. None lets a visitor do the thing itself.
+
+## Constraints we kept
+
+- No new dependency.
+- No effect may invent an answer. The stamp waits until both signatures are written, about a second. If X Layer is slower than that, the page says it is waiting.
+- Nothing on the page that is not true today, unless it is labelled as coming.
+- Nothing takes over scrolling.
