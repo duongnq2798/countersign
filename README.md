@@ -13,15 +13,15 @@ Whoever collects enough owner keys, by theft today or with a quantum computer la
 
 No admin, no upgrade switch, no charge beyond X Layer's own network fee. If every post-quantum key is lost, the owners can leave after a public wait of 7 to 30 days. [Security model](docs/SECURITY.md).
 
-[![A stolen payment order, signed with both owner keys, stamped Refused because the third signature is missing](web/public/preview.png)](https://countersign-pq.vercel.app)
+[![A stolen payment order, signed with both owner keys, stamped Refused because the third signature is missing](web/public/preview.png)](https://countersignpq.com)
 
-**[Rob a Safe in your browser](https://countersign-pq.vercel.app)**, then **[do it for real on X Layer mainnet](https://countersign-pq.vercel.app/live.html)**. No wallet needed for either.
+**[Rob a Safe in your browser](https://countersignpq.com)**, then **[do it for real on X Layer mainnet](https://countersignpq.com/live.html)**. No wallet needed for either.
 
 ## For judges
 
-**Steal it yourself, on mainnet.** [This page](https://countersign-pq.vercel.app/live.html) gives you a new Safe with money in it and both of its owner keys. You try to rob it, X Layer refuses, then you approve a payment with a post-quantum signature. It takes about half a minute, every step is a transaction you can open, and we pay the fees.
+**Steal it yourself, on mainnet.** [This page](https://countersignpq.com/live.html) gives you a new Safe with money in it and both of its owner keys. You try to rob it, X Layer refuses, then you approve a payment with a post-quantum signature. It takes about half a minute, every step is a transaction you can open, and we pay the fees.
 
-**See a Safe with a history.** [Open our own test Safe in the app](https://countersign-pq.vercel.app/app.html#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history). Its history shows a theft that X Layer refused although it had enough owner signatures, then payments approved with ML-DSA-65 and with SLH-DSA. Every line links to its transaction.
+**See a Safe with a history.** [Open our own test Safe in the app](https://countersignpq.com/app.html#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history). Its history shows a theft that X Layer refused although it had enough owner signatures, then payments approved with ML-DSA-65 and with SLH-DSA. Every line links to its transaction.
 
 **Check it.** Node.js 20.19 or newer, no key, nothing is sent, under a minute:
 
@@ -34,7 +34,7 @@ It proves that the live contracts come from this source, that X Layer's post-qua
 
 | Criterion | What to look at |
 |---|---|
-| Commercial use | Teams keep their Safe, address and signers, so there is nothing to migrate. [Planned prices](https://countersign-pq.vercel.app/#plans): 0 USDT for one Safe, 49 USDT a month for a team that wants alerts and payroll history, from 299 USDT a month for a treasury with many Safes. One Safe works today; the other two are planned |
+| Commercial use | Teams keep their Safe, address and signers, so there is nothing to migrate. [Planned prices](https://countersignpq.com/#plans): 0 USDT for one Safe, 49 USDT a month for a team that wants alerts and payroll history, from 299 USDT a month for a treasury with many Safes. One Safe works today; the other two are planned |
 | Users and on-chain activity | The activity above is our own test Safe. We count no users until people outside the team protect a Safe of their own, and will list only those who agree |
 | Post-quantum integration | Both X Layer precompiles, OKX's own SDK, unchanged, for every signature, OKX post-quantum accounts as approvers, and owners who took OKX's upgrade. The last two are tested in simulation, not yet with a released OKX Wallet |
 | Completeness | Live contracts with verified source, app, and the tests under [Run it](#run-it) |
