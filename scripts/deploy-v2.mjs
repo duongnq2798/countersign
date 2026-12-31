@@ -39,10 +39,12 @@ if (!send) { console.log('Dry run only. Nothing was sent.'); process.exit(0); }
 if (balance < (cost * 3n) / 2n) throw new Error('Balance too low. Keep at least one and a half times the estimated cost.');
 
 const wallet = createWalletClient({ account, chain, transport: http(process.env.XLAYER_RPC) });
+// One node may not have the block yet that another one already announced.
+const receipt = async (hash) => { for (let i = 0; ; i++) try { return await pub.waitForTransactionReceipt({ hash }); } catch (e) { if (i > 20) throw e; await new Promise((r) => setTimeout(r, 1500)); } };
 async function deploy(name, data) {
   const hash = await wallet.sendTransaction({ data });
   console.log(`${name}: ${hash}`);
-  const r = await pub.waitForTransactionReceipt({ hash });
+  const r = await receipt(hash);
   if (r.status !== 'success' || !r.contractAddress) throw new Error(`${name} failed`);
   return { address: getAddress(r.contractAddress), tx: hash, block: Number(r.blockNumber) };
 }
@@ -52,5 +54,5 @@ fs.writeFileSync(file, JSON.stringify(d, null, 2) + '\n');
 fs.writeFileSync(new URL('deployments/v2-verify-input.json', root), JSON.stringify(input));
 await prove(d);
 const app = new URL('web/src/app/addresses.json', root), old = JSON.parse(fs.readFileSync(app, 'utf8'));
-fs.writeFileSync(app, JSON.stringify({ ...old, core: core.address, handler: handler.address, gasless: free.address }) + '\n');
+fs.writeFileSync(app, JSON.stringify({ ...old, core: core.address, handler: handler.address }) + '\n');
 console.log('Saved to deployments/ and to the app.');

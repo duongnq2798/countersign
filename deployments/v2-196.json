@@ -1,0 +1,18 @@
+{
+  "chainId": 196,
+  "version": 2,
+  "compiler": "0.8.28+commit.7893614a.Emscripten.clang",
+  "countersign": {
+    "address": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
+    "tx": "0xd0c43d2008d075c02c25464e737a664752a61bba332b8cc8551dae1510ee47ae",
+    "block": 79948042
+  },
+  "handler": {
+    "address": "0x580751f25640C985474ee3162886DD9979C93562"
+  },
+  "gasless": {
+    "address": "0xD7C4989cE3b5Fb737cef87b8AF6934De7f00eec7",
+    "tx": "0xadc7891875aa23da332b2bdd79f517c3b33fb87c62152144602bee08b8a77187",
+    "block": 79948044
+  }
+}

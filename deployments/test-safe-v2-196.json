@@ -1,0 +1,54 @@
+{
+  "chainId": 196,
+  "safe": "0x0fd93e1e27B2599207726e59456E13b76645c4da",
+  "countersign": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
+  "note": "Our own test Safe, not a user’s.",
+  "steps": {
+    "Put 0.00001 OKB in": {
+      "tx": "0x36e09988d0b4e40aed99ace34100383b3cf4ca4cb372c3d07c53403134ee5b8d",
+      "gas": 27329,
+      "fee": "0.000000546580027329"
+    },
+    "Publish the approval keys for version 2": {
+      "tx": "0x93e46a8a74ba78c6d01654e49631a14946083bc53c4e8c194b12310630f10ccd",
+      "gas": 723810,
+      "fee": "0.00001447620072381"
+    },
+    "Version 1 approves the move": {
+      "tx": "0x7da1da65368366b03ae7c0b5b74469ae1d1e07ff6432c154759b0cfeaaecc7f5",
+      "gas": 155910,
+      "fee": "0.00000311820015591"
+    },
+    "Move from version 1 to version 2": {
+      "tx": "0x0ed3ad48d6ba7338c522fb3ac4fc4fb014a62a51aefa24da8683c281975b315a",
+      "gas": 154082,
+      "fee": "0.000003081640154082"
+    },
+    "THEFT: both owner signatures, no approval": {
+      "tx": "0xb264f2212e6e5d8a1ce5e80bf8a6e155fbfe0fd88df41c59de020bbd33a239a9",
+      "gas": 81693,
+      "fee": "0.000001633860081693"
+    },
+    "Approve with ML-DSA-65 and pay, one transaction": {
+      "tx": "0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630",
+      "gas": 167510,
+      "fee": "0.00000335020016751"
+    },
+    "Approve with SLH-DSA (paper key) and pay, one transaction": {
+      "tx": "0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2",
+      "gas": 348910,
+      "fee": "0.00000697820034891"
+    },
+    "Approve a weekly budget with ML-DSA-65": {
+      "tx": "0xc9c4333cf59e0e339f77530048a58ed2ecdb5b2034adea58f0548b326c517c8c",
+      "gas": 188293,
+      "fee": "0.000003765860188293"
+    },
+    "Pay inside the budget, no new approval": {
+      "tx": "0xdcd7c355ccdc835604698a0f1c73ee364f987b4e15d4fd79cb1b73d82d40d6d8",
+      "gas": 95181,
+      "fee": "0.000001903620095181"
+    }
+  },
+  "firstNonce": "3"
+}

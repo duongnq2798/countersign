@@ -55,13 +55,15 @@ async function send({ from: sender, to, data = '0x' }) {
   console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', step.data.slice(0, 10), 'to', step.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
   return hash;
 }
+const funded = new Set();
 const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x')),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
   eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),
-  eth_getBalance: async ([a]) => toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
+  dev_fund: async ([a]) => { funded.add(a.toLowerCase()); return true; }, eth_getTransactionCount: async () => '0x0',
+  eth_getBalance: async ([a]) => funded.has(a.toLowerCase()) ? toHex(2n * 10n ** 14n) : toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
   eth_estimateGas: async ([t]) => { const [r] = await replay([t]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
   eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },
   eth_getTransactionReceipt: async ([h]) => txs.get(h) || null,

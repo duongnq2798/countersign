@@ -32,7 +32,8 @@ flowchart LR
 
 - **Countersign** is the Safe's guard and, on Safe 1.5.0, its module guard. It has no owner, no upgrade path and no pause.
 - **CountersignHandler** answers ERC-1271 questions. A signed message counts only with owners and an approver together. Without this, owner keys alone could move USDT0 by signature, without any Safe transaction.
-- **CountersignGasless** lets anyone submit through X Layer's zero-fee route. It has no authority: it can do only what a stranger could do directly.
+- **CountersignGasless** was built to submit through X Layer's zero-fee route. It has no authority: it can do only what a stranger could do directly. On 31 December 2026 X Layer's public nodes refused our zero-price transactions, although its whitelist contract allows them, so the app does not use it.
+- **The fee purse** is an ordinary key in the browser that holds a little OKB for fees, so a phone needs no wallet. It is stored unencrypted. Whoever steals it gets that OKB and no power over the Safe.
 - **The app** holds the phone key. The Safe service, links and the alert service are treated as untrusted: every hash and signature is recomputed on the device.
 
 ## What a phone signs

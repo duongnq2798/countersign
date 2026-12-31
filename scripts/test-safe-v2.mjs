@@ -66,6 +66,8 @@ if (!live) {
 }
 
 const rpc = (method, p) => pub.request({ method, params: p }), save = () => fs.writeFileSync(outFile, JSON.stringify(log, null, 2) + '\n'), run = parseAbi(['function run(address safe,bytes call_)']);
+// One node may not have the block yet that another one already announced.
+const receipt = async (hash) => { for (let i = 0; ; i++) try { return await pub.waitForTransactionReceipt({ hash }); } catch (e) { if (i > 20) throw e; await new Promise((r) => setTimeout(r, 1500)); } };
 for (const s of steps) {
   if (log.steps[s.name] || (s.done && (await s.done()))) { console.log(`skip  ${s.name} (already done)`); continue; }
   const req = { account, to: s.to, data: s.data, value: s.value || 0n };
@@ -73,7 +75,7 @@ for (const s of steps) {
   let hash, free = false;
   if (!s.paid && !s.value) try { const inner = s.to === CORE ? s.data : encodeFunctionData({ abi: run, functionName: 'run', args: [safe, s.data] }), g = await pub.estimateGas({ to: FREE, data: inner }); hash = await sendFree(rpc, FREE, inner, (g * 13n) / 10n); free = true; } catch (e) { console.log(`      zero-fee route declined: ${(e.shortMessage || e.message).slice(0, 120)}`); }
   if (!hash) { const gas = s.refused ? 250_000n : ((await pub.estimateGas(req)) * 12n) / 10n; if ((await pub.getBalance({ address: account.address })) < gas * gasPrice + req.value) throw new Error(`Not enough OKB for: ${s.name}`); hash = await wallet.sendTransaction({ ...req, gas }); }
-  const r = await pub.waitForTransactionReceipt({ hash }), ok = r.status === (s.refused ? 'reverted' : 'success') && (!free || freeSucceeded(r));
+  const r = await receipt(hash), ok = r.status === (s.refused ? 'reverted' : 'success') && (!free || freeSucceeded(r));
   console.log(`${ok ? 'pass' : 'FAIL'}  ${s.name}: ${s.refused ? 'refused' : r.status}, ${r.gasUsed} gas${free ? ', zero fee' : ''}, ${hash}`);
   if (!ok) throw new Error('Unexpected result. Nothing more was sent.');
   log.steps[s.name] = { tx: hash, gas: Number(r.gasUsed), fee: formatEther(r.gasUsed * r.effectiveGasPrice) }; save();

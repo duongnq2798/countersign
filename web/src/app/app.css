@@ -25,6 +25,7 @@
 .alarm{background:#8c1c10;border-radius:20px;padding:20px;display:grid;gap:10px}.alarm.slim{width:100%;text-align:left;margin-top:10px;font-weight:600;padding:16px 20px}.alarm .quiet{color:#fff}
 .done{text-align:center;align-items:center;padding-top:60px}
 .app dialog{border:0;border-radius:24px;background:var(--up);color:var(--ink);padding:22px;width:min(400px,calc(100vw - 32px))}.app dialog[open]{display:grid;gap:10px}.app dialog::backdrop{background:#000a}.app dialog>button:not(.quiet){display:flex;align-items:center;gap:12px;min-height:56px;padding:0 16px;border-radius:14px;background:var(--up2);text-align:left}
+.fees{text-align:left;margin-top:12px}.fees code{word-break:break-all}
 @media(max-width:560px){.words{grid-template-columns:repeat(2,1fr)}.head{grid-template-columns:1fr}.head dl{text-align:left;display:flex;gap:4px 14px;flex-wrap:wrap}.hand{flex-direction:column;align-items:flex-start}.page .acts .go{flex:1}.app .logo{font-size:0;gap:0}}
 @media(prefers-reduced-motion:reduce){.work i{animation:none}}
 article .status:empty,.aside .status:empty{min-height:0;margin:0 0 -10px}

@@ -1,10 +1,10 @@
-// The apps' only contact with the outside: X Layer, Safe's transaction service, and the free route. Both servers are
+// The apps' only contact with the outside: X Layer, and Safe's transaction service. Both servers are
 // treated as untrusted: whatever they say is recomputed or re-checked by core/ before anyone sees it.
 import { decodeErrorResult, decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, zeroAddress } from 'viem';
 import live from './addresses.json';
 import { NetworkError } from '../chain.js';
 import * as C from '../../../core/countersign.js';
-import { freeSucceeded, sendFree } from '../../../core/gasless.js';
+import { purseBalance, sendFromPurse } from './purse.js';
 import { SERVICE, ServiceDown, byHash, nextFree, pending } from '../../../core/safe-service.js';
 import { safeTxHash } from '../../../core/safe-tx.js';
 
@@ -38,7 +38,7 @@ export async function boot() {
   if (!devUrl) return;
   net.rpc = devUrl; net.service = `${devUrl}/service`;
   const d = await rpc('dev_info');
-  Object.assign(net, { core: d.core, handler: d.handler, gasless: d.gasless, dev: d });
+  Object.assign(net, { core: d.core, handler: d.handler, dev: d });
 }
 
 // ---------------------------------------------------------------------------------------------------------------- reading
@@ -87,27 +87,23 @@ export const propose = (safe, tx, sender, signature) => post(`/v1/safes/${safe.a
 export const confirmTx = (hash, signature) => post(`/v1/multisig-transactions/${hash}/confirmations/`, { signature });
 
 // ---------------------------------------------------------------------------------------------------------------- sending
-const runAbi = parseAbi(['function run(address safe,bytes call_)']);
 /** Would this call succeed right now? Throws Reverted with the contract's own reason. */
 export const preflight = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
+export const feesHere = () => purseBalance(rpc);
 /**
- * Sends a call for Countersign, or an execTransaction for a Safe. Free first; if X Layer declines, from the connected wallet.
- * @returns { hash, free }. Throws Reverted when the chain says no, or Error('needs wallet').
+ * Sends a call for Countersign, or an execTransaction for a Safe. The fee comes from this device's purse, or else from the connected wallet.
+ * @returns { hash }. Throws Reverted when the chain says no, or Error('needs wallet').
  */
 export async function deliver(to, data, wallet, onStage = () => {}) {
   onStage('checking');
   await preflight(to, data);
-  const inner = getAddress(to) === getAddress(net.core) ? data : encodeFunctionData({ abi: runAbi, functionName: 'run', args: [to, data] });
-  let hash, free = false;
-  if (net.gasless) try {
-    const gas = BigInt(await rpc('eth_estimateGas', [{ to: net.gasless, data: inner }]));
-    onStage('sending'); hash = await sendFree(rpc, net.gasless, inner, (gas * 13n) / 10n); free = true;
-  } catch (e) { console.warn('free route:', e.message); } // also when it reverts: the call itself was just checked, and this route serves only protected Safes
+  onStage('sending');
+  let hash = await sendFromPurse(rpc, to, data);
   if (!hash) { if (!wallet) throw new Error('needs wallet'); onStage('wallet'); hash = await wallet.send(to, data); }
   onStage('waiting');
   for (let i = 0; i < 60; i++) {
     const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
-    if (r) { if (r.status !== '0x1' || (free && !freeSucceeded(r))) throw new Reverted('failed on chain'); return { hash, free }; }
+    if (r) { if (r.status !== '0x1') throw new Reverted('failed on chain'); return { hash }; }
     await new Promise((x) => setTimeout(x, 1500));
   }
   throw Object.assign(new Error('unconfirmed'), { hash });
