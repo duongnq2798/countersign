@@ -1,0 +1,90 @@
+# How Countersign works, and what it does not stop
+
+This describes version 2 (`contracts/v2`). It has not been audited.
+
+## The rule
+
+Two groups of keys guard a Safe:
+
+- **Owners**: the Safe's ordinary wallet keys, with the Safe's own threshold. They use secp256k1.
+- **Approvers**: 1 to 8 phone keys (ML-DSA-65) with a threshold, and one paper key (SLH-DSA-SHA2-128s).
+
+| | Needs |
+|---|---|
+| Yes to a transaction | owners **and** (the phone threshold **or** the paper key) |
+| No to a transaction | one phone key or the paper key. A phone cannot refuse what paper approved |
+| Pay inside a rule approved earlier | owners |
+| Leave without any approver | owners, after a public wait of 7 to 30 days that any approver can object to |
+
+Together the two groups can do anything. Alone, each can only delay the other, and only for a limited time.
+
+## Parts
+
+```mermaid
+flowchart LR
+  O[Owners' wallets] -- ordinary signatures --> S[Safe transaction service]
+  S -- untrusted --> P[Phone: decodes, shows, signs]
+  P -- ML-DSA-65 proof --> C[Countersign]
+  C -- execTransaction --> SAFE[The team's Safe]
+  SAFE -- checkTransaction --> C
+  C -- verify --> X[X Layer precompiles 0x…0100 and 0x…0101]
+```
+
+- **Countersign** is the Safe's guard and, on Safe 1.5.0, its module guard. It has no owner, no upgrade path and no pause.
+- **CountersignHandler** answers ERC-1271 questions. A signed message counts only with owners and an approver together. Without this, owner keys alone could move USDT0 by signature, without any Safe transaction.
+- **CountersignGasless** lets anyone submit through X Layer's zero-fee route. It has no authority: it can do only what a stranger could do directly.
+- **The app** holds the phone key. The Safe service, links and the alert service are treated as untrusted: every hash and signature is recomputed on the device.
+
+## What a phone signs
+
+`Decision(address safe,address policy,uint32 generation,uint8 action,bytes32 subject,uint48 validUntil)` as EIP-712 data, bound to chain 196 and this contract.
+
+- `subject` is the Safe's own transaction hash, so changing one digit of a payment makes the signature useless.
+- `policy` is the address of the exact key set, derived from its content.
+- `generation` rises whenever keys change or protection is turned off. An old approval, rule or exit never comes back, even if the same keys do.
+- `validUntil` ends it. The app uses 7 days.
+
+## What an attacker can and cannot do
+
+| They have | They can | They cannot |
+|---|---|---|
+| Every owner key | pay inside rules you approved; announce an exit, which waits at least 7 days, and at least 30 days after your last approved transaction | pay anything else, remove the guard, change keys, add a rule, enable a module, sign for USDT0 |
+| One phone of several | refuse payments; object to an exit | approve. The paper key overrules its refusals |
+| The only phone, or the paper key | refuse; object to an exit, for 30 days from the first objection | pay, without the owners |
+| Owners and enough approvers | everything | |
+| The Safe service, or a link they sent you | hide or delay payments | change what the phone shows or signs |
+| The website itself | ask your phone to sign something else while you use it | take a key that is locked with a passkey while you are not using it |
+
+## Losing keys
+
+| Lost | What to do |
+|---|---|
+| A phone | Approve with the paper key and set new keys, in one transaction |
+| The paper | Approve with the phone and set new keys |
+| Both | The owners announce an exit and wait |
+| Both, and someone hostile holds one of them | The same. They can object for 30 days from their first objection, then no longer |
+
+## Known limits
+
+- An approver who approves a bad payment is not protected. The app refuses to approve anything it cannot fully explain.
+- Safe 1.3.0 and 1.4.1 do not let a guard see modules. A module hidden before setup can still move funds there. Safe 1.5.0 closes this.
+- Allowances given to other contracts before setup are not affected.
+- X Layer itself, and the owners' keys, still use classical signatures. A quantum attacker who controls the chain is out of scope.
+- Someone has to notice an exit. The alert service helps, but it is one more thing that can fail; check the Safety page.
+- If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
+- A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer and Safe's service.
+
+## Tests
+
+Every check runs the real Safe contracts and the real precompiles, in read-only calls against live X Layer state.
+
+| Suite | What it covers |
+|---|---|
+| `test/v2/attacks.mjs` | Attacks and allowed actions on Safe 1.3.0, 1.4.1, 1.5.0, and a Safe migrated between versions |
+| `test/v2/rules.mjs` | Budgets and standing orders, compared with a separate calendar model |
+| `test/v2/timing.mjs` | Exits, objections and their deadlines |
+| `test/v2/mutants.mjs` | Breaks one defence at a time and fails if the suites do not notice |
+| `test/v2/core-match.mjs` | What the app builds is what the contract accepts |
+| `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
+| `test/alerts.mjs` | The alert service: no missed, repeated or leaked alerts |
+| `web/test/journey.js` | The real screens, on a private copy of X Layer |

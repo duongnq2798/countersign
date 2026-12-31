@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useTransform } from 'motion/react';
 import { getAddress, isAddress } from 'viem';
 import contracts from './contracts.json';
+import live from './app/addresses.json';
 import { EXPLORER, short } from './chain.js';
 import { checkSafe } from './check.js';
 import { FUNDS, createDemo } from './demo.js';
@@ -175,7 +176,7 @@ function Demo({ t, lang }) {
         <div className="loot"><p>{step < 3 ? t.stolen : t.stillStolen}</p>{demo ? demo.owners.map((o) => <code key={o.address}>{keys ? o.key : `${o.key.slice(0, 14)}…${o.key.slice(-6)}`}</code>) : <code>…</code>}<p className="fine"><button type="button" aria-expanded={keys} onClick={() => setKeys(!keys)}>{keys ? t.hide : t.show}</button> {t.demoKeys}</p></div>
         <div className="log"><p>{t.log}</p>
           {log.length ? <ul>{log.map((x) => <motion.li key={x.id} initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }}><b className={x.ok ? 'yes' : 'no'}>{x.ok ? t.answers.ok : t.answers.no}</b><span>{logName(x.name)}{x.reason && <code>{x.reason}</code>}</span><i>{x.gas.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')} {t.gas}</i></motion.li>)}</ul> : <p className="fine">{t.logEmpty}</p>}
-          <p className="fine">{demo ? t.sim(demo.block.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US')) : ''}</p></div>
+          <p className="fine">{demo ? t.sim(demo.block.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-US'), live.core) : ''}</p></div>
       </div>
     </section>
   );
@@ -201,7 +202,7 @@ function Check({ t: all, lang }) {
       <div className="answer" aria-live="polite"><AnimatePresence mode="wait">{r && <motion.div key={r.address} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
         <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? t.risk(r.threshold) : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : t.mixedD(r.threshold, r.ordinary)}</p>
         <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd><dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
-        {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}
+        {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}{live.core && !r.ours && !why.length && <a className="go" href={`app.html#/${r.address}/setup`}>{all.protect}</a>}
         <a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)} ↗</a>
       </motion.div>}</AnimatePresence></div>
     </section>
@@ -215,7 +216,7 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <header className="band"><a className="logo" href="#demo"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a>
-        <nav>{['demo', 'check', 'how'].map((h, i) => <a key={h} href={`#${h}`}>{t.nav[i]}</a>)}</nav>
+        <nav>{['demo', 'check', 'how'].map((h, i) => <a key={h} href={`#${h}`}>{t.nav[i]}</a>)}{live.core && <a className="app-link" href="app.html">{t.app}</a>}</nav>
         <div className="lang" role="group" aria-label="Language">{['en', 'vi'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l === 'en' ? 'English' : 'Tiếng Việt'}</button>)}</div></header>
       <main><Demo t={t} lang={lang} /><Check t={t} lang={lang} />
         <section id="how" className="band how"><h2>{t.how.h}</h2><div className="three">{t.how.items.map(([h, d]) => <div key={h}><h3>{h}</h3><p>{d}</p></div>)}</div>

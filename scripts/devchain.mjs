@@ -15,7 +15,14 @@ const live = async (method, params) => {
     await new Promise((r) => setTimeout(r, 500 * (i + 1)));
   }
 };
-const c = compile({ ...inputFor('contracts/v2/Countersign.sol', 'contracts/v2/CountersignGasless.sol', 'contracts/sim/Driver.sol') });
+// The only change to the contract: it asks CLOCK for the time, so that each replayed step keeps the moment it was sent at.
+const CLOCK = '0xd0000000000000000000000000000000000000ac', input = inputFor('contracts/v2/Countersign.sol', 'contracts/v2/CountersignGasless.sol', 'contracts/sim/Driver.sol', 'contracts/sim/Clock.sol');
+const main = input.sources['contracts/v2/Countersign.sol'], mark = '// --------------------------------------------------------------- internals';
+if (!main.content.includes(mark)) throw new Error('internals marker is gone');
+main.content = main.content.replaceAll('block.timestamp', '_now()').replace(mark, `function _now() internal view returns (uint256 t) { address k = address(uint160(${CLOCK.replace('0x', '0x00')})); assembly { mstore(0, 0) pop(staticcall(gas(), k, 0, 0, 0, 32)) t := mload(0) } }`);
+const c = compile(input);
+let skipped = 0; // seconds jumped ahead with dev_advance
+const clock = () => Math.floor(Date.now() / 1000) + skipped, tick = (t) => ({ to: CLOCK, data: pad(toHex(t)) });
 const patch = (d, value) => { let h = d.object; for (const r of Object.values(d.immutableReferences).flat()) h = h.slice(0, r.start * 2) + pad(value).slice(2) + h.slice((r.start + r.length) * 2); return '0x' + h; };
 const from = '0x00000000000000000000000000000000000f1234', CORE = getContractAddress({ from, nonce: 0n }), HANDLER = getContractAddress({ from: CORE, nonce: 1n });
 const coreCode = await live('eth_call', [{ from, data: '0x' + c.Countersign.evm.bytecode.object }, 'latest']);
@@ -25,15 +32,15 @@ const enc = (functionName, args = []) => encodeFunctionData({ abi: safeAbi, func
 const create = enc('createProxyWithNonce', [SINGLETON, enc('setup', [owners.map((o) => o.address), 2n, zeroAddress, '0x', DEFAULT_HANDLER, zeroAddress, 0n, zeroAddress]), BigInt(Date.now())]);
 const SAFE = getAddress('0x' + (await live('eth_call', [{ to: FACTORY, data: create }, 'latest'])).slice(-40));
 const overrides = {
-  [DRIVER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [CORE]: { code: coreCode, nonce: '0x2' }, [HANDLER]: { code: patch(c.CountersignHandler.evm.deployedBytecode, CORE) }, [GASLESS]: { code: patch(c.CountersignGasless.evm.deployedBytecode, CORE) },
+  [CLOCK]: { code: '0x' + c.Clock.evm.deployedBytecode.object }, [DRIVER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [CORE]: { code: coreCode, nonce: '0x2' }, [HANDLER]: { code: patch(c.CountersignHandler.evm.deployedBytecode, CORE) }, [GASLESS]: { code: patch(c.CountersignGasless.evm.deployedBytecode, CORE) },
   // calldata = address: returns its code
   [PEEK]: { code: '0x5f3560601c80' + '3b80' + '5f5f84' + '3c5ff3' }, [SAFE]: { balance: toHex(5n * 10n ** 18n) }, [USDT0]: { stateDiff: { [keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [SAFE, 51n]))]: pad(toHex(48_250_000000n)) } },
 };
 const steps = [{ to: FACTORY, data: create }], txs = new Map(), proposals = new Map();
 async function replay(extra) {
-  const all = [...steps, ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides]);
+  const now = clock(), all = [...steps, tick(now), ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides, { time: toHex(now) }]);
   const [r] = decodeAbiParameters([{ type: 'tuple[]', components: [{ name: 'ok', type: 'bool' }, { name: 'gas', type: 'uint256' }, { name: 'ret', type: 'bytes' }] }], out);
-  return r.slice(steps.length);
+  return r.slice(steps.length + 1);
 }
 const read = async (to, data) => { const [r] = await replay([{ to, data }]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
 const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;bytes callData;bytes32 accountGasLimits;uint256 preVerificationGas;bytes32 gasFees;bytes paymasterAndData;bytes signature;}', 'function handleOps(Op[] ops,address beneficiary)', 'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)']);
@@ -41,8 +48,8 @@ let height = Number(await live('eth_blockNumber', []));
 async function send({ from: sender, to, data = '0x' }) {
   let step = { to: getAddress(to), data }, op = null;
   if (step.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; step = { to: getAddress(op.sender), data: op.callData }; }
-  const [r] = await replay([step]), hash = keccak256(concat([toHex(Math.random()), data.slice(0, 74)]));
-  if (r.ok) steps.push(step);
+  const [r] = await replay([step]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
+  if (r.ok) steps.push(tick(clock()), step);
   const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
   txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), from: sender, to, logs });
   console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', step.data.slice(0, 10), 'to', step.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
@@ -50,6 +57,7 @@ async function send({ from: sender, to, data = '0x' }) {
 }
 const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
+  dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x')),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
   eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),

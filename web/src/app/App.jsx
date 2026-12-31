@@ -44,11 +44,13 @@ function Hand({ t, url, note }) {
 }
 
 // ------------------------------------------------------------------------------------------------------- what a payment does
+const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === 'bigint' ? String(v) : v)) === JSON.stringify(b, (_, v) => (typeof v === 'bigint' ? String(v) : v));
 function Actions({ t, lang, list }) {
+  const sends = list.filter((a) => a.kind === 'send');
   return <ul className="actions">{list.map((a, i) => {
     const amount = a.amount !== undefined && a.token ? money(lang, a.amount, a.token) : '', who = a.to || a.spender || a.newOwner || a.owner || a.module || a.policy || a.guard || a.handler;
     if (a.kind === 'budget') return <li key={i} className="ctl"><b>{t.act.budget(t.period[a.period])}</b><strong>{money(lang, a.cap, a.token === zeroAddress ? OKB : a.token === USDT0 ? USDT : { symbol: short(a.token), decimals: 0 })}</strong><code>{a.to}</code><span>{t.act.until} {dayName(lang, a.lastDay)}</span></li>;
-    if (a.kind === 'order') return <li key={i} className="ctl"><b>{t.act.order(a.runs, t.period[a.period])}</b><span>{t.act.until} {dayName(lang, a.lastDay)}</span>{a.inner && <Actions t={t} lang={lang} list={a.inner.actions} />}{(!a.inner || a.inner.blocked) && <span className="oops">{t.blocked.unknown}</span>}</li>;
+    if (a.kind === 'order') return <li key={i} className="ctl"><b>{t.act.order(a.runs, t.period[a.period])}</b><span>{t.act.until} {dayName(lang, a.lastDay)}</span>{a.inner && (same(a.inner.actions, sends) ? <span>{t.act.same}</span> : <Actions t={t} lang={lang} list={a.inner.actions} />)}{(!a.inner || a.inner.blocked) && <span className="oops">{t.blocked.unknown}</span>}</li>;
     if (a.kind === 'install') return a.part === 'setGuard' ? <li key={i} className="ctl"><b>{t.act.install}</b></li> : null;
     if (a.kind === 'cancel') return <li key={i}><b>{t.act.cancel}</b></li>;
     const label = a.kind === 'allow' ? t.act.allow(a.unlimited) : a.kind === 'threshold' ? t.act.threshold(a.threshold) : t.act[a.kind];
@@ -86,7 +88,7 @@ function Start({ t, lang, wallet, onWallet }) {
 
 function useDecision(safe, item) {
   const [d, set] = useState(null);
-  useEffect(() => { let on = true; if (safe?.policy && item) readMany([[C.abi, net.core, 'decisions', [safe.policy.address, item.hash]]]).then(([w]) => on && set(C.readDecision(w ?? 0n, safe.now)), () => {}); return () => { on = false; }; }, [safe, item?.hash]);
+  useEffect(() => { let on = true; if (safe?.policy && item) readMany([[C.abi, net.core, 'decision', [safe.address, item.hash]]]).then(([w]) => on && set(C.readDecision(w ?? 0n, safe.now)), () => {}); return () => { on = false; }; }, [safe, item?.hash]);
   return d;
 }
 const stampOf = (d) => (!d ? '' : d.approved ? 'approved' : d.refusedByPhone || d.refusedByPaper ? 'refused' : '');
@@ -124,12 +126,12 @@ function Tx({ t, lang, safe, hash, packed, wallet, onWallet, refresh }) {
   if (done) return <section className="page done"><Tick /><h1>{done.ran ? t.tx.done : done.no ? t.pay.refused : t.tx.recorded}</h1><p className="lead">{done.ran ? t.tx.doneD : done.no ? '' : t.tx.recordedD}</p>{done.free && <p>{t.tx.free}</p>}<div className="acts"><Btn onClick={() => go(safe.address)}>{t.tabs.pay}</Btn><a className="quiet" href={`${EXPLORER}tx/${done.hash}`} target="_blank" rel="noreferrer">{t.tx.view}</a></div></section>;
   if (!real || past) return <section className="page"><h1>{item === 'down' ? t.svc : t.tx.gone}</h1><div className="acts"><Btn onClick={() => go(safe.address)}>{t.tabs.pay}</Btn></div></section>;
   const ok = usable(what), stamp = stampOf(d), missing = safe.threshold - real.signatures.length, next = A.isNext(safe, real), mine = wallet && real.signatures.some((s) => s.owner === wallet.address), owner = wallet && safe.owners.includes(wallet.address);
-  const finish = async (fn) => { const r = await task.run(fn); setAsk(null); if (r) { setDone(r); refresh(); } };
+  const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); setDone(r); refresh(); } };
   const approve = (signer) => finish((st) => A.approve(safe, real, signer, wallet, st));
   const useKey = (then) => (key.kind === 'passkey' ? then({ by: 'phone', key }) : setAsk({ kind: 'phrase', then: (phrase) => then({ by: 'phone', key, phrase }) }));
-  const needs = safe.on && stamp !== 'approved' && !runs, warn = what.actions.some((a) => isControl(a) && a.kind !== 'install');
+  const needs = safe.on && stamp !== 'approved' && !runs, rule = (a) => a.kind === 'budget' || a.kind === 'order', warn = what.actions.some((a) => isControl(a) && a.kind !== 'install' && !rule(a)), standing = what.actions.some(rule);
   return <section className="page tx"><Order {...{ t, lang, safe, item: real, what, stamp }} />
-    {warn && ok && <p className="note strong">{t.warn}</p>}
+    {warn && ok && <p className="note strong">{t.warn}</p>}{standing && ok && !warn && <p className="note">{t.warnRule}</p>}
     {ask ? <Unlock t={t} kind={ask.kind} busy={task.busy} onOk={ask.then} onCancel={() => setAsk(null)} /> : <>
       {ok && needs && <p>{missing > 0 ? t.tx.needOwners(missing) : next ? t.tx.thenRuns : t.pay.later(real.tx.nonce - 1n)}</p>}
       {ok && !needs && safe.on && runs && stamp !== 'approved' && <p>{t.tx.noPhone}</p>}
@@ -153,7 +155,7 @@ function Propose({ t, safe, calls, wallet, onWallet, host, nonce, label, busy })
     const hash = await task.run(async () => (host ? host.propose(calls) : A.ownerSign(safe, A.newTx(safe, calls, nonce), wallet, true)), 'owner');
     if (hash) go(safe.address, 'tx', hash);
   };
-  return <><div className="acts"><Btn busy={busy || task.busy} onClick={wallet || host ? act : onWallet}>{wallet || host ? label : t.wallet}</Btn></div><Status t={t} task={task} /></>;
+  return <><div className="acts"><Btn busy={busy || task.busy} onClick={wallet || host ? act : onWallet}>{label}</Btn></div><Status t={t} task={task} /></>;
 }
 const freeNonce = (safe, pend) => (pend?.items || []).reduce((n, i) => (i.tx.nonce >= n ? i.tx.nonce + 1n : n), safe.nonce);
 const isoIn = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
@@ -166,9 +168,9 @@ function New({ t, lang, safe, ...p }) {
   return <section className="page make"><h1>{t.make.h}</h1>
     <fieldset className="seg"><legend>{t.make.token}</legend>{['USDT0', 'OKB'].map((x) => <button type="button" key={x} aria-pressed={token === x} onClick={() => setToken(x)}>{x}</button>)}</fieldset>
     <label htmlFor="who">{t.make.who}</label><p className="fine">{t.make.whoD}</p><textarea id="who" rows="5" value={who} onChange={(e) => setWho(e.target.value)} placeholder={'0x…, 250'} spellCheck="false" autoComplete="off" />
-    {bad.length > 0 && <p className="oops" role="alert">{t.make.bad(bad)}</p>}{rows.length > 0 && <p className="sum">{t.make.sum(rows.length, money(lang, sum, tok))}</p>}{dup && <p className="note">{t.make.dup}</p>}{over && (now || !rep) && <p className="oops">{t.make.over}</p>}
+    {bad.length > 0 && <p className="oops" role="alert">{t.make.bad(bad)}</p>}{rows.length > 0 && !bad.length && <p className="sum">{t.make.sum(rows.length, money(lang, sum, tok))}</p>}{dup && <p className="note">{t.make.dup}</p>}{over && (now || !rep) && <p className="oops">{t.make.over}</p>}
     {safe.on && <><label htmlFor="rep">{t.make.repeat}</label><select id="rep" value={rep} onChange={(e) => setRep(e.target.value)}><option value="">{t.make.no}</option>{C.PERIODS.map((x) => <option key={x} value={x}>{t.rules.per(t.period[x])}</option>)}</select>
-      {rep && <div className="two"><div><label htmlFor="until">{t.make.until}</label><input id="until" type="date" min={isoIn(0)} value={until} onChange={(e) => setUntil(e.target.value)} /></div><label className="tick-row"><input type="checkbox" checked={now} onChange={(e) => setNow(e.target.checked)} />{t.make.now}</label><p className="fine">{rows.length > 1 ? t.make.repeatMany : t.make.repeatOne}</p></div>}</>}
+      {rep && <div className="two"><div><label htmlFor="until">{t.make.until}</label><input id="until" type="date" min={isoIn(0)} value={until} onChange={(e) => setUntil(e.target.value)} /></div><label className="tick-row"><input type="checkbox" checked={now} onChange={(e) => setNow(e.target.checked)} />{t.make.now}</label><p className="fine">{rows.length > 1 ? t.make.repeatMany : t.make.repeatOne}{now && ` ${t.make.extra}`}</p></div>}</>}
     <Propose {...{ t, safe, ...p }} calls={calls} nonce={freeNonce(safe, p.pend)} label={t.make.sign} busy={!calls} /></section>;
 }
 
@@ -185,24 +187,26 @@ function Rules({ t, lang, safe, pend, ...p }) {
   return <section><div className="bar"><h2>{t.rules.h}</h2></div>{safe.exit.rulesFrozen && <p className="note strong">{t.rules.frozen}</p>}{down && <p className="note">{t.svc}</p>}
     {list && !list.length && <div className="empty"><h3>{t.rules.empty}</h3><p>{t.rules.emptyD}</p><Btn onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn></div>}
     <div className="rules">{list?.map(({ id, a, rule, left }) => { const tok = a.kind === 'budget' ? (a.token === zeroAddress ? OKB : USDT) : null, ended = today > Number(rule[3]) + 1, call = a.kind === 'order' ? a.call : null;
-      return <article key={id}><div>{tok ? <><strong>{money(lang, rule[0], tok)}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}<code>{a.to}</code></> : <><strong>{totals(a.inner.actions, lang).join(' + ')}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}<span className="fine">{t.rules.list(a.inner.actions.length)}</span></>}<p className="fine">{ended ? t.rules.ended : tok ? t.rules.left(money(lang, left, tok)) : left > 0n ? '' : t.rules.used} · {t.act.until} {dayName(lang, rule[3])}</p></div>
+      return <article key={id}><div>{tok ? <><strong>{money(lang, rule[0], tok)}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}<code>{a.to}</code></> : <><strong>{totals(a.inner.actions, lang).join(' + ')}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}</>}<p className="fine">{[!tok && t.rules.list(a.inner.actions.length), ended ? t.rules.ended : tok ? t.rules.left(money(lang, left, tok)) : left > 0n ? '' : t.rules.used, `${t.act.until} ${dayName(lang, rule[3])}`].filter(Boolean).join(' · ')}</p></div>
         {!ended && left > 0n && !safe.exit.rulesFrozen && <Propose {...{ t, safe, ...p }} nonce={freeNonce(safe, pend)} calls={call ? [call] : A.paymentCalls([{ to: a.to, amount: left }], tok.symbol)} label={t.rules.payAgain} />}</article>; })}</div></section>;
 }
 
 const Words4 = ({ policy }) => <p className="four" translate="no">{C.fingerprint(policy, WORDS).map((w) => <span key={w}>{w}</span>)}</p>;
 function Safety({ t, lang, safe, wallet, onWallet, sigs, pend, host, refresh }) {
   const task = useTask(t), [ask, setAsk] = useState(null), [open, setOpen] = useState(!!sigs), key = keyFor(safe.address, safe.policy), x = safe.exit;
-  const signed = useMemo(() => { try { const o = sigs && b64u.from(sigs); return o && String(o.since) === String(x.since) ? o.list : []; } catch { return []; } }, [sigs, x.since]);
-  const object = (signer) => task.run((st) => A.veto(safe, signer, wallet, st)).then((r) => { setAsk(null); if (r) refresh(); });
+  // All owners sign the same deadline. The first one sets it; when it has passed, they start again.
+  const { list: signed, deadline } = useMemo(() => { try { const o = sigs && b64u.from(sigs); if (o && String(o.since) === String(x.since) && o.deadline > safe.now) return o; } catch { /* a damaged link starts afresh */ } return { list: [], deadline: safe.now + 6 * 86400 }; }, [sigs, x.since]);
+  const object = (signer) => task.run((st) => A.veto(safe, signer, wallet, st)).then((r) => { if (r) { setAsk(null); refresh(); } });
   const mine = wallet && signed.some((s) => s.owner === wallet.address);
   return <section className="safety">
     {(x.live || x.contested) && <div className="alarm"><h2>{x.live ? (x.newPolicy === zeroAddress ? t.safety.alarm : t.safety.alarmKeys) : t.safety.veto + ' ' + when(lang, x.vetoEndsAt)}</h2><p>{x.live ? (x.usable ? t.safety.alarmNow(when(lang, x.endsAt)) : t.safety.alarmD(when(lang, x.readyAt))) : ''}</p>{x.contested && <p>{t.safety.vetoD(when(lang, x.vetoEndsAt))}</p>}
       {x.live && x.canVeto && (ask ? <Unlock t={t} kind={ask} busy={task.busy} onCancel={() => setAsk(null)} onOk={(v) => object(ask === 'paper' ? { by: 'paper', words: v } : { by: 'phone', key, phrase: v })} /> : <div className="acts">{key && <Btn busy={task.busy} onClick={() => (key.kind === 'passkey' ? object({ by: 'phone', key }) : setAsk('phrase'))}>{t.safety.object}</Btn>}<Btn quiet busy={task.busy} onClick={() => setAsk('paper')}>{t.tx.paper}</Btn></div>)}
       {x.usable && <Propose {...{ t, safe, wallet, onWallet, host }} nonce={safe.nonce} calls={x.newPolicy === zeroAddress ? [A.removeCalls(safe).at(-1)] : A.changeKeysCall(x.newPolicy)} label={t.safety.finish} />}</div>}
+    {net.bot && <article><h2>{t.safety.alerts}</h2><p>{t.safety.alertsD}</p><div className="acts"><a className="go" href={`https://t.me/${net.bot}?start=${safe.address}_${lang}`} target="_blank" rel="noreferrer">{t.safety.alertsGo}</a></div></article>}
     <article><h2>{t.safety.keys}</h2>{safe.policy && <><p>{t.safety.phones(safe.policy.phones.length)}. {key ? t.safety.here : t.safety.nothere}</p><h3>{t.safety.words}</h3><Words4 policy={safe.policy.address} /></>}<div className="acts"><Btn onClick={() => go(safe.address, 'setup')}>{t.safety.change}</Btn></div></article>
     <article><h2>{t.safety.off}</h2><p>{t.safety.offD}</p><Propose {...{ t, safe, wallet, onWallet, host }} nonce={freeNonce(safe, pend)} calls={A.removeCalls(safe)} label={t.safety.off} /></article>
     {!x.live && <article><h2>{t.safety.lost}</h2><p>{t.safety.lostD(when(lang, x.earliest))}</p>{!open ? <div className="acts"><Btn quiet onClick={() => setOpen(true)}>{t.safety.exit}</Btn></div> : <><p>{t.safety.exitSig(Math.min(signed.length, safe.threshold), safe.threshold)}</p><div className="acts">
-      {signed.length >= safe.threshold ? <Btn busy={task.busy} onClick={async () => { if (await task.run((st) => A.queueExit(safe, zeroAddress, signed, wallet, st), 'checking')) { go(safe.address, 'safety'); refresh(); } }}>{t.safety.exitGo}</Btn> : !mine && <Btn busy={task.busy} onClick={wallet ? async () => { const s = await task.run(() => A.signExit(safe, zeroAddress, wallet), 'owner'); if (s) go(safe.address, 'safety', b64u.to({ since: String(x.since), list: [...signed, s] })); } : onWallet}>{wallet ? t.tx.sign : t.wallet}</Btn>}</div>
+      {signed.length >= safe.threshold ? <Btn busy={task.busy} onClick={async () => { if (await task.run((st) => A.queueExit(safe, zeroAddress, deadline, signed, wallet, st), 'checking')) { go(safe.address, 'safety'); refresh(); } }}>{t.safety.exitGo}</Btn> : !mine && <Btn busy={task.busy} onClick={wallet ? async () => { const s = await task.run(() => A.signExit(safe, zeroAddress, deadline, wallet), 'owner'); if (s) go(safe.address, 'safety', b64u.to({ since: String(x.since), deadline, list: [...signed, s] })); } : onWallet}>{wallet ? t.tx.sign : t.wallet}</Btn>}</div>
       {signed.length > 0 && signed.length < safe.threshold && <Hand t={t} url={link(safe.address, 'safety', sigs)} note={t.safety.exitNext} />}</>}</article>}
     <Status t={t} task={task} /></section>;
 }
@@ -253,7 +257,7 @@ function SafePage({ t, lang, path, wallet, onWallet, host }) {
   if (!safe) return err ? <section className="page"><h1>{t.net}</h1><div className="acts"><Btn onClick={refresh}>{t.retry}</Btn></div></section> : <p className="load" aria-busy="true">…</p>;
   const p = { t, lang, safe, wallet, onWallet, host, pend, refresh }, main = ['', 'rules', 'safety'].includes(tab);
   return <>
-    <div className={`head ${safe.on ? 'on' : 'off'}`}><div><h1>{safe.on ? t.state.on : t.state.off}</h1><p>{safe.on ? t.state.onD : t.state.offD(safe.threshold)}</p>{safe.on && safe.level === 1 && <details><summary>{t.more}</summary><p>{t.state.partial}</p></details>}</div>
+    <div className={`head ${safe.on ? 'on' : 'off'} ${main ? '' : 'slim'}`}><div><h1>{safe.on ? t.state.on : t.state.off}</h1><p>{safe.on ? t.state.onD : t.state.offD(safe.threshold)}</p>{safe.on && safe.level === 1 && <details><summary>{t.more}</summary><p>{t.state.partial}</p></details>}</div>
       <dl><dt><a href={`${EXPLORER}address/${safe.address}`} target="_blank" rel="noreferrer">{short(safe.address)}</a></dt><dd>{money(lang, safe.usdt ?? 0n, USDT)}</dd><dd>{money(lang, safe.okb ?? 0n, OKB)}</dd></dl>{!safe.on && tab !== 'setup' && tab !== 'on' && tab !== 'tx' && <Btn onClick={() => go(safe.address, 'setup')}>{t.state.turnOn}</Btn>}</div>
     {err && <p className="note">{t.net}</p>}
     {safe.exit.live && tab !== 'safety' && <button type="button" className="alarm slim" onClick={() => go(safe.address, 'safety')}>{safe.exit.newPolicy === zeroAddress ? t.safety.alarm : t.safety.alarmKeys}</button>}
@@ -264,16 +268,16 @@ function SafePage({ t, lang, path, wallet, onWallet, host }) {
 
 export default function App() {
   const [lang, setLang] = useState(() => { try { const s = localStorage.getItem('lang'); if (text[s]) return s; } catch { /* private window */ } return navigator.language?.startsWith('vi') ? 'vi' : 'en'; }), t = text[lang];
-  const [path, setPath] = useState(() => location.hash.slice(2).split('/').filter(Boolean)), [wallet, setWallet] = useState(null), [pick, setPick] = useState(null), [werr, setWerr] = useState(''), [host, setHost] = useState(null), box = useRef(null);
+  const [path, setPath] = useState(() => location.hash.slice(2).split('/').filter(Boolean)), [wallet, setWallet] = useState(null), [pick, setPick] = useState(null), [werr, setWerr] = useState(''), [host, setHost] = useState(null), [framed, setFramed] = useState(window.parent !== window ? 'asking' : ''), box = useRef(null);
   useEffect(() => { document.documentElement.lang = lang; try { localStorage.setItem('lang', lang); } catch { /* private window */ } }, [lang]);
   useEffect(() => { const f = () => { setPath(location.hash.slice(2).split('/').filter(Boolean)); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
-  useEffect(() => { insideSafe().then((h) => { if (!h) return; setHost(h); if (location.hash.length < 3) go(h.address); }); }, []);
+  useEffect(() => { insideSafe().then((h) => { if (!h) return setFramed((f) => f && 'strange'); setHost(h); setFramed(''); if (location.hash.length < 3) go(h.address); }); }, []);
   useEffect(() => { if (pick) box.current?.showModal(); else box.current?.close(); }, [pick]);
   const choose = async (w) => { setWerr(''); try { setWallet(await connect(w)); setPick(null); } catch (e) { setWerr(say(t, e)); } }, onWallet = () => { setWerr(''); setPick(wallets()); };
   const valid = path[0] && isAddress(path[0], { strict: false });
   return <MotionConfig reducedMotion="user"><div className="app">
     <header><a className="logo" href="#/"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a><div className="right">{!host && <button type="button" className="who" onClick={onWallet}>{wallet ? short(wallet.address) : t.wallet}</button>}<button type="button" className="who" onClick={() => setLang(lang === 'en' ? 'vi' : 'en')}>{lang === 'en' ? 'Tiếng Việt' : 'English'}</button></div></header>
-    <main>{!net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <SafePage key={path[0]} {...{ t, lang, wallet, onWallet, host }} path={path} /> : <Start {...{ t, lang, wallet, onWallet }} />}</main>
+    <main>{framed === 'asking' ? <p className="load" aria-busy="true">…</p> : framed ? <section className="page"><h1>{t.framed}</h1><div className="acts"><a className="go" href={location.href} target="_blank" rel="noreferrer">{t.framedGo}</a></div></section> : !net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <SafePage key={path[0]} {...{ t, lang, wallet, onWallet, host }} path={path} /> : <Start {...{ t, lang, wallet, onWallet }} />}</main>
     <footer>{t.footer}</footer>
     <dialog ref={box} onClose={() => setPick(null)}><h2>{t.wallet}</h2>{pick?.length ? pick.map((w) => <button type="button" key={w.name} onClick={() => choose(w)}>{w.icon && <img src={w.icon} alt="" width="28" height="28" />}{w.name}</button>) : <p>{t.noWallet}</p>}{werr && <p className="oops" role="alert">{werr}</p>}<Btn quiet onClick={() => setPick(null)}>{t.cancel}</Btn></dialog>
   </div></MotionConfig>;

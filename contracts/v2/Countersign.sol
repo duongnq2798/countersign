@@ -364,10 +364,28 @@ contract Countersign {
     {
         // Calls that change protection always need a fresh approval, and a delegatecall must not reach code that can change.
         if (to == msg.sender || to == address(this) || operation > 1 || (operation == 1 && !_isBatch(to))) revert BadRule();
+        if (operation == 1) _assertPlainBatch(data);
         _policy(msg.sender);
         bytes32 id = orderRule(msg.sender, to, value, data, operation);
         _setRule(id, runs, period, lastDay);
         emit OrderSet(msg.sender, id, runs, period, lastDay);
+    }
+
+    /// @dev A standing batch may never reach the Safe or this contract, or owners alone could later drop protection.
+    /// MultiSendCallOnly 1.5.0 reads a zero address as the Safe itself. Exactly one encoding is accepted.
+    function _assertPlainBatch(bytes calldata data) internal view {
+        if (data.length < 68 || bytes4(data) != 0x8d80ff0a || uint256(bytes32(data[4:])) != 32) revert BadRule();
+        uint256 end = uint256(bytes32(data[36:]));
+        if (end == 0 || end > data.length - 68) revert BadRule();
+        end += 68;
+        uint256 i = 68;
+        while (i < end) {
+            if (end - i < 85) revert BadRule();
+            address to = address(bytes20(data[i + 1:]));
+            uint256 n = uint256(bytes32(data[i + 53:]));
+            if (data[i] != 0 || to == address(0) || to == msg.sender || to == address(this) || n > end - i - 85) revert BadRule();
+            i += 85 + n;
+        }
     }
 
     function payeeRule(address safe, address token, address to) public view returns (bytes32) {

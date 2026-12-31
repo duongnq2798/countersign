@@ -4,7 +4,7 @@ import { decodeFunctionData, encodeFunctionData, getAddress, hexToBigInt, hexToN
 
 export const TOKENS = { '0x779Ded0c9e1022225f8E0630b35a9b54bE713736': { symbol: 'USDT0', decimals: 6 } };
 /** Only these may be called with delegatecall, and only to run a list of ordinary calls. */
-export const MULTISENDS = ['0x9641d764fc13c8B624c04430C7356C1C7C8102e2', '0x40A2aCCbd92BCA938b02010E17A5b8929b49130D'].map((a) => getAddress(a));
+export const MULTISENDS = ['0x9641d764fc13c8B624c04430C7356C1C7C8102e2', '0x40A2aCCbd92BCA938b02010E17A5b8929b49130D', '0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B', '0xA83c336B20401Af773B6219BA5027174338D1836'].map((a) => getAddress(a));
 const MAX_ACTIONS = 200;
 
 const token = parseAbi(['function transfer(address to,uint256 amount)', 'function approve(address spender,uint256 amount)', 'function transferFrom(address from,address to,uint256 amount)', 'function increaseAllowance(address spender,uint256 amount)']);
@@ -52,6 +52,8 @@ export function describe(tx, ctx) {
     const d = exact(multi, tx.data);
     if (!d) return { actions, blocked: 'batch' };
     try { calls = splitMultiSend(d.args[0]); } catch { return { actions, blocked: 'batch' }; }
+    // The 1.5.0 batch contract reads address zero as the Safe itself.
+    if (tx.to === MULTISENDS[3]) calls = calls.map((c) => (c.to === zeroAddress ? { ...c, to: safe } : c));
     if (calls.some((c) => c.operation !== 0)) return { actions, blocked: 'delegatecall' };
   }
   for (const c of calls) actions.push(one(c, safe, ctx.extra));

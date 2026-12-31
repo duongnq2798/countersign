@@ -39,10 +39,14 @@ await K.run('standing payroll order',[...on(),await inst(),[PQ,'ATTACK owners cr
  K.at(day(2027,4,1)),['ok','rotate keys',S,await ap(cfg(N),6n)],[PQ,'order gone with the old keys',S,await K.exec(roll,7n)]]);
 await K.run('orders that must never exist',[...on(),await inst(),
  [['BadRule','GS013'],'delegatecall to unknown code',S,await ap(order(evilBatch,1n,2),1n)],[['BadRule','GS013'],'delegatecall to the full MultiSend',S,await ap(order(badMs,1n,2),1n)],[['BadRule','GS013'],'call to the Safe',S,await ap(order({to:S,d:f('setGuard',[Z])},1n,2),1n)],[['BadRule','GS013'],'call to Countersign',S,await ap(order(cfg(N),1n,2),1n)],[['BadRule','GS013'],'operation 2',S,await ap(order({to:SHOP,op:2},1n,2),1n)],
- ['ok','approver tricked: order whose batch removes the guard',S,await ap(order(nested,1n,2),1n)],['ok','it runs, and the Safe is cleanly off, not half on',S,await K.exec(nested,2n)],['ok','level 0',G,g('level',[S]),r=>BigInt(r)===0n],['ok','no keys left',G,g('state',[S]),r=>BigInt('0x'+r.slice(2,66))===0n]]);
+ ...await (async()=>{const B=['BadRule','GS013'],bt=(d,to)=>({to:to||A.MS,op:1,d});const raw=x=>f('multiSend',[x]);return [
+ [B,'batch that removes the guard',S,await ap(order(nested,1n,2),1n)],[B,'hidden behind a payment',S,await ap(order(K.batch([[SHOP,'0x',0,3n],[S,f('setGuard',[Z])]]),1n,2),1n)],[B,'batch that calls Countersign',S,await ap(order(K.batch([[G,g('configure',[N.addr])]]),1n,2),1n)],
+ [B,'zero address means the Safe on 1.5.0',S,await ap(order({...K.batch([[Z,f('setGuard',[Z])]]),to:'0xA83c336B20401Af773B6219BA5027174338D1836'},1n,2),1n)],[B,'item longer than the batch',S,await ap(order(bt(raw(V.concat(['0x00',SHOP,V.pad('0x1'),V.pad('0x5')]))),1n,2),1n)],[B,'truncated item',S,await ap(order(bt(raw('0x00')),1n,2),1n)],[B,'empty batch',S,await ap(order(bt(raw('0x')),1n,2),1n)],[B,'other selector',S,await ap(order(bt('0x12345678'),1n,2),1n)],
+ ['ok','honest payroll still accepted',S,await ap(order(roll,1n,2),1n)],['ok','and runs',S,await K.exec(roll,2n)]]})()]);
 
 const p1=pay(1n),h1=K.hash(p1,1n),pr=P.proof('Transaction',h1,a),bad=pay(9n,THIEF);
 const raw=async(x,n)=>K.exec(x,n);
+{const zb={...K.batch([[Z,f('setGuard',[Z])]]),to:'0xA83c336B20401Af773B6219BA5027174338D1836'};await K.run('fact: zero address in MultiSendCallOnly 1.5.0',[...on(),await inst(),['ok','approved batch to address(0) runs',S,await ap(zb,1n)],['ok','and it removed the guard',G,g('level',[S]),r=>BigInt(r)===0n]]);}
 await K.run('execute(): approve and run in one transaction',[...on(),await inst(),
  [PQ,'ATTACK approved hash, other payment',G,(await K.exec(bad,1n,pr,h1)).data],['BadCall','ATTACK use it to call something else on the Safe',G,g('execute',[S,h1,pr,f('setGuard',[Z])])],['BadCall','empty call',G,g('execute',[S,h1,pr,'0x'])],['NotProtected','ATTACK aim it at a token',G,g('execute',[A.USDT0,h1,pr,await raw(p1,1n)])],
  ['GS020','ATTACK phone without owners',G,g('execute',[S,h1,pr,f('execTransaction',[SHOP,1n,'0x',0,0n,0n,0n,Z,Z,'0x'])])],

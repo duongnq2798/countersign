@@ -1,0 +1,19 @@
+name = "countersign-alerts"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+RPC = "https://rpc.xlayer.tech"
+CORE = ""     # deployments/v2-196.json
+HANDLER = ""
+APP = ""      # the app's full address, ending in app.html
+
+[[d1_databases]]
+binding = "DB"
+database_name = "countersign-alerts"
+database_id = ""
+
+# Secrets, set with `wrangler secret put`: TELEGRAM_TOKEN, TELEGRAM_SECRET

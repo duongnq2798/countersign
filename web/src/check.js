@@ -1,5 +1,6 @@
 // Read-only check of a real Safe on X Layer.
-import { getAddress } from 'viem';
+import { getAddress, toFunctionSelector } from 'viem';
+import live from './app/addresses.json' with { type: 'json' };
 import { NetworkError, USDT0, call, dec, enc, rpc } from './chain.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';
@@ -8,9 +9,9 @@ const GUARD_SLOT = '0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c9
 const TESTED = {
   '0x3e5c63644e683549055b9be8653de26e0b4cd36e': '1.3.0', '0x29fcb43b46531bca003ddc8fcb67ffe91900c762': '1.4.1', '0xedd160febbd92e350d4d398fb636302fccd67c7e': '1.5.0',
 };
-/** The live Countersign guard; see deployments/196.json. */
+/** The live Countersign guards and how each is asked whether it protects a Safe: isProtected() in version 1, level() in version 2. */
 export const COUNTERSIGN = '0x6107ade0c3179612f175a7c323131b4d1afe3a05';
-const IS_PROTECTED = '0xce35de95';
+const GUARDS = [[COUNTERSIGN, '0xce35de95'], ...(live.core ? [[live.core, toFunctionSelector('level(address)')]] : [])];
 const addr = (w) => getAddress('0x' + w.slice(-40));
 
 /** Returns null when the address is not a Safe. Throws NetworkError when X Layer could not be read. */
@@ -32,8 +33,8 @@ export async function checkSafe(address) {
     rpc('eth_getStorageAt', [address, GUARD_SLOT, 'latest']), call(USDT0, enc('balanceOf', [address])), rpc('eth_getBalance', [address, 'latest']),
   ]);
   // Our guard can be switched on without approval keys, and then it protects nothing. Ask the contract itself.
-  const ours = BigInt(guard) === BigInt(COUNTERSIGN);
-  const isProtected = ours && BigInt(await call(COUNTERSIGN, IS_PROTECTED + address.slice(2).toLowerCase().padStart(64, '0'))) === 1n;
+  const mine = GUARDS.find(([g]) => BigInt(guard) === BigInt(g)), ours = !!mine;
+  const isProtected = ours && BigInt(await call(mine[0], mine[1] + address.slice(2).toLowerCase().padStart(64, '0'))) > 0n;
   const codes = [];
   for (const o of owners) codes.push(await rpc('eth_getCode', [o, 'latest']));
   // EIP-7702 accounts (0xef0100…) are still controlled by their ordinary key.

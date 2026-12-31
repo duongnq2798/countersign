@@ -10,14 +10,14 @@ const KEY = 1952, SIG = 3309, PAPER_SIG = 7856, HEAD = 54, ENTRY = 20 + KEY;
 export const abi = parseAbi([
   'function enroll(bytes body,bytes proofs) returns (address)', 'function configure(address policy)',
   'function execute(address safe,bytes32 safeTxHash,bytes proof,bytes call_)', 'function approve(address safe,bytes32[] hashes,bytes proof)', 'function refuse(address safe,bytes32 hash,bytes proof)',
-  'function queueEscape(address safe,address newPolicy,bytes ownerSignatures)', 'function veto(address safe,bytes proof)',
+  'function queueEscape(address safe,address newPolicy,uint48 deadline,bytes ownerSignatures)', 'function veto(address safe,bytes proof)',
   'function setPayee(address token,address to,uint96 cap,uint8 period,uint24 lastDay)', 'function setOrder(address to,uint256 value,bytes data,uint8 operation,uint96 runs,uint8 period,uint24 lastDay)',
-  'function state(address) view returns (address policy,uint32 lastJoint,uint32 vetoedAt,uint32 contestedSince)', 'function decisions(address,bytes32) view returns (uint256)',
-  'function escapes(address) view returns (address newPolicy,uint32 queuedAt,uint32 readyAt)', 'function rules(bytes32) view returns (uint96 cap,uint96 used,uint24 window,uint24 lastDay,uint8 period)', 'function generation(address) view returns (uint256)',
+  'function state(address) view returns (address policy,uint32 generation,uint32 lastJoint,uint32 contestedSince)', 'function vetoedAt(address) view returns (uint256)', 'function decision(address safe,bytes32 hash) view returns (uint256)', 'function pendingEscape(address safe) view returns (address newPolicy,uint256 readyAt)',
+  'function escapes(address) view returns (address newPolicy,uint32 queuedAt,uint32 readyAt)', 'function rules(bytes32) view returns (uint96 cap,uint96 used,uint24 window,uint24 lastDay,uint8 period)',
   'function level(address) view returns (uint256)', 'function remaining(bytes32) view returns (uint256)', 'function HANDLER() view returns (address)',
   'function payeeRule(address safe,address token,address to) view returns (bytes32)', 'function orderRule(address safe,address to,uint256 value,bytes data,uint8 operation) view returns (bytes32)',
-  'event Enrolled(address indexed safe,address indexed policy)', 'event Protected(address indexed safe,address indexed policy)', 'event Countersigned(address indexed safe,bytes32 indexed safeTxHash,uint256 signers)', 'event Decided(address indexed safe,bytes32 indexed safeTxHash,uint256 decision)',
-  'event EscapeQueued(address indexed safe,address indexed newPolicy,uint256 readyAt)', 'event Vetoed(address indexed safe,uint256 vetoPowerEndsAt)', 'event EscapeUsed(address indexed safe,address indexed newPolicy)', 'event Left(address indexed safe)',
+  'event Enrolled(address indexed safe,address indexed policy)', 'event Protected(address indexed safe,address indexed policy)', 'event Countersigned(address indexed safe,bytes32 indexed safeTxHash,uint256 signers)', 'event Decided(address indexed safe,bytes32 indexed safeTxHash,uint256 decision,uint8 signers)',
+  'event EscapeQueued(address indexed safe,address indexed newPolicy,uint256 readyAt)', 'event Vetoed(address indexed safe,uint256 vetoPowerEndsAt,uint8 signers)', 'event RuleUsed(address indexed safe,bytes32 indexed ruleId,uint256 amount)', 'event EscapeUsed(address indexed safe,address indexed newPolicy)', 'event Left(address indexed safe)',
   'event PayeeSet(address indexed safe,address indexed token,address indexed to,uint96 cap,uint8 period,uint24 lastDay)', 'event OrderSet(address indexed safe,bytes32 indexed ruleId,uint96 runs,uint8 period,uint24 lastDay)',
   'error BadPolicy()', 'error BadRule()', 'error BadCall()', 'error NotExecuted()', 'error BadSignature()', 'error BadOwnerSignatures()', 'error Expired()', 'error Refused()', 'error NotProtected()', 'error UnknownSafe()', 'error WrongGuard()', 'error WrongHandler()', 'error ModulesPossible()', 'error AlreadyQueued()', 'error VetoPowerEnded()', 'error PostQuantumApprovalRequired()', 'error Error(string)',
 ]);
@@ -28,14 +28,14 @@ export const safeCall = (functionName, args) => encodeFunctionData({ abi: safeAb
 
 const field = (s) => s.split(',').map((x) => { const [type, name] = x.split(' '); return { type, name }; });
 const domain = (core) => ({ chainId: CHAIN_ID, verifyingContract: getAddress(core) });
-/** What a post-quantum key signs. */
-export const decisionDigest = (core, { safe, policy, action, subject, validUntil }) => hashTypedData({
-  domain: domain(core), primaryType: 'Decision', types: { Decision: field('address safe,address policy,uint8 action,bytes32 subject,uint48 validUntil') },
-  message: { safe, policy, action: ACTION[action], subject, validUntil },
+/** What a post-quantum key signs. generation comes from the Safe's state, so nothing signed for earlier keys comes back. */
+export const decisionDigest = (core, { safe, policy, generation = 0, action, subject, validUntil }) => hashTypedData({
+  domain: domain(core), primaryType: 'Decision', types: { Decision: field('address safe,address policy,uint32 generation,uint8 action,bytes32 subject,uint48 validUntil') },
+  message: { safe, policy, generation, action: ACTION[action], subject, validUntil },
 });
-/** What owners sign, off-chain, to announce an exit. */
-export const escapeTypedData = (core, { safe, newPolicy, since }) => ({
-  domain: domain(core), primaryType: 'Escape', types: { Escape: field('address safe,address newPolicy,uint256 since') }, message: { safe, newPolicy, since },
+/** What owners sign, off-chain, to announce an exit. deadline: at most 7 days ahead, or the contract refuses it. */
+export const escapeTypedData = (core, { safe, newPolicy, since, deadline }) => ({
+  domain: domain(core), primaryType: 'Escape', types: { Escape: field('address safe,address newPolicy,uint256 since,uint48 deadline') }, message: { safe, newPolicy, since, deadline },
 });
 
 // ---------------------------------------------------------------------------------------------------------------- keys
@@ -133,4 +133,4 @@ export function readExit(state, escape, now) {
 }
 /** Short words two people can compare aloud: the first 44 bits of the policy address hash. */
 export const fingerprint = (policy, words) => { let n = hexToBigInt(slice(keccak256(getAddress(policy)), 0, 6)) >> 4n; const out = []; for (let i = 0; i < 4; i++) { out.unshift(words[Number(n & 2047n)]); n >>= 11n; } return out; };
-export const ruleId = { payee: (safe, gen, token, to) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,address d'), [safe, gen, token, to])), order: (safe, gen, x) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,uint256 d,bytes32 e,uint8 f'), [safe, gen, x.to, x.value, keccak256(x.data), x.operation])) };
+export const ruleId = { payee: (safe, gen, token, to) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,address d'), [safe, BigInt(gen), token, to])), order: (safe, gen, x) => keccak256(encodeAbiParameters(field('address a,uint256 b,address c,uint256 d,bytes32 e,uint8 f'), [safe, BigInt(gen), x.to, x.value, keccak256(x.data), x.operation])) };

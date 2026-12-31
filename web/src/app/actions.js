@@ -15,7 +15,7 @@ export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
 
 /** signer: { by: 'phone', key, phrase } or { by: 'paper', words } */
 async function prove(safe, action, subject, signer, days = 7) {
-  const validUntil = safe.now + days * DAY, digest = C.decisionDigest(net.core, { safe: safe.address, policy: safe.policy.address, action, subject, validUntil });
+  const validUntil = safe.now + days * DAY, digest = C.decisionDigest(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action, subject, validUntil });
   if (signer.by === 'paper') return C.makeProof(safe.policy, validUntil, 'paper', await job('paperSign', { words: signer.words, digest }));
   return C.makeProof(safe.policy, validUntil, 'phones', [{ publicKey: signer.key.publicKey, signature: await signWith(safe.address, signer.key, digest, signer.phrase) }]);
 }
@@ -82,5 +82,5 @@ export const removeCalls = (safe) => C.removeCalls(safe.address, safe.version);
 /** For owners who prefer Safe's own Transaction Builder: a file it can import. */
 export const builderFile = (calls, name) => JSON.stringify({ version: '1.0', chainId: '196', createdAt: Date.now(), meta: { name }, transactions: calls.map((c) => ({ to: c.to, value: String(c.value || 0n), data: c.data, contractMethod: null, contractInputsValues: null })) }, null, 1);
 
-export const signExit = async (safe, newPolicy, wallet) => ({ owner: wallet.address, signature: await wallet.signTyped(C.escapeTypedData(net.core, { safe: safe.address, newPolicy, since: safe.exit.since })) });
-export const queueExit = (safe, newPolicy, signatures, wallet, onStage) => deliver(net.core, C.encode('queueEscape', [safe.address, newPolicy, packSignatures([...signatures].sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1)), safe.threshold)]), wallet, onStage);
+export const signExit = async (safe, newPolicy, deadline, wallet) => ({ owner: wallet.address, signature: await wallet.signTyped(C.escapeTypedData(net.core, { safe: safe.address, newPolicy, since: safe.exit.since, deadline })) });
+export const queueExit = (safe, newPolicy, deadline, signatures, wallet, onStage) => deliver(net.core, C.encode('queueEscape', [safe.address, newPolicy, deadline, packSignatures([...signatures].sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1)), safe.threshold)]), wallet, onStage);

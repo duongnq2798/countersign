@@ -15,7 +15,7 @@ for(const ver of (process.argv[2]||'1.4.1').split(',')){
   return{code:proxy,stateDiff:d,balance:hex(10n**18n)}};
  const a=L.mlKey(),b=L.mlKey(),c=L.mlKey(),n1=L.mlKey(),paper=L.slhKey();const P1=K.policy(1,[a],paper),P2=K.policy(2,[a,b,c],paper),N=K.policy(1,[n1],paper);
  const slotN=l=>BigInt(K.CS.storageLayout.storage.find(s=>s.label===l).slot);
- const st=(p,extra={})=>({[G]:{code:K.gCode,stateDiff:{[ms(S,slotN('state'))]:V.concat([w(0).slice(0,2)+hex(0,{size:8}).slice(2),hex(now-86400n,{size:4}),p.addr]),...extra}},[H]:{code:K.hCode},[p.addr]:{code:p.code},[N.addr]:{code:N.code},[S]:safeState(G,H,7),[SHOP]:{balance:'0x1'}});
+ const st=(p,extra={})=>({[G]:{code:K.gCode,stateDiff:{[ms(S,slotN('state'))]:V.concat([hex(0,{size:4}),hex(now-86400n,{size:4}),hex(0,{size:4}),p.addr]),...extra}},[H]:{code:K.hCode},[p.addr]:{code:p.code},[N.addr]:{code:N.code},[S]:safeState(G,H,7),[SHOP]:{balance:'0x1'}});
  const pay={to:SHOP,v:1n},h=K.hash(pay,7n);const plain={[S]:safeState(Z,A.DH,7),[SHOP]:{balance:'0x1'}};
  console.log('\nSafe',ver);
  await est('no guard: plain 2-of-3 OKB payment',S,await K.exec(pay,7n),plain);
@@ -48,7 +48,7 @@ for(const ver of (process.argv[2]||'1.4.1').split(',')){
  await est('v2 payroll of 10 on a standing order, no phone',S,await K.exec(roll,7n),{...st(P1,{[ord(roll)]:ruleWord(100n)}),...bals});
  await est('v2 rotate keys, ONE tx (phone)',S,await K.pq({to:G,d:g('configure',[N.addr])},7n,P1,a),st(P1));
  await est('v2 veto',G,g('veto',[S,P1.proof('Veto',w(now-86400n),a)]),st(P1));
- await est('v2 queue escape',G,await K.esc(Z,now-86400n),st(P1));
+ await est('v2 queue escape',G,await K.esc(Z,now-86400n,undefined,now+6n*86400n),st(P1));
  await est('v2 enroll 1 phone + paper (v1 receipt 756,607)',G,P1.enroll(),{[G]:{code:K.gCode,nonce:'0x2'}});
  await est('v2 enroll 3 phones + paper',G,P2.enroll(),{[G]:{code:K.gCode,nonce:'0x2'}});
  await est('v2 turn on (v1 receipt 185,519)',S,await K.exec(K.install(P1),7n),{[G]:{code:K.gCode},[H]:{code:K.hCode},[P1.addr]:{code:P1.code},[S]:safeState(Z,A.DH,7)});

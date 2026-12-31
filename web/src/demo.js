@@ -1,64 +1,58 @@
 // The demo engine. Runs the real contracts against live X Layer state with eth_call; nothing is sent or stored.
 // Injected into that one call: our contracts' code, a step runner, and 5,000 USDT0 for the demo Safe.
 import {
-  concat, decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData, getAddress, hashTypedData,
-  keccak256, pad, parseAbi, size, stringToHex, toHex,
+  concat, decodeErrorResult, decodeFunctionResult, encodeFunctionData, getAddress, hashTypedData, keccak256, size, stringToHex,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import * as C from '../../core/countersign.js';
+import { ownerSignatures, packSignatures, plainTx, safeTxHash } from '../../core/safe-tx.js';
 import { USDT0, ZERO, abi, call, dec, enc, params, rpc, usdtSlot, word } from './chain.js';
 
 const FACTORY = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', SINGLETON = '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762';
-const MULTISEND = '0x9641d764fc13c8B624c04430C7356C1C7C8102e2', DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99';
-const GUARD = '0x00000000000000000000000000000000c0de5160', HANDLER = '0x00000000000000000000000000000000c0de0a4d', DRIVER = '0xd0000000000000000000000000000000000000aa';
-const NONE = pad('0x0');
+const DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', DRIVER = '0xd0000000000000000000000000000000000000aa';
 export const FUNDS = 5_000_000_000n;
-
-const SAFE_TX = { SafeTx: [['address', 'to'], ['uint256', 'value'], ['bytes', 'data'], ['uint8', 'operation'], ['uint256', 'safeTxGas'], ['uint256', 'baseGas'], ['uint256', 'gasPrice'], ['address', 'gasToken'], ['address', 'refundReceiver'], ['uint256', 'nonce']].map(([type, name]) => ({ type, name })) };
 
 /** @param contracts web/src/contracts.json  @param pq an object with async create/signMl/signSlh */
 export async function createDemo(contracts, pq) {
-  const { Countersign: CS, Handler, Driver } = contracts;
-  const g = (functionName, args) => encodeFunctionData({ abi: CS.abi, functionName, args });
+  const { from, core, handler, coreCreation, handlerRuntime, driver } = contracts;
   const owners = [generatePrivateKey(), generatePrivateKey()].map((key) => ({ key, account: privateKeyToAccount(key) }))
     .sort((a, b) => (BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1));
   const fresh = () => privateKeyToAccount(generatePrivateKey()).address;
   const thief = fresh(), supplier = fresh();
-  const evilHash = keccak256(generatePrivateKey());
   const create = enc('createProxyWithNonce', [SINGLETON, enc('setup', [owners.map((o) => o.account.address), 2n, ZERO, '0x', DEFAULT_HANDLER, ZERO, 0n, ZERO]), BigInt(Date.now())]);
 
-  const [safeRaw, guardCode, separator, block, pub] = await Promise.all([
+  const [safeRaw, coreCode, separator, block, pub] = await Promise.all([
     call(FACTORY, create),
-    rpc('eth_call', [{ data: encodeDeployData({ abi: CS.abi, bytecode: CS.bytecode, args: [HANDLER] }) }, 'latest', { [HANDLER]: { code: Handler.runtime } }]),
+    rpc('eth_call', [{ from, data: coreCreation }, 'latest']),
     call(USDT0, enc('DOMAIN_SEPARATOR')),
     rpc('eth_getBlockByNumber', ['latest', false]),
     pq.create(),
   ]);
   const safe = getAddress('0x' + safeRaw.slice(-40));
-  const mlHash = keccak256(pub.ml);
-  const configId = keccak256(params(['address', 'bytes32', 'bytes32', 'address'], [safe, mlHash, pub.slh, ZERO]));
-  const digest = (action, value) => keccak256(params(['string', 'uint256', 'address', 'address', 'bytes32', 'bytes32', 'bytes32'], ['Countersign/v1', 196n, GUARD, safe, configId, keccak256(stringToHex(action)), value]));
-
-  const hash = (x, nonce) => hashTypedData({ domain: { chainId: 196, verifyingContract: safe }, primaryType: 'SafeTx', types: SAFE_TX, message: { to: x.to, value: 0n, data: x.data, operation: x.op || 0, safeTxGas: 0n, baseGas: 0n, gasPrice: 0n, gasToken: ZERO, refundReceiver: ZERO, nonce } });
-  const exec = async (x, nonce) => {
-    const h = hash(x, nonce);
-    const sigs = concat(await Promise.all(owners.map((o) => o.account.sign({ hash: h }))));
-    return { to: safe, data: enc('execTransaction', [x.to, 0n, x.data, x.op || 0, 0n, 0n, 0n, ZERO, ZERO, sigs]) };
+  const policy = C.makePolicy(core, { safe, threshold: 1, phones: [{ publicKey: pub.ml }], paper: pub.slh });
+  const prove = async (action, subject, key) => {
+    const validUntil = Number(block.timestamp) + 86400, d = C.decisionDigest(core, { safe, policy: policy.address, action, subject, validUntil });
+    return key === 'paper' ? C.makeProof(policy, validUntil, 'paper', await pq.signSlh(d)) : C.makeProof(policy, validUntil, 'phones', [{ publicKey: pub.ml, signature: await pq.signMl(d) }]);
+  };
+  /** One transaction signed by both owners, ready for the Safe. */
+  const exec = async (calls, nonce) => {
+    const tx = plainTx({ ...C.batch(calls), nonce }), h = safeTxHash(safe, tx), sigs = await ownerSignatures(h, await Promise.all(owners.map(async (o) => ({ signature: await o.account.sign({ hash: h }) }))), owners.map((o) => o.account.address));
+    return { to: safe, data: C.execCall(tx, packSignatures(sigs, 2)), hash: h };
   };
 
-  const errors = [...CS.abi, ...parseAbi(['error Error(string)'])];
   async function run(steps) {
     const all = [...steps, ...[safe, thief, supplier].map((a) => ({ to: USDT0, data: enc('balanceOf', [a]) }))];
     const raw = await rpc('eth_call', [
-      { from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x2faf080', data: encodeFunctionData({ abi: Driver.abi, functionName: 'run', args: [all] }) }, 'latest',
-      { [DRIVER]: { code: Driver.runtime }, [GUARD]: { code: guardCode }, [HANDLER]: { code: Handler.runtime }, [USDT0]: { stateDiff: { [usdtSlot(safe)]: word(FUNDS) } } },
+      { from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x2faf080', data: encodeFunctionData({ abi: driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest',
+      { [DRIVER]: { code: driver.runtime }, [core]: { code: coreCode, nonce: '0x2' }, [handler]: { code: handlerRuntime }, [USDT0]: { stateDiff: { [usdtSlot(safe)]: word(FUNDS) } } },
     ]);
-    const res = decodeFunctionResult({ abi: Driver.abi, functionName: 'run', data: raw });
+    const res = decodeFunctionResult({ abi: driver.abi, functionName: 'run', data: raw });
     const balances = res.slice(-3).map((r) => BigInt(r.ret));
     return {
       balances: { safe: balances[0], thief: balances[1], supplier: balances[2] },
       results: res.slice(0, -3).map((r) => {
         let reason = '';
-        if (!r.ok) try { const e = decodeErrorResult({ abi: errors, data: r.ret }); reason = e.errorName === 'Error' ? e.args[0] : e.errorName; } catch { reason = 'reverted'; }
+        if (!r.ok) try { const e = decodeErrorResult({ abi: C.abi, data: r.ret }); reason = e.errorName === 'Error' ? e.args[0] : e.errorName; } catch { reason = 'reverted'; }
         return { ok: r.ok, gas: Number(r.gas), reason };
       }),
     };
@@ -96,36 +90,28 @@ export async function createDemo(contracts, pq) {
     /** kind: 'drain' | 'signed' | 'guard' | 'keys'. Never changes the demo state. */
     async steal(kind) {
       if (kind === 'signed') return attempt([await signedTransfer(await left())], false);
-      if (kind === 'guard') return attempt([await exec({ to: safe, data: enc('setGuard', [ZERO]) }, nonce)], false);
-      if (kind === 'keys') return attempt([await exec({ to: GUARD, data: g('configure', [evilHash, evilHash, ZERO]) }, nonce)], false);
-      return attempt([await exec(send(thief, await left()), nonce)], false);
+      if (kind === 'guard') return attempt([await exec(C.removeCalls(safe, '1.4.1'), nonce)], false);
+      if (kind === 'keys') return attempt([await exec([{ to: core, data: C.encode('configure', [thief]) }], nonce)], false);
+      return attempt([await exec([send(thief, await left())], nonce)], false);
     },
 
     async turnOn() {
-      const m = digest('ENROLL', NONE);
-      const [a, b] = [await pq.signMl(m), await pq.signSlh(m)];
-      const enroll = { to: GUARD, data: g('enroll', [safe, pub.ml, pub.slh, a, b, { account: ZERO, keyHash: NONE, salt: 0n, signature: '0x' }]) };
-      const part = (to, data) => concat(['0x00', to, NONE, word(size(data)), data]);
-      const install = await exec({ to: MULTISEND, op: 1, data: enc('multiSend', [concat([
-        part(safe, enc('setFallbackHandler', [HANDLER])), part(safe, enc('setGuard', [GUARD])), part(GUARD, g('configure', [mlHash, pub.slh, ZERO])),
-      ])]) }, nonce);
+      const m = C.enrollDigest(core, policy), [a, b] = [await pq.signMl(m), await pq.signSlh(m)];
+      const enroll = { to: core, data: C.enrollCall(policy, b, { [pub.ml]: a }) }, install = await exec(C.installCalls(core, handler, safe, policy.address, '1.4.1'), nonce);
       const r = await attempt([enroll, install], true);
       if (r.ok) { nonce++; isOn = true; }
       return r;
     },
 
     /** The same owner-signed payment, before anyone approved it. */
-    async payUnapproved(amount) { return attempt([await exec(send(supplier, amount), nonce)], false); },
+    async payUnapproved(amount) { return attempt([await exec([send(supplier, amount)], nonce)], false); },
 
-    /** key: 'phone' (ML-DSA-65) or 'paper' (SLH-DSA). Approves, then runs the owner-signed payment. */
+    /** key: 'phone' (ML-DSA-65) or 'paper' (SLH-DSA). Approves and pays in one transaction. */
     async pay(amount, key) {
-      const x = send(supplier, amount), h = hash(x, nonce), m = digest('APPROVE', h);
-      const t = performance.now();
-      const signature = key === 'paper' ? await pq.signSlh(m) : await pq.signMl(m);
-      const signMs = Math.round(performance.now() - t);
-      const r = await attempt([{ to: GUARD, data: g('approve', [safe, h, key === 'paper' ? 1 : 0, signature]) }, await exec(x, nonce)], true);
+      const x = await exec([send(supplier, amount)], nonce), t = performance.now(), proof = await prove('transaction', x.hash, key), signMs = Math.round(performance.now() - t);
+      const r = await attempt([{ to: core, data: C.encode('execute', [safe, x.hash, proof, x.data]) }], true);
       if (r.ok) nonce++;
-      return { ...r, signMs, signatureBytes: size(signature) };
+      return { ...r, signMs, signatureBytes: size(proof) - 7 };
     },
   };
 }

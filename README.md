@@ -11,7 +11,7 @@ Whoever collects enough owner keys, by theft today or with a quantum computer la
 | Approval key | ML-DSA-65 (FIPS 204) | on a device, or in an OKX post-quantum account | everyday approvals |
 | Paper key | SLH-DSA-SHA2-128s (FIPS 205) | 24 words on paper | a lost device |
 
-No admin, no upgrade switch, no fee. If every post-quantum key is lost, the owners can leave after a public waiting period.
+No admin, no upgrade switch, no fee. If every post-quantum key is lost, the owners can leave after a public wait of 7 to 30 days. [How it works and what it does not stop](docs/SECURITY.md).
 
 ## Live on X Layer mainnet (version 1)
 
@@ -31,11 +31,12 @@ What happened in our own test Safe ([`0x0fd93e1e27B2599207726e59456E13b76645c4da
 - **One step.** Approve and pay in the same transaction.
 - **Teams.** 1 to 8 approval keys with a threshold, plus one paper key. Yes needs the threshold, no needs one key.
 - **Regular payments.** Approve a supplier budget or an exact payroll list once. The owners can then repeat it each day, week or month without the phone.
-- **An exit that defends itself.** An approved payment cancels a pending exit, and one post-quantum key can object to it.
+- **An exit you can object to.** Owners alone can leave only after a public wait. An approved payment cancels a pending exit, and one post-quantum key can object to it. Someone has to notice it.
 - **Hidden modules blocked** on Safe 1.5.0, and off-chain Safe messages that need both kinds of signature.
-- **A phone app**, in English and Vietnamese. The screens exist; the full journey is still being tested.
+- **A phone app**, in English and Vietnamese. The full journey passes on a private copy of X Layer; it has not been used on mainnet yet.
+- **Alerts** in Telegram for waiting payments and announced exits. Written and tested, not running yet.
 
-Code: [`contracts/v2`](contracts/v2), [`web/src/app`](web/src/app).
+Code: [`contracts/v2`](contracts/v2), [`web/src/app`](web/src/app), [`alerts`](alerts).
 
 ## Run it
 
@@ -45,7 +46,7 @@ Needs Node.js 20.19 or newer.
 npm ci
 npm run dev              # the site and the in-browser demo, http://localhost:5173
 npm test                 # version 1: attack tests on Safe 1.4.1
-npm run test:v2          # version 2: attacks and rules on Safe 1.4.1
+npm run test:v2          # version 2: attacks, rules, exits, app and zero-fee route
 npm run test:v2:mutants  # breaks one defence at a time; the tests must notice
 ```
 
@@ -58,6 +59,8 @@ The contract tests are read-only calls against live X Layer state, using the rea
 | [`test`](test) | Attack, rule, timing and calendar tests |
 | [`scripts`](scripts) | Build, deploy, deployment check, private copy of X Layer for development |
 | [`web`](web) | Site and app |
+| [`alerts`](alerts) | Telegram alert service |
+| [`docs`](docs) | Threat model |
 | [`vendor/xlayer-pqc`](vendor/xlayer-pqc) | X Layer's own post-quantum SDK, unchanged |
 
 ## Limits

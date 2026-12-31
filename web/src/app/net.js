@@ -60,14 +60,14 @@ export async function loadPolicy(address) {
 /** Everything the screens show about a Safe. Null when the address is not a Safe. */
 export async function loadSafe(address) {
   const safe = getAddress(address), s = (fn, args) => [safeAbi, safe, fn, args], c = (fn, args = [safe]) => [C.abi, net.core, fn, args];
-  const [version, threshold, owners, nonce, modules, guard, handler, usdt, okb, time, state, escape, level, generation] = await readMany([
+  const [version, threshold, owners, nonce, modules, guard, handler, usdt, okb, time, state, escape, level, vetoed] = await readMany([
     s('VERSION'), s('getThreshold'), s('getOwners'), s('nonce'), s('getModulesPaginated', ['0x0000000000000000000000000000000000000001', 20n]), s('getStorageAt', [GUARD, 1n]), s('getStorageAt', [HANDLER, 1n]),
-    [safeAbi, USDT0, 'balanceOf', [safe]], [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('generation')]);
+    [safeAbi, USDT0, 'balanceOf', [safe]], [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('vetoedAt')]);
   if (!owners || threshold === null || nonce === null) return null;
-  if (time === null || state === null || level === null) throw new NetworkError('incomplete answer');
-  const st = { policy: state[0], lastJoint: state[1], vetoedAt: state[2], contestedSince: state[3] }, now = Number(time), a = (w) => getAddress(`0x${w.slice(-40)}`);
+  if (time === null || state === null || level === null || escape === null || vetoed === null) throw new NetworkError('incomplete answer');
+  const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), a = (w) => getAddress(`0x${w.slice(-40)}`);
   return {
-    address: safe, version, threshold: Number(threshold), owners: [...owners], nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), usdt, okb, now, state: st, level: Number(level), generation,
+    address: safe, version, threshold: Number(threshold), owners: [...owners], nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), usdt, okb, now, state: st, level: Number(level), generation: st.generation,
     on: Number(level) > 0, policy: st.policy === zeroAddress ? null : await loadPolicy(st.policy), exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, now),
   };
 }
