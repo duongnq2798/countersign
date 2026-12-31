@@ -6,15 +6,16 @@ import { LOAN, THEFTS } from '../../core/live.js';
 import { REFUSED, SAMPLE } from '../console/sample.js';
 import { EXPLORER, net, rpc } from '../console/net.js';
 import { short } from '../chain.js';
+import { Foot, Head, Logo } from '../frame.jsx';
+import { REPO } from '../links.js';
 import { SIGNS, Slide, Tick, inked, once } from '../parts.jsx';
 import { Attacks, Hand as Held, Keys, Order, Phone, TEAR, show, workerPq } from '../show.jsx';
 import { glue, text as common } from '../text.js';
 import { Slow, makeRun, openTicket, readTicket } from './engine.js';
 import { text as own } from './text.js';
 
-const GITHUB = 'https://github.com/duongnq2798/countersign', okb = formatEther;
+const okb = formatEther;
 const Okb = ({ value }) => <span className="num">{okb(value)}</span>;
-const Logo = () => <><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>Countersign</>;
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** One question to our server. Its answer is a word from `err` or `closed`, never text to show as it is. */
@@ -72,15 +73,15 @@ function Desk() {
 
   const qr = useMemo(() => (real && run ? renderSVG(`${location.origin}${location.pathname}${location.search}#a=${run.ticket()}`, { border: 3 }) : ''), [real, run]);
   const s = t.steps[step], held = step === 'rob' && theft, live = step !== 'start', off = !!busy, tap = (fn) => () => !off && fn();
-  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${GITHUB}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app'; } }[step];
+  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${REPO}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app'; } }[step];
   const fees = log.reduce((a, x) => a + x.fee, 0n), hand = step === 'pay' && real ? 'scan' : step === 'pay' || step === 'paid' ? 'phone' : step === 'rob' ? 'attacks' : 'keys';
   const label = busy ? t.busy[busy] : step === 'start' && !door ? t.busy.check : theft && step === 'rob' ? t.next : s.b, people = run && { key: run.key, safe: run.safe, thief: run.thief, supplier: run.payer };
   const funds = { safe: left, thief: step === 'broken' && kind === 'drain' ? LOAN : 0n, supplier: order.torn && order.to === 'supplier' ? LOAN : 0n };
 
   return (
     <div className="live-page">
-      <header className="band"><a className="logo" href="/"><Logo /></a><a className="back" href="/">{t.back}</a></header>
-      <main><section className="band demo">
+      <Head page="live" />
+      <main id="main" tabIndex={-1}><section className="band demo">
         <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]}</span></h1><p>{t.lead}</p><p className="note">{t.mainnet}</p></div>
         <div className="stage" ref={stage}>
           <Order t={t} demo={people} order={order} on made={live} funds={funds} pen={step === 'pay' ? pen : null} money={Okb} unit="OKB" />
@@ -109,6 +110,7 @@ function Desk() {
           {run && live && <dl className="facts"><dt>{t.safe}</dt><dd><a className="mono" href={`${EXPLORER}address/${run.safe}`} target="_blank" rel="noreferrer">{run.safe}</a></dd><dt>{t.payer}</dt><dd><a className="mono" href={`${EXPLORER}address/${run.payer}`} target="_blank" rel="noreferrer">{run.payer}</a></dd></dl>}
           <p className="fine">{fees > 0n && <>{t.total(okb(fees / 10n ** 10n * 10n ** 10n))}. </>}{t.honest}</p></div></div>}
       </section></main>
+      <Foot />
     </div>
   );
 }

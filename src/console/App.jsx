@@ -1,3 +1,5 @@
+import { Icons } from '../frame.jsx';
+import { MODEL } from '../links.js';
 import { Component, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig, motion } from 'motion/react';
 import { renderSVG } from 'uqr';
@@ -371,7 +373,7 @@ export default function App() {
   return <MotionConfig reducedMotion="user"><div className="app">
     <header><a className="logo" href="#/"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a><div className="right">{!host && <button type="button" className="who" onClick={onWallet}>{wallet ? short(wallet.address) : t.wallet}</button>}</div></header>
     <main>{framed === 'asking' ? <p className="load" aria-busy="true">…</p> : framed ? <section className="page"><h1>{t.framed}</h1><div className="acts"><a className="go" href={location.href} target="_blank" rel="noreferrer">{t.framedGo}</a></div></section> : !net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <Net at={path.join('/')} t={t}><SafePage key={path[0]} {...{ t, wallet, onWallet, host }} path={path} /></Net> : <Start {...{ t, wallet, onWallet }} />}</main>
-    <footer>{t.footer}</footer>
+    <footer><p>{t.footer}</p><nav aria-label={t.more}><a href="/" target={host ? '_blank' : undefined} rel="noreferrer">{t.site}</a><a href={MODEL} target="_blank" rel="noreferrer">{t.model}</a><Icons /></nav></footer>
     <dialog ref={box} onClose={() => setPick(null)}><h2>{t.wallet}</h2>{pick?.length ? pick.map((w) => <button type="button" key={w.name} onClick={() => choose(w)}>{w.icon && <img src={w.icon} alt="" width="28" height="28" />}{w.name}</button>) : <p>{t.noWallet}</p>}{werr && <p className="oops" role="alert">{werr}</p>}<Btn quiet onClick={() => setPick(null)}>{t.cancel}</Btn></dialog>
   </div></MotionConfig>;
 }

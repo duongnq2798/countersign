@@ -2,7 +2,21 @@ const plural = (n, one, many) => (n === 1 ? one : many);
 /** Keeps "X Layer" on one line, in every string below. */
 export const glue = (v) => (typeof v === 'string' ? v.replaceAll('X Layer', 'X\u00a0Layer') : typeof v === 'function' ? (...a) => glue(v(...a)) : Array.isArray(v) ? v.map(glue) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, glue(x)])) : v);
 export const text = glue({
-  nav: [['proof', 'Proof'], ['how', 'How it works'], ['plans', 'Plans'], ['check', 'Check a Safe']], app: 'Open app', protect: 'Protect this Safe', model: 'Security model and audit status',
+  frame: {
+    home: 'Countersign, front page', main: 'Main', skip: 'Skip to content', menu: 'Menu', app: 'Open app', github: 'GitHub', x: 'X', tab: '(opens in a new tab)',
+    nav: { live: 'Live demo', proof: 'Proof', how: 'How it works', plans: 'Plans', check: 'Check a Safe' },
+    what: 'Post-quantum approval for the Safe your team already uses.',
+    heads: { product: 'Product', security: 'Security', chain: 'On X Layer', code: 'Open source', base: 'Built on' },
+    links: {
+      app: 'Open app', demo: 'Live demo on mainnet', check: 'Check a Safe', plans: 'Plans',
+      how: 'How it works', proof: 'Proof on mainnet', model: 'Security model and audit status', qa: 'Test report',
+      contract: 'Countersign contract', handler: 'Signature handler', source: 'Verified source', safe: 'Our test Safe', theft: 'The refused theft',
+      repo: 'GitHub repository', solidity: 'Read the contract', run: 'Run the checks', issue: 'Report a problem',
+      xlayer: 'X Layer', safes: 'Safe', mldsa: 'ML-DSA, FIPS 204', slhdsa: 'SLH-DSA, FIPS 205',
+    },
+    licence: 'MIT License', privacy: 'No cookies. No trackers.',
+  },
+  protect: 'Protect this Safe', model: 'Security model and audit status',
   h1: ['Steal both keys.', 'The money', 'stays put.'],
   lead: 'A Safe is a shared wallet: a payment needs several keys. Countersign adds one post-quantum signature, built to resist quantum computers and checked by X Layer.',
   simShort: 'Live simulation. No wallet. Nothing is sent.', real: 'Now do it on mainnet', realNote: 'No wallet. We pay the fees.', isOff: 'Countersign off', isOn: 'Countersign on',

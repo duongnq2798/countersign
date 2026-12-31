@@ -63,6 +63,15 @@ The headline is one line and exactly as wide as the paper under it: its size is 
 - Results from earlier, by others or by us, stand under their own heading and in white, not in the lilac of a live answer.
 - No scores, no badges and no logos of others.
 
+## Header and footer
+
+One pair for every page of the site (`src/frame.jsx`, `src/frame.css`). All addresses are in `src/links.js`, all words in `src/text.js`.
+
+- **Header.** Logo, sections, GitHub and X, Open app. Above 900 px it stays on the screen, and a pen stroke marks where the reader is. Below, it scrolls away and the sections move into a menu that also works without the page's code.
+- **Footer.** It opens with the third line of the order, and we sign it when the reader arrives. Then the links in five columns: product, security, on X Layer, open source, built on. Every link opens something that exists.
+- **App.** The app keeps its own short header with the wallet, and a one-line footer.
+- The first Tab on a page is "Skip to content". Icons have names. A link that opens a new tab says so to a screen reader.
+
 ## Buttons
 
 - One filled button per screen. It names what happens: "Steal 5,000 USDT0", not "Get started".

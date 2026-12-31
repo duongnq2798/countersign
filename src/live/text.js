@@ -1,5 +1,5 @@
 export const text = {
-  back: 'Back to the site', h1: ['Now steal it', 'for real.', ''],
+  h1: ['Now steal it', 'for real.', ''],
   lead: 'You get a new Safe with money in it, and both of its owner keys. Every step is a real transaction you can open.',
   mainnet: 'X Layer mainnet. No wallet. We pay the fees.',
   supplier: 'Demo wallet', withSupplier: 'Paid back', stolen: 'You stole both keys', soonKeys: 'Both keys will be yours', noKey: 'Not made yet', noSafe: 'No Safe yet',

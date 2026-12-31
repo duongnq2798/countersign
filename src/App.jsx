@@ -10,17 +10,17 @@ import { checkSafe } from './check.js';
 import { Field, Lines, useSheet, useWeave } from './guard.jsx';
 import lines from './sample-lines.json';
 import { FUNDS, createDemo } from './demo.js';
+import { Foot, Head } from './frame.jsx';
+import { MODEL, REPO, SOURCE, TX } from './links.js';
 import { Cross, SIGNS, inked, once } from './parts.jsx';
 import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, useMedia, workerPq } from './show.jsx';
 import { text } from './text.js';
 
 const EXAMPLE = '0x4dFf9b5B0143E642a3F63a5bcf2d1C328e600bf8'.toLowerCase();
 const PAY = [250_000000n, 100_000000n];
-const TX = 'https://www.oklink.com/x-layer/tx/', REPO = 'https://github.com/duongnq2798/countersign', MODEL = `${REPO}/blob/HEAD/docs/SECURITY.md`;
 /** X Layer's built-in signature checks live at this address, ending in 0100 for ML-DSA-65 and 0101 for SLH-DSA. */
 const VERIFIER = '0x786C61796572000000000000000000000000';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const Logo = () => <><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>Countersign</>;
 
 // ------------------------------------------------------------------ demo
 const VIEWS = ['', '', '', 'request', 'approved', 'paper', 'paper'], KINDS = ['drain', 'signed', 'guard'];
@@ -137,7 +137,7 @@ function Proof({ t: all }) {
       <h2>{t.h}</h2><p className="sub">{t.d}</p>
       <ul>{PROOF.map(([k, tx, fee]) => <Ticket key={k} t={t} k={k} tx={tx} fee={fee} />)}</ul>
       <Ask t={t.ask} />
-      <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={`https://repo.sourcify.dev/196/${live.core}`} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
+      <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={SOURCE} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
   );
 }
@@ -165,7 +165,7 @@ function Ask({ t }) {
     pq.stop(); if (open.current === pq) { open.current = null; setBusy(false); }
   }, []);
   useEffect(() => { if (seen) go(); return () => { open.current?.stop(); open.current = null; }; }, [seen, go]);
-  const links = { safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: `https://repo.sourcify.dev/196/${live.core}`, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
+  const links = { safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: SOURCE, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
   return (
     <div className="asked" ref={box}>
       <div className="asked-top"><div><h3>{t.h}</h3><p>{t.d}</p></div><p className="fine">{block > 0 && t.at(block.toLocaleString('en-US'))} <button type="button" aria-disabled={busy} onClick={() => !busy && go()}>{busy ? t.wait : t.again}</button></p></div>
@@ -235,10 +235,9 @@ export default function App() {
   useEffect(() => { if (/^#[a-z]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' }); }, []);
   return (
     <MotionConfig reducedMotion="user">
-      <header className="band"><a className="logo" href="#demo"><Logo /></a>
-        <nav>{t.nav.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}</nav>{live.core && <a className="app-link" href="/app">{t.app}</a>}</header>
-      <main><Demo t={t} /><Proof t={t} /><How t={t} /><Plans t={t} /><Check t={t} /></main>
-      <footer className="band"><p>{t.foot}</p><nav>{t.nav.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}<a href={MODEL} target="_blank" rel="noreferrer">{t.model}</a><a href={REPO} target="_blank" rel="noreferrer">{t.proof.repo}</a><a href="/app">{t.app}</a></nav></footer>
+      <Head page="home" />
+      <main id="main" tabIndex={-1}><Demo t={t} /><Proof t={t} /><How t={t} /><Plans t={t} /><Check t={t} /></main>
+      <Foot />
     </MotionConfig>
   );
 }

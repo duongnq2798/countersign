@@ -20,8 +20,9 @@ export function workerPq() {
  */
 export const show = (stage) => setTimeout(() => {
   const s = stage.current, slide = s?.querySelector('.slide')?.closest('.device'), behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; if (!s) return;
-  const wide = window.innerWidth > 900, { top } = s.getBoundingClientRect(), end = slide ? slide.getBoundingClientRect().bottom + 16 : 0;
-  if (wide && top >= 0 && end <= window.innerHeight) return;
+  const wide = window.innerWidth > 900, // there the header, 68 px high, stays on the screen
+    { top } = s.getBoundingClientRect(), end = slide ? slide.getBoundingClientRect().bottom + 16 : 0;
+  if (wide && top >= 68 && end <= window.innerHeight) return;
   if (slide && (wide ? end : end - top + 8) > window.innerHeight) slide.scrollIntoView({ block: 'end', behavior }); else s.scrollIntoView({ block: 'start', behavior });
 }, 80);
 

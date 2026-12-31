@@ -2,6 +2,7 @@ import { headers } from 'next/headers';
 import '@fontsource-variable/funnel-display';
 import '@fontsource-variable/geist';
 import '../src/style.css';
+import '../src/frame.css';
 
 export const metadata = {
   metadataBase: new URL('https://countersignpq.com'),

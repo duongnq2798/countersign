@@ -58,6 +58,10 @@ Then three reviewers looked at the new code, the pictures and the words, and thr
 
 While checking these we found one more: the page is drawn before its code arrives, and a press in that moment was lost. It is now kept and carried out, also on a phone slowed down six times.
 
+## 1 January 2027: header and footer
+
+Checked on the production build: header, menu and footer on the front page, `/live`, `/app` and a missing page at 1440x900, 1024x768, 768x1024 and 375x812; no sideways scrolling, no console errors. The whole demo again at 1920x1080, 1440x900, 1366x657, 1024x768 with reduced motion, 768x1024, 640x340, 375x812 and 360x640. The demo with Tab and Enter only, the skip link, and the menu by keyboard. All 25 footer links: every address answered, except that OKLink refuses scripts, so its contract and transaction pages were opened in a browser. On the private chain: the mainnet demo at two sizes and the 22 steps through the app.
+
 ## 1 January 2027: flat colour (replaced the same day)
 
 The order's gradient, wave pattern, pen ring, tilted key slips and shadows are gone. The paper is one flat lilac, the third line starts with an ✕, and the stamp is one solid block. The behaviour did not change.
