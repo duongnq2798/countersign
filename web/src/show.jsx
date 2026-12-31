@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { short } from './chain.js';
-import { Pattern, SIGNS, Sign, Slide, Tick, settle, spring } from './parts.jsx';
+import { Cross, SIGNS, Sign, Slide, Tick, settle, spring } from './parts.jsx';
 
 export function workerPq() {
   const w = new Worker(new URL('./pq.worker.js', import.meta.url), { type: 'module' });
@@ -42,8 +42,6 @@ const useMedia = (q) => {
   useEffect(() => { const m = matchMedia(q), h = () => set(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, [q]);
   return on;
 };
-// A pen ring around the line that stayed empty.
-const Ring = () => <svg className="ring" viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><motion.path d="M22 34C18 12 74 5 116 6s72 8 70 27-52 23-96 22S14 48 17 29 60 8 92 7" fill="none" stroke="#c91c0c" strokeWidth="3" strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={{ pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.45, delay: 0.5, ease: 'easeInOut', opacity: { duration: 0.01, delay: 0.5 } }} /></svg>;
 /** Written by the visitor's own thumb: `pen` runs from 0 to 1 with the slide. */
 const Traced = ({ pen, word }) => {
   const opacity = useTransform(pen, [0, 0.02], [0, 1]), rest = useTransform(pen, [0, 0.12], [1, 0]);
@@ -68,7 +66,6 @@ export function Order({ t, demo, order, on, funds, pen, money: M = Money, unit =
         <span className="mono stub-id">Safe {demo ? short(demo.safe) : '…'}</span>
       </div>
       <motion.div className="face" initial={false} animate={pose} transition={refused ? { duration: 0.22, delay: HIT } : order.torn ? { type: 'spring', bounce: 0.12, duration: 0.6 } : settle}>
-        <Pattern />
         <p className="o-title"><b>{change ? t.changeOrder : t.order}</b><span className={on ? 'is-on' : ''}>{on ? t.isOn : t.isOff}</span></p>
         <div className="o-main">
           <div><small>{change ? t.target : t.payTo}</small><strong>{name}</strong><span className="mono">{address || '…'}</span></div>
@@ -78,11 +75,11 @@ export function Order({ t, demo, order, on, funds, pen, money: M = Money, unit =
           {[1, 2].map((i) => <div key={i} className="o-line"><div className="ink">{order.signed && <Sign key={order.id} i={i - 1} after={(i - 1) * 0.38} />}</div><span>{t.key(i)}</span></div>)}
           {!on && <p className="no-third">{t.none}</p>}
           <AnimatePresence initial={false}>{on && <motion.div key="third" className={`o-line third ${refused ? 'bad' : ''}`} initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }} animate={{ opacity: 1, clipPath: 'inset(-20px -20px -20px -20px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="ink">{order.counter ? order.traced ? <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="#5a1fe0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Sign key={order.id + 'c'} i={2} ink="#5a1fe0" time={order.slow ? SLOW : undefined} /> : pen && order.to === 'supplier' ? <Traced pen={pen} word={status} /> : <em>{status}</em>}{refused && <Ring key={order.id} />}</div><span>{t.counter}</span>
+            <div className="ink"><Cross />{order.counter ? order.traced ? <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="#5a1fe0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Sign key={order.id + 'c'} i={2} ink="#5a1fe0" time={order.slow ? SLOW : undefined} /> : pen && order.to === 'supplier' ? <Traced pen={pen} word={status} /> : <em>{status}</em>}</div><span>{t.counter}</span>
           </motion.div>}</AnimatePresence>
         </div>
         <AnimatePresence>
-          {order.stamp && <motion.div key={order.id + order.stamp} className={`stamp ${order.stamp} ${order.to === 'thief' ? 'taken' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -6 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.4, opacity: { duration: 0.12 }, rotate: { duration: HIT }, scale: { duration: 0.4, times: [0, 0.45, 1], ease: [[0.6, 0, 0.9, 0.5], 'easeOut'] } }}>{refused ? t.refused : change ? t.accepted : t.paid}</motion.div>}
+          {order.stamp && <motion.div key={order.id + order.stamp} className={`stamp ${order.stamp} ${order.to === 'thief' ? 'taken' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.4, opacity: { duration: 0.12 }, rotate: { duration: HIT }, scale: { duration: 0.4, times: [0, 0.45, 1], ease: [[0.6, 0, 0.9, 0.5], 'easeOut'] } }}>{refused ? t.refused : change ? t.accepted : t.paid}</motion.div>}
         </AnimatePresence>
       </motion.div>
     </div>
@@ -135,7 +132,7 @@ export function Phone({ t, demo, view, amount, busy, error, onApprove, buttonRef
         </div>
       </motion.div>
       <AnimatePresence>
-        {view === 'paper' && <motion.div className="slip" initial={{ y: 160, rotate: 14, opacity: 0 }} animate={{ y: 0, rotate: 4, opacity: 1 }} exit={{ opacity: 0 }} transition={spring}>
+        {view === 'paper' && <motion.div className="slip" initial={{ y: 160, rotate: 14, opacity: 0 }} animate={{ y: 0, rotate: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={spring}>
           <b>{p.paper}</b><Words /><span>{p.words}</span>
         </motion.div>}
       </AnimatePresence>

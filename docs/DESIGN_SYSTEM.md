@@ -17,11 +17,11 @@ So the headline, "Steal both keys. The money stays put.", and the picture say th
 |---|---|---|
 | `--bg` | `#131211` | the desk everything lies on |
 | `--ink`, `--dim` | `#f6f2ec`, `#b0a89e` | text on the desk |
-| `--paper` | `#d6c7ff` to `#ffd3bd` | payment orders, and nothing else |
+| `--paper` | `#c9b6ff`, one flat colour | payment orders and the logo's field |
 | `--violet` | `#5a1fe0`, words `#4a17bf` | countersigned |
-| red | stamp `#c91c0c`, words on paper `#9c1005`, words on the desk `#ff6a55` | refused or stolen |
+| red | stamp, solid `#c91c0c`; words on paper `#9c1005`, words on the desk `#ff6a55` | refused or stolen |
 | `--dark` | `#17130f` | print and the owners' ink |
-| `--lilac` | `#c9b6ff` | the logo, focus rings, the pen line in the headline |
+| `--lilac` | `#c9b6ff` | the logo and focus rings; the same colour as the paper |
 
 Red and violet always come with a word, so nothing depends on seeing colour. A theft from an unprotected Safe is stamped "Paid" in black. Violet "Paid" appears only after a countersignature.
 
@@ -35,7 +35,8 @@ The headline is one line and exactly as wide as the paper under it: its size is 
 
 - One content width for every section: at most 1,240 px, or 1,440 px on a large screen.
 - Paper has 6 px corners. Screen panels have 16 to 20 px. Buttons are pills.
-- One print texture, the guilloche. It appears only on paper.
+- Flat colour only: no gradients, no shadows, no background pattern. The one cut-out is the perforation, because the order tears there.
+- The third line starts with an ✕, as on a paper form. It is the same mark as in the banner, and it stays empty until the countersignature.
 - No two neighbouring sections share a layout: a stage, a stack of slips, a close-up with notes, a rate list, a form.
 
 ## Buttons
@@ -55,7 +56,7 @@ Only three events are strong: ink being signed, the stamp landing, and the money
 | Waiting | The order leans on its perforation until X Layer answers |
 | Verdict | The stamp falls in 0.18 s; the paper moves at contact |
 | Paid | 0.42 s after the stamp, the order tears off and the balances change |
-| Refused | The order snaps back, and a pen ring marks the empty line |
+| Refused | The order snaps back, and the empty line turns red |
 | Paper key | Signing takes seconds, so the third line is written that slowly |
 | Approval | The visitor's thumb writes the third signature. Let go early and the ink runs back |
 

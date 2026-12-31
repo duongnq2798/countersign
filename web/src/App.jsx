@@ -7,7 +7,7 @@ import { PROOF, SAMPLE as PROTECTED } from './app/sample.js';
 import { EXPLORER, short } from './chain.js';
 import { checkSafe } from './check.js';
 import { FUNDS, createDemo } from './demo.js';
-import { SIGNS, inked, once } from './parts.jsx';
+import { Cross, SIGNS, inked, once } from './parts.jsx';
 import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, workerPq } from './show.jsx';
 import { text } from './text.js';
 
@@ -96,7 +96,7 @@ function Demo({ t }) {
 
   return (
     <section id="demo" className="band demo">
-      <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]} <span className="under-pen">{t.h1[2]}<svg viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true"><motion.path d="M4 10C40 4 78 3 118 6s78 5 118-2" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={still ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ duration: 0.6, delay: 0.35, ease: [0.77, 0, 0.175, 1], opacity: { duration: 0.01, delay: 0.35 } }} /></svg></span></span></h1><p>{t.lead}</p><p className="note">{t.simShort}</p></div>
+      <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]} {t.h1[2]}</span></h1><p>{t.lead}</p><p className="note">{t.simShort}</p></div>
       <div className="stage" ref={stage}>
         <Order t={t} demo={demo} order={shown} on={on} funds={funds} pen={step === 3 ? pen : null} />
         <Hand id={hand}>{hand === 'keys' ? <Keys t={t} owners={demo?.owners} /> : hand === 'attacks' ? <Attacks t={t} kinds={KINDS} chosen={attack} tried={tried} off={off} onPick={(k) => { setAttack(k); steal(k); }} />
@@ -130,7 +130,7 @@ function Proof({ t: all }) {
       <ul>{PROOF.map(([k, tx, fee]) => { const [what, word, how] = t.items[k], no = k === 'theft'; return (
         <li key={k} className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer">
           <span className="p-stub"><b>{t.on}</b><span>{t.date}</span><span>{t.fee(fee)}</span></span>
-          <span className="p-face"><strong>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i /></span>}
+          <span className="p-face"><strong>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
             <span className="p-word"><b>{word}</b><em>{how}</em></span><u>{t.see}</u></span></a></li>); })}</ul>
       <div className="acts">{live.payer && <a className="go" href="live.html">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`app.html#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={`https://repo.sourcify.dev/196/${live.core}`} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
@@ -144,7 +144,7 @@ function How({ t: all }) {
     <section id="how" className="band how"><h2>{t.h}</h2>
       <div className="close-up">
         {t.items.map(([h, d], i) => <div key={h} className={`part p${i}`}>
-          <div className="on-paper" aria-hidden="true">{i === 0 ? [0, 1].map((k) => <div key={k} className="o-line"><div className="ink"><Ink i={k} /></div><span>{all.key(k + 1)}</span></div>) : i === 1 ? <div className="o-line third"><div className="ink"><Ink i={2} /></div><span>{all.counter}</span></div> : <div className="note-slip"><b>{t.paper}</b><span>{t.words}</span></div>}</div>
+          <div className="on-paper" aria-hidden="true">{i === 0 ? [0, 1].map((k) => <div key={k} className="o-line"><div className="ink"><Ink i={k} /></div><span>{all.key(k + 1)}</span></div>) : i === 1 ? <div className="o-line third"><div className="ink"><Cross /><Ink i={2} /></div><span>{all.counter}</span></div> : <div className="note-slip"><b>{t.paper}</b><span>{t.words}</span></div>}</div>
           <div className="part-note"><h3>{h}</h3><p>{d}</p></div></div>)}
       </div>
       <table><thead><tr>{t.head.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead><tbody>{t.keys.map((r) => <tr key={r[0]}>{r.map((x, i) => (i ? <td key={i} data-l={t.head[i]}>{x}</td> : <th key={i} scope="row">{x}</th>))}</tr>)}</tbody></table>
@@ -183,7 +183,7 @@ function Check({ t: all }) {
           <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
           {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}
           <div className="doc-acts">{live.core && !r.ours && !why.length && <a className="go dark" href={`app.html#/${r.address}/setup`}>{all.protect}</a>}<a href={MODEL} target="_blank" rel="noreferrer">{all.model}</a><a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)}</a></div>
-        </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><em>?</em></div><span>{all.counter}</span></div></motion.div>}</AnimatePresence></div>
+        </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span>{all.counter}</span></div></motion.div>}</AnimatePresence></div>
       </div>
     </section>
   );

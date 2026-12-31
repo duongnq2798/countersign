@@ -25,17 +25,8 @@ export function Sign({ i, ink, after = 0, time = WRITE.duration }) {
   );
 }
 
-// Security-paper pattern: a spirograph rosette and a wave field, computed once.
-const ROSETTE = Array.from({ length: 3 }, (_, r) => {
-  const R = 118 - r * 26, k = 9 + r * 4, a = 26 - r * 5;
-  return Array.from({ length: 721 }, (_, i) => { const t = (i / 720) * Math.PI * 2, d = R + a * Math.sin(k * t) * Math.cos((k - 4) * t * 2); return `${i ? 'L' : 'M'}${(d * Math.cos(t)).toFixed(1)} ${(d * Math.sin(t)).toFixed(1)}`; }).join('') + 'Z';
-});
-const WAVES = Array.from({ length: 15 }, (_, j) => Array.from({ length: 81 }, (_, i) => `${i ? 'L' : 'M'}${i * 10} ${(18 + j * 26 + 13 * Math.sin(i / 4 + j * 0.55) + 6 * Math.sin(i / 1.7 - j)).toFixed(1)}`).join(''));
-export const Pattern = () => (
-  <svg className="pattern" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g fill="none" stroke="#5a2bd6" strokeWidth=".9">{WAVES.map((d, i) => <path key={i} d={d} opacity=".2" />)}<g transform="translate(640 150)" opacity=".42">{ROSETTE.map((d, i) => <path key={i} d={d} />)}</g></g>
-  </svg>
-);
+/** Marks the line that waits for the countersignature, as on a paper form. */
+export const Cross = () => <svg className="cross" viewBox="0 0 24 26" aria-hidden="true"><path d="M3 3c6 6 12 13 18 20M20 2C14 9 8 17 3 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" /></svg>;
 
 /** `pen`, when given, follows the thumb from 0 to 1, so something else can be written at the same speed. */
 export function Slide({ label, press, tapLabel, onDone, disabled, buttonRef, pen }) {

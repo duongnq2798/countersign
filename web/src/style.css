@@ -1,5 +1,5 @@
 /* What every page shares: the site, the app and the mainnet demo. The robbery is in stage.css, the site's other sections in site.css. */
-:root{color-scheme:dark;--bg:#131211;--up:#1e1c1a;--up2:#2a2724;--ink:#f6f2ec;--dim:#b0a89e;--line:#37332f;--lilac:#c9b6ff;--red:#ff6a55;--dark:#17130f;--violet:#5a1fe0;--paper:linear-gradient(112deg,#d6c7ff 8%,#ffd3bd 92%);--ease:cubic-bezier(.22,1,.36,1);--d:'Funnel Display Variable','Segoe UI',sans-serif;--page:1200px}
+:root{color-scheme:dark;--bg:#131211;--up:#1e1c1a;--up2:#2a2724;--ink:#f6f2ec;--dim:#b0a89e;--line:#37332f;--lilac:#c9b6ff;--red:#ff6a55;--dark:#17130f;--violet:#5a1fe0;--paper:#c9b6ff;--ease:cubic-bezier(.22,1,.36,1);--d:'Funnel Display Variable','Segoe UI',sans-serif;--page:1200px}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:16px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Geist Variable','Segoe UI',sans-serif;overflow-x:clip}
@@ -13,7 +13,6 @@ header{display:flex;align-items:center;gap:24px;padding-block:14px}
 nav{display:flex;gap:4px;margin-inline:auto}nav a{white-space:nowrap;padding:10px 14px;border-radius:99px;text-decoration:none;color:var(--dim);transition:color .2s var(--ease),background .2s var(--ease)}
 
 .cheque{position:relative;overflow:hidden;color:var(--dark);background:var(--paper);border-radius:22px;padding:22px 26px 20px;isolation:isolate}
-.pattern{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
 .c-top{display:flex;justify-content:space-between;gap:12px;font-size:14px}.c-top b{font:650 17px var(--d)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:52px}
 .go,.field button{background:var(--ink);color:var(--dark);border-radius:99px;min-height:52px;padding:0 26px;font-weight:600;transition:scale .15s var(--ease),background .2s var(--ease),opacity .2s var(--ease)}

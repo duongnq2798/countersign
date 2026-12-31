@@ -7,7 +7,7 @@ import { isControl, isStop } from '../../../core/decode.js';
 import * as C from '../../../core/countersign.js';
 import { ServiceDown, checkRecord } from '../../../core/safe-service.js';
 import { NetworkError, short } from '../chain.js';
-import { Pattern, SIGNS, Sign, Slide, Tick } from '../parts.jsx';
+import { SIGNS, Sign, Slide, Tick } from '../parts.jsx';
 import * as A from './actions.js';
 import { EXPLORER, USDT0, executed, feesHere, howAllowed, loadOne, loadPending, loadPolicy, loadSafe, net, readMany, readRefused, ruleHistory, safesOf, settleAll, switchedOff } from './net.js';
 import { purse } from './purse.js';
@@ -86,7 +86,6 @@ function Order({ t, safe, item, what, stamp, compact }) {
   const sends = what.actions.filter((a) => a.kind === 'send'), sum = totals(what.actions), need = safe.threshold, have = Math.min(item.signatures.length, need);
   return (
     <div className={`cheque ${compact ? 'compact' : ''}`}>
-      <Pattern />
       <div className="c-top"><b>{t.pay.num(item.tx.nonce)}</b><span>Safe {short(safe.address)}</span></div>
       {what.blocked ? <p className="c-bad">{t.blocked[what.blocked]}</p> : sum.length ? <div className="c-sum"><strong>{sum.join(' + ')}</strong>{sends.length === 1 ? <code>{compact ? short(sends[0].to) : sends[0].to}</code> : <span>{t.rules.list(sends.length)}</span>}</div> : null}
       {!what.blocked && (!compact || !sum.length) && (sends.length !== 1 || what.actions.length > 1) && <Actions {...{ t, safe }} list={what.actions} />}

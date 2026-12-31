@@ -25,6 +25,12 @@
 | Shared links had no picture | They have one |
 | Without scripts the page was empty | The headline and first sentence are in the HTML |
 
+## 1 January 2027: flat colour
+
+The order's gradient, wave pattern, pen ring, tilted key slips and shadows are gone. The paper is one flat lilac, the third line starts with an ✕, and the stamp is one solid block. The behaviour did not change.
+
+Checked again after the change: the whole demo at 1920x1080, 1440x900, 1024x768, 768x1024, 640x340, 375x812 and 360x640, with no console error and no sideways scroll; the mainnet page on the private chain, desktop and phone; the app's four tabs. On small phones the stamp now stands clear of the signatures. Text on the lilac measures 4.67:1 or more.
+
 ## What was run on the final version
 
 | Check | Result |
