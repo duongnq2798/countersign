@@ -1,11 +1,11 @@
 // Tests the browser demo engine and the Safe check in Node, against live X Layer state (read-only).
 import fs from 'node:fs';
-import { createDemo, FUNDS } from '../web/src/demo.js';
-import { COUNTERSIGN, checkSafe } from '../web/src/check.js';
-import { pq } from '../web/src/pq.js';
+import { createDemo, FUNDS } from '../src/demo.js';
+import { COUNTERSIGN, checkSafe } from '../src/check.js';
+import { pq } from '../src/pq.js';
 let bad = 0, n = 0;
 const is = (label, cond, extra = '') => { n++; if (!cond) bad++; console.log(`${cond ? 'pass' : 'FAIL'}  ${label} ${extra}`); };
-const contracts = JSON.parse(fs.readFileSync(new URL('../web/src/contracts.json', import.meta.url)));
+const contracts = JSON.parse(fs.readFileSync(new URL('../src/contracts.json', import.meta.url)));
 const t = Date.now(), d = await createDemo(contracts, pq);
 console.log('ready in', Date.now() - t, 'ms');
 let r = await d.steal('drain'); is('unprotected: thief takes everything', r.ok && r.balances.thief === FUNDS && r.balances.safe === 0n);

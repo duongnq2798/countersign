@@ -4,7 +4,7 @@ Written on 31 December 2026, before the redesign. It records what we looked at, 
 
 ## Where the project stood
 
-- **Stack.** React 19, Vite 8, motion 15, plain CSS with custom properties. Two fonts, both self-hosted. A strict content security policy: scripts only from the site itself, no frames, no media. Three pages: the site, the app and the mainnet demo.
+- **Stack.** Next.js 16 (App Router), React 19, motion 15, plain CSS with custom properties. Two fonts, both self-hosted. A strict content security policy: scripts only from the site itself, with a new nonce for every page view; only Safe{Wallet} may frame it. Three pages: the site (`/`), the app (`/app`) and the mainnet demo (`/live`).
 - **Strongest asset.** A demo that is not a video. The visitor holds both owner keys and robs a Safe. Every answer comes from an X Layer node running the real contracts.
 - **Strongest image.** A payment order on security paper, with ink signatures, a third line and a rubber stamp. No other product in this field looks like it.
 - **What held it back.**

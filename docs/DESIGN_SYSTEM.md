@@ -1,6 +1,6 @@
 # Design system
 
-The rules behind the site, the mainnet demo and the app. The code is the source of truth: [style.css](../web/src/style.css) holds what every page shares, [stage.css](../web/src/stage.css) the robbery, [site.css](../web/src/site.css) the site's other sections.
+The rules behind the site, the mainnet demo and the app. The code is the source of truth: [style.css](../src/style.css) holds what every page shares, [stage.css](../src/stage.css) the robbery, [site.css](../src/site.css) the site's other sections.
 
 ## The idea
 

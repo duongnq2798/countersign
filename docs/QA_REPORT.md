@@ -31,6 +31,12 @@ The order's gradient, wave pattern, pen ring, tilted key slips and shadows are g
 
 Checked again after the change: the whole demo at 1920x1080, 1440x900, 1024x768, 768x1024, 640x340, 375x812 and 360x640, with no console error and no sideways scroll; the mainnet page on the private chain, desktop and phone; the app's four tabs. On small phones the stamp now stands clear of the signatures. Text on the lilac measures 4.67:1 or more.
 
+## 1 January 2027: Next.js
+
+The site, the app and the demo's server moved from Vite to Next.js 16. The screens and the contracts did not change. Addresses are now `/live` and `/app`; the old ones redirect and keep the part after `#`.
+
+Run again on the production build unless noted: the whole demo at 1920x1080, 1440x900, 1024x768 with reduced motion, 375x812 and 360x640; the app's tabs; old links, a damaged phone code, a missing page, and a stranger's site trying to frame the app. On the development server with the private chain: the mainnet page and the app's 22-step journey. Core 110/110, alerts 106/106, demo server 25/25, `npm run verify` 50/50.
+
 ## What was run on the final version
 
 | Check | Result |

@@ -8,8 +8,8 @@ import * as C from '../core/countersign.js';
 import * as L from '../core/live.js';
 import { safeTxHash } from '../core/safe-tx.js';
 import { LIMITS, chainRpc, makeLive } from '../relay/live.js';
-import { makeRun, openTicket, readTicket } from '../web/src/live/engine.js';
-import { pq } from '../web/src/pq.js';
+import { makeRun, openTicket, readTicket } from '../src/live/engine.js';
+import { pq } from '../src/pq.js';
 
 const PARTS = ['visit', 'refuse', 'limits'], part = process.argv[2];
 if (!part) {
@@ -18,7 +18,7 @@ if (!part) {
 }
 let bad = 0, n = 0;
 const is = (label, cond, extra = '') => { n++; if (!cond) bad++; console.log(`${cond ? 'pass' : 'FAIL'}  ${label} ${cond ? '' : extra}`); };
-const live = JSON.parse(fs.readFileSync(new URL('../web/src/app/addresses.json', import.meta.url))), PORT = 8551 + PARTS.indexOf(part), url = `http://127.0.0.1:${PORT}`;
+const live = JSON.parse(fs.readFileSync(new URL('../src/console/addresses.json', import.meta.url))), PORT = 8551 + PARTS.indexOf(part), url = `http://127.0.0.1:${PORT}`;
 is('the relay talks to the live contracts', live.core === L.CORE && live.handler === L.HANDLER);
 
 const chain = spawn(process.execPath, ['scripts/devchain.mjs'], { cwd: new URL('../', import.meta.url), env: { ...process.env, PORT }, stdio: ['ignore', 'pipe', 'inherit'] });

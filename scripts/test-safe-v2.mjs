@@ -10,11 +10,11 @@ import * as C from '../core/countersign.js';
 import { freeSucceeded, sendFree } from '../core/gasless.js';
 import { mlDsaKey, slhDsaKey } from '../core/pqc.js';
 import { ownerSignatures, packSignatures, plainTx, safeTxHash } from '../core/safe-tx.js';
-import { params } from '../web/src/chain.js';
+import { params } from '../src/chain.js';
 
 process.on('uncaughtException', (e) => { console.error('Stopped: ' + (e.shortMessage || e.message)); process.exit(1); });
 const live = process.argv.includes('--send'), root = new URL('../', import.meta.url), json = (p) => JSON.parse(fs.readFileSync(new URL(p, root), 'utf8'));
-const deployed = fs.existsSync(new URL('deployments/v2-196.json', root)) ? json('deployments/v2-196.json') : null, demo = json('web/src/contracts.json');
+const deployed = fs.existsSync(new URL('deployments/v2-196.json', root)) ? json('deployments/v2-196.json') : null, demo = json('src/contracts.json');
 if (live && !deployed) throw new Error('Version 2 is not deployed.');
 const CORE = deployed?.countersign.address || demo.core, HANDLER = deployed?.handler.address || demo.handler, FREE = deployed?.gasless.address, V1 = getAddress(json('deployments/196.json').countersign.address);
 const chain = defineChain({ id: 196, name: 'X Layer', nativeCurrency: { name: 'OKB', symbol: 'OKB', decimals: 18 }, rpcUrls: { default: { http: ['https://rpc.xlayer.tech'] } } }), transport = http(undefined, { retryCount: 6, retryDelay: 500 });

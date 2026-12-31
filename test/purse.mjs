@@ -1,7 +1,7 @@
 // The fee purse never pays twice and never sends what it cannot afford.
 import { keccak256, parseTransaction } from 'viem';
 const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-const { purse, sendFromPurse } = await import('../web/src/app/purse.js');
+const { purse, sendFromPurse } = await import('../src/console/purse.js');
 let ok = 0, all = 0; const is = (n, v) => { all++; if (v) ok++; console.log(`${v ? 'pass' : 'FAIL'} ${n}`); };
 const T = '0x' + '11'.repeat(20);
 const net = (o = {}) => { const s = { sent: [], tries: 0 }; return Object.assign(async (m, p) => {

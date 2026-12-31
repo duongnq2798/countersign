@@ -1,0 +1,30 @@
+/* What every page shares: the site, the app and the mainnet demo. The robbery is in stage.css, the site's other sections in site.css. */
+:root{color-scheme:dark;--bg:#131211;--up:#1e1c1a;--up2:#2a2724;--ink:#f6f2ec;--dim:#b0a89e;--line:#37332f;--lilac:#c9b6ff;--red:#ff6a55;--dark:#17130f;--violet:#5a1fe0;--paper:#c9b6ff;--ease:cubic-bezier(.22,1,.36,1);--d:'Funnel Display Variable','Segoe UI',sans-serif;--page:1200px}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:16px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Geist Variable','Segoe UI',sans-serif;overflow-x:clip}
+h1,h2,h3,p,dl,dd,ul{margin:0;padding:0}h1,h2,h3{font-family:var(--d);font-weight:600;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+p{text-wrap:pretty}button,input{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none}button:disabled,[aria-disabled=true]{cursor:default}
+a{color:inherit}i{font-style:normal}.mono,code{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:14px}code{overflow-wrap:anywhere}.num{font-variant-numeric:tabular-nums}
+:focus-visible{outline:3px solid var(--lilac);outline-offset:3px;border-radius:8px}
+.band{padding-inline:max(20px,calc((100vw - var(--page))/2))}
+header{display:flex;align-items:center;gap:24px;padding-block:14px}
+.logo{display:flex;align-items:center;gap:10px;font:650 19px var(--d);text-decoration:none;letter-spacing:-.02em}.logo svg{width:44px;color:var(--lilac)}
+nav{display:flex;gap:4px;margin-inline:auto}nav a{white-space:nowrap;padding:10px 14px;border-radius:99px;text-decoration:none;color:var(--dim);transition:color .2s var(--ease),background .2s var(--ease)}
+
+.cheque{position:relative;overflow:hidden;color:var(--dark);background:var(--paper);border-radius:22px;padding:22px 26px 20px;isolation:isolate}
+.c-top{display:flex;justify-content:space-between;gap:12px;font-size:14px}.c-top b{font:650 17px var(--d)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:52px}
+.go,.field button{background:var(--ink);color:var(--dark);border-radius:99px;min-height:52px;padding:0 26px;font-weight:600;transition:scale .15s var(--ease),background .2s var(--ease),opacity .2s var(--ease)}
+a.go,a.quiet{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.quiet{min-height:52px;padding:0 18px;border-radius:99px;color:var(--dim);transition:scale .15s var(--ease),color .2s var(--ease),background .2s var(--ease)}
+.go:active,.quiet:active,.field button:active{scale:.97;transition-duration:80ms}.go[aria-disabled=true],.field button:disabled{opacity:.6}
+@media(hover:hover){nav a:hover{color:var(--ink);background:var(--up)}.go:hover:not(:disabled,[aria-disabled=true]),.field button:hover:enabled{background:#fff}.quiet:hover:not(:disabled,[aria-disabled=true]){color:var(--ink);background:var(--up)}}
+.oops{color:var(--red);margin-top:12px}.oops button{text-decoration:underline;padding:8px}
+.fine{color:var(--dim);font-size:14px;overflow-wrap:anywhere}.fine button,.fine a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:10px 6px 10px 0}
+.field{display:flex;gap:6px;background:#fff;border-radius:99px;padding:5px}.field:focus-within{outline:3px solid var(--dark);outline-offset:2px}.field input{flex:1;border:0;background:none;padding:0 18px;outline:none;font-size:16px;text-overflow:ellipsis}.field button{background:var(--dark);color:#fff;min-height:48px}.field input:focus-visible{outline:none}
+.slide{position:relative;margin-top:auto;height:60px;border-radius:99px;background:var(--dark);color:#fff;display:grid;place-items:center;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}.slide>span{padding-left:46px;font-weight:550;font-size:15px;position:relative;pointer-events:none}.slide>span.busy{padding:0 46px 0 0}.slide .fill{position:absolute;left:0;top:0;bottom:0;background:#6a32ec;border-radius:99px}
+.slide button{position:absolute;left:4px;top:4px;width:52px;height:52px;border-radius:50%;background:#fff;color:var(--dark);display:grid;place-items:center;cursor:grab;touch-action:none}.slide button:active{cursor:grabbing}.slide svg{width:24px}
+footer{padding-block:24px 40px;color:var(--dim);font-size:15px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition-property:color,background-color,opacity!important}}
+.lost{padding-block:12vh}.lost h1{font-size:clamp(32px,5vw,56px);max-width:16ch}.lost p{color:var(--dim);margin-top:14px}.lost .acts{margin-top:28px}

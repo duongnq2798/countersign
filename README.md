@@ -13,15 +13,15 @@ Whoever collects enough owner keys, by theft today or with a quantum computer la
 
 No admin, no upgrade switch, no charge beyond X Layer's own network fee. If every post-quantum key is lost, the owners can leave after a public wait of 7 to 30 days. [Security model](docs/SECURITY.md).
 
-[![A stolen payment order, signed with both owner keys, stamped Refused because the third signature is missing](web/public/preview.png)](https://countersignpq.com)
+[![A stolen payment order, signed with both owner keys, stamped Refused because the third signature is missing](public/preview.png)](https://countersignpq.com)
 
-**[Rob a Safe in your browser](https://countersignpq.com)**, then **[do it for real on X Layer mainnet](https://countersignpq.com/live.html)**. No wallet needed for either.
+**[Rob a Safe in your browser](https://countersignpq.com)**, then **[do it for real on X Layer mainnet](https://countersignpq.com/live)**. No wallet needed for either.
 
 ## For judges
 
-**Steal it yourself, on mainnet.** [This page](https://countersignpq.com/live.html) gives you a new Safe with money in it and both of its owner keys. You try to rob it, X Layer refuses, then you approve a payment with a post-quantum signature. It takes about half a minute, every step is a transaction you can open, and we pay the fees.
+**Steal it yourself, on mainnet.** [This page](https://countersignpq.com/live) gives you a new Safe with money in it and both of its owner keys. You try to rob it, X Layer refuses, then you approve a payment with a post-quantum signature. It takes about half a minute, every step is a transaction you can open, and we pay the fees.
 
-**See a Safe with a history.** [Open our own test Safe in the app](https://countersignpq.com/app.html#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history). Its history shows a theft that X Layer refused although it had enough owner signatures, then payments approved with ML-DSA-65 and with SLH-DSA. Every line links to its transaction.
+**See a Safe with a history.** [Open our own test Safe in the app](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history). Its history shows a theft that X Layer refused although it had enough owner signatures, then payments approved with ML-DSA-65 and with SLH-DSA. Every line links to its transaction.
 
 **Check it.** Node.js 20.19 or newer, no key, nothing is sent, under a minute:
 
@@ -91,7 +91,7 @@ The same test Safe first ran [version 1](deployments/196.json) and [moved to ver
 - **History** that reads from each receipt how a payment was allowed.
 - **Alerts** in Telegram for waiting payments and announced exits. Written and tested, not running yet.
 
-Code: [`contracts/v2`](contracts/v2), [`web/src/app`](web/src/app), [`alerts`](alerts).
+Code: [`contracts/v2`](contracts/v2), [`app`](app), [`src`](src), [`alerts`](alerts).
 
 ## Run it
 
@@ -100,7 +100,8 @@ Needs Node.js 20.19 or newer.
 ```sh
 npm ci
 npm run verify           # this page's claims against mainnet, under a minute
-npm run dev              # the site and the in-browser demo, http://localhost:5173
+npm run dev              # the site, the demo and the app (Next.js), http://localhost:5173
+npm run build && npm start  # the version that is deployed, http://localhost:4173
 npm test                 # version 1: attack tests on Safe 1.4.1
 npm run test:v2          # version 2: attacks, rules, exits, app and fees
 npm run test:v2:mutants  # breaks one defence at a time; the tests must notice

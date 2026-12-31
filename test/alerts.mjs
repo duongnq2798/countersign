@@ -32,7 +32,7 @@ const DB = {
   prepare: (sql) => ({ bind: (...a) => ({ sql, a, run: async () => { used.db++; return real(sql, a); }, all: async () => { used.db++; return real(sql, a); }, first: async () => { used.db++; return real(sql, a).results[0] ?? null; } }) }),
   batch: async (list) => { used.db++; db.exec('BEGIN'); try { const r = list.map((s) => real(s.sql, s.a)); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; } },
 };
-const env = { DB, CORE, HANDLER, RPC: 'http://rpc', APP: 'https://app/app.html', TELEGRAM_TOKEN: 'T', TELEGRAM_SECRET: 'S' };
+const env = { DB, CORE, HANDLER, RPC: 'http://rpc', APP: 'https://app/app', TELEGRAM_TOKEN: 'T', TELEGRAM_SECRET: 'S' };
 const m3 = parseAbi(['function aggregate3((address target,bool allowFailure,bytes callData)[] c) payable returns ((bool success,bytes returnData)[])', 'function getBlockNumber() view returns (uint256)']), safeAbi = parseAbi(['function nonce() view returns (uint256)', 'function getOwners() view returns (address[])']);
 const json = (x, status = 200) => new Response(JSON.stringify(x), { status });
 async function answer({ target, callData }) {
@@ -85,7 +85,7 @@ await cron('exits'); is('nothing new, nothing said', !take().length);
 exit(SAFE); telegram = () => [500];
 { const r = await cron('exits'); is('Telegram down: nothing is lost and the run is reported as failed', !take().length && /Telegram/.test(r.error?.message) && rows('SELECT * FROM retry').length === 2); }
 telegram = () => [200]; await cron('exits'); is('a retry waits a minute', !take().length); db.exec('UPDATE retry SET due = 0'); await cron('exits');
-{ const m = take(); is('both chats hear about the exit', m.length === 2 && m.every((x) => x.text.includes('⚠️')) && m[0].text.includes('object now') && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app.html#/${SAFE}/safety` && !rows('SELECT * FROM retry').length); }
+{ const m = take(); is('both chats hear about the exit', m.length === 2 && m.every((x) => x.text.includes('⚠️')) && m[0].text.includes('object now') && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app#/${SAFE}/safety` && !rows('SELECT * FROM retry').length); }
 await cron('exits'); is('not told twice', !take().length);
 await say(`/start ${SAFE}`, 3); is('whoever joins during an exit hears about it at once', /⚠️/.test(take()[0].text)); await cron('exits'); is('and only once', !take().length);
 set(SAFE, { vetoedAt: now() + 5, contestedSince: now() + 5 }); await cron('exits'); is('an objection is told', take().filter((x) => /to object on Safe/.test(x.text)).length === 3);
@@ -169,7 +169,7 @@ fresh(); crowd(SAFE, [1]); db.exec("INSERT INTO subs (chat, safe) SELECT 2, safe
   while (hash(v).startsWith('0x0')) v++;
   const real = await propose({ to: PAYEE, value: v, nonce: 7n }), next = await propose({ to: PAYEE, value: 5n, nonce: 8n });
   queue(...junk, real, next); for (let i = 0; i < 12; i++) await cron('payments'); const m = take();
-  is('6: 100 junk payments with low hashes cannot silence a real one: one message says the list is incomplete', before.flatMap((x) => x.reply_markup.inline_keyboard).length === 100 && m.length === 2 && m.every((x) => /more waiting payments than/.test(x.text)) && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app.html#/${SAFE}`);
+  is('6: 100 junk payments with low hashes cannot silence a real one: one message says the list is incomplete', before.flatMap((x) => x.reply_markup.inline_keyboard).length === 100 && m.length === 2 && m.every((x) => /more waiting payments than/.test(x.text)) && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app#/${SAFE}`);
   service = () => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); await turns(8); is('6: a full list does not hide the note about a page that is too large', take().filter((x) => /too large/.test(x.text)).length === 2); }
 service = (u) => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); fresh(); crowd(SAFE, [1]); service = () => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); await turns(8); { const m = take(); is('6: a page made too large to read is announced, once', m.length === 1 && /too large/.test(m[0].text)); }
 

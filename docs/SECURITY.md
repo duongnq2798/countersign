@@ -77,7 +77,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 
 ## The mainnet demo and the wallet that pays for it
 
-`live.html` lets a visitor rob a real protected Safe without a wallet. A small server ([`relay/live.js`](../relay/live.js)) pays X Layer's fee from a wallet that holds a little OKB and has no role in any Safe or contract.
+`/live` lets a visitor rob a real protected Safe without a wallet. A small server ([`relay/live.js`](../relay/live.js)) pays X Layer's fee from a wallet that holds a little OKB and has no role in any Safe or contract.
 
 - **It sends three kinds of transaction and builds each one itself:** open a demo Safe, try to rob it, pay from it. It never forwards a call that a visitor made. The approved payment can only go back to the demo wallet.
 - **It never receives a private key.** Owner and approval keys are made in the visitor's page. When a visitor chooses to approve on their own phone, the QR code carries that run's approval key to it. The app never does that with a real key.
@@ -95,6 +95,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
 - While owners wait for an exit, they should sign no other payment, not even one inside a budget. A hostile approver can approve it, and an approved payment cancels the exit.
 - After an objection your team did not make, send one approved transaction or change keys within 30 days.
+- The site is a Next.js app. The server draws the front page and the demo's fee relay; the app itself runs in the browser only. Keys never leave the device, and what stands after `#` in a payment link never reaches our server. Every page carries a content security policy with a fresh nonce, and the key workers carry their own (`src/csp.mjs`, `proxy.js`).
 - A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer, Safe's service and, on the mainnet demo page, our own fee-paying server.
 
 ## Tests
@@ -110,6 +111,6 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/core-match.mjs` | What the app builds is what the contract accepts |
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
-| `web/test/journey.js` | The real screens, on a private copy of X Layer |
+| `test/ui/journey.js` | The real screens, on a private copy of X Layer |
 | `test/live.mjs` | The mainnet demo: a whole visit, a visit finished on a phone, everything its server refuses to pay for, and its limits |
 | `test/upgraded-owner.mjs` | A Safe with an owner who turned the ordinary key off, and an OKX account as approver, on Safe 1.3.0, 1.4.1 and 1.5.0 |

@@ -30,7 +30,7 @@ enabled = true
 RPC = "https://rpc.xlayer.tech"
 CORE = ""     # deployments/v2-196.json
 HANDLER = ""
-APP = ""      # the app's full address, ending in app.html
+APP = ""      # the app's full address, such as https://countersignpq.com/app
 
 [[d1_databases]]
 binding = "DB"

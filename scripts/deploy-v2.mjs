@@ -53,6 +53,6 @@ const d = { chainId: 196, version: 2, compiler: solc.version(), countersign: cor
 fs.writeFileSync(file, JSON.stringify(d, null, 2) + '\n');
 fs.writeFileSync(new URL('deployments/v2-verify-input.json', root), JSON.stringify(input));
 await prove(d);
-const app = new URL('web/src/app/addresses.json', root), old = JSON.parse(fs.readFileSync(app, 'utf8'));
+const app = new URL('src/console/addresses.json', root), old = JSON.parse(fs.readFileSync(app, 'utf8'));
 fs.writeFileSync(app, JSON.stringify({ ...old, core: core.address, handler: handler.address }) + '\n');
 console.log('Saved to deployments/ and to the app.');
