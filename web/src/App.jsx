@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, animate, motion, useMotionValue, useTran
 import { getAddress, isAddress } from 'viem';
 import contracts from './contracts.json';
 import live from './app/addresses.json';
+import { PROOF, SAMPLE as PROTECTED } from './app/sample.js';
 import { EXPLORER, short } from './chain.js';
 import { checkSafe } from './check.js';
 import { FUNDS, createDemo } from './demo.js';
@@ -10,7 +11,6 @@ import { Pattern, SIGNS, Sign, Slide, Tick, spring } from './parts.jsx';
 import { text } from './text.js';
 
 const EXAMPLE = '0x4dFf9b5B0143E642a3F63a5bcf2d1C328e600bf8'.toLowerCase();
-const PROTECTED = '0x0fd93e1e27B2599207726e59456E13b76645c4da'; // our own test Safe, see deployments/test-safe-196.json
 const PAY = [250_000000n, 100_000000n];
 
 function workerPq() {
@@ -182,6 +182,23 @@ function Demo({ t, lang }) {
   );
 }
 
+// ------------------------------------------------------------------ proof
+const TX = 'https://www.oklink.com/x-layer/tx/', REPO = 'https://github.com/duongnq2798/countersign';
+function Proof({ t: all }) {
+  const t = all.proof;
+  return (
+    <section id="proof" className="band proof">
+      <h2>{t.h}</h2><p>{t.d}</p>
+      <ul>{PROOF.map(([k, tx, fee]) => <li key={k} className={k === 'theft' ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer"><span>{t.items[k][0]}</span><b>{t.items[k][1]}</b><i>{t.fee(fee)}</i></a></li>)}</ul>
+      <div className="acts"><a className="go" href={`app.html#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={`https://repo.sourcify.dev/196/${live.core}`} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div>
+    </section>
+  );
+}
+function Plans({ t: all }) {
+  const t = all.plans;
+  return <section id="plans" className="band plans"><h2>{t.h}</h2><p>{t.d}</p><div className="three">{t.items.map(([name, price, who, list]) => <div key={name}><h3>{name}</h3><strong>{price}</strong><p>{who}</p><ul>{list.map((x) => <li key={x}>{x}</li>)}</ul></div>)}</div></section>;
+}
+
 // ------------------------------------------------------------------ check
 function Check({ t: all, lang }) {
   const t = all.check, [value, setValue] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [r, setR] = useState(null), turn = useRef(0);
@@ -200,8 +217,8 @@ function Check({ t: all, lang }) {
         <p id="safe-err" className="oops" role="alert">{err && t[err]}</p>
         {[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} className="quiet" disabled={busy} onClick={() => { setValue(a); go(a); }}>{label}</button>)}</div>
       <div className="answer" aria-live="polite"><AnimatePresence mode="wait">{r && <motion.div key={r.address} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-        <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? t.risk(r.threshold) : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : t.mixedD(r.threshold, r.ordinary)}</p>
-        <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd><dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
+        <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? t.risk(r.threshold) : r.upgraded ? t.switched : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : r.upgraded ? t.switchedD(r.threshold, r.ordinary, r.upgraded, r.owners.length - r.ordinary - r.upgraded) : t.mixedD(r.threshold, r.ordinary)}</p>
+        <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
         {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}{live.core && !r.ours && !why.length && <a className="go" href={`app.html#/${r.address}/setup`}>{all.protect}</a>}
         <a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)} ↗</a>
       </motion.div>}</AnimatePresence></div>
@@ -216,11 +233,11 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <header className="band"><a className="logo" href="#demo"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a>
-        <nav>{['demo', 'check', 'how'].map((h, i) => <a key={h} href={`#${h}`}>{t.nav[i]}</a>)}{live.core && <a className="app-link" href="app.html">{t.app}</a>}</nav>
+        <nav>{['demo', 'proof', 'check', 'how', 'plans'].map((h, i) => <a key={h} href={`#${h}`}>{t.nav[i]}</a>)}{live.core && <a className="app-link" href="app.html">{t.app}</a>}</nav>
         <div className="lang" role="group" aria-label="Language">{['en', 'vi'].map((l) => <button key={l} type="button" aria-pressed={lang === l} onClick={() => setLang(l)}>{l === 'en' ? 'English' : 'Tiếng Việt'}</button>)}</div></header>
-      <main><Demo t={t} lang={lang} /><Check t={t} lang={lang} />
+      <main><Demo t={t} lang={lang} /><Proof t={t} /><Check t={t} lang={lang} />
         <section id="how" className="band how"><h2>{t.how.h}</h2><div className="three">{t.how.items.map(([h, d]) => <div key={h}><h3>{h}</h3><p>{d}</p></div>)}</div>
-          <div className="limits"><h3>{t.how.limitsH}</h3><ul>{t.how.limits.map((x) => <li key={x}>{x}</li>)}</ul></div></section></main>
+          <div className="limits"><h3>{t.how.limitsH}</h3><ul>{t.how.limits.map((x) => <li key={x}>{x}</li>)}</ul></div></section><Plans t={t} /></main>
       <footer className="band"><p>{t.foot}</p></footer>
     </MotionConfig>
   );

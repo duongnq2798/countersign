@@ -50,7 +50,27 @@ const steps = {
   async honestExit() { await open('safety', 'Báo thoát'); await press('Báo thoát'); await sign(1); await until(() => text().includes('1/2 người giữ khóa đã ký')); await sign(3); await press('Báo thoát ngay'); await until(() => $('.alarm')); await rpc('dev_advance', [30 * 86400 + 60]); await open(''); await open('safety', 'Yêu cầu dùng được'); await owner(1); await press('Hoàn tất việc thoát'); await proposed(); await sign(2); await press('Gửi ngay'); await sent(); await until(() => text().includes('Chưa được bảo vệ'), 'off'); },
   async onAgainThenOff() { await steps.setup(); await steps.turnOn(); await open('safety', 'Tắt bảo vệ'); await owner(1); await press('Tắt bảo vệ'); await proposed(); has('TẮT Countersign'); await bothSigned(); await slide(); await sent(); await until(() => text().includes('Chưa được bảo vệ'), 'off'); },
 };
+/** The link another owner gets must carry a payment that Safe's service does not have. */
+async function sharedLinkWorks() {
+  let copied = ''; const real = navigator.clipboard.writeText; navigator.clipboard.writeText = async (s) => { copied = s; };
+  try { await press('Chép link'); await until(() => copied, 'the link'); } finally { navigator.clipboard.writeText = real; }
+  const kept = localStorage.getItem('countersign/unlisted/' + safe.toLowerCase()); if (!kept) throw new Error('the payment is not kept on this device');
+  localStorage.removeItem('countersign/unlisted/' + safe.toLowerCase()); location.hash = '/'; await wait(300); location.hash = new URL(copied).hash; await until(() => $('.cheque') && text().includes('1/2'), 'the payment from the link alone');
+  localStorage.setItem('countersign/unlisted/' + safe.toLowerCase(), kept);
+}
+// On a chain started with UPGRADED=1: owner 3 took OKX's post-quantum upgrade. Run with `await j.upgraded()`.
+const upgrade = {
+  async setupWithOkx() { await owner(3); await open('setup', 'Bảo vệ két này'); await press('Tạo khóa'); await until(() => $('.words')); words = [...document.querySelectorAll('.words li')].map((x) => x.textContent); await press('Tôi đã chép'); await until(() => $('.pool')); for (const w of words) { [...document.querySelectorAll('.pool button')].find((b) => b.textContent === w && !b.disabled).click(); await wait(25); } await press('Tiếp tục');
+    await until(() => text().includes('Dùng khóa hậu lượng tử của OKX'), 'the OKX option'); await owner(1); await until(() => !text().includes('Dùng khóa hậu lượng tử của OKX'), 'the option to go for an ordinary owner'); await owner(3); await press('Dùng tài khoản OKX'); await until(() => location.hash.includes('/on/'), 'keys on chain'); await until(() => $('.seven')); },
+  // Only owner 3 can pay fees here, so owner 3 sends.
+  async turnOn2() { if (!location.hash.includes('/tx/')) { await until(() => $('.seven')); await owner(1); await press('Ký và đề xuất'); await proposed(); await sign(2); } await until(() => text().includes('2/2'), 'both owners'); await owner(3); await press('Gửi ngay'); await sent(); await until(() => text().includes('Đang được bảo vệ'), 'protected'); },
+  async seesUpgrade() { await open('safety', 'Người giữ khóa đã nâng cấp'); has('1 người giữ khóa đã tắt khóa thường'); },
+  async upgradedOwnerSecond() { await open('new', 'Tạo khoản chi'); await until(() => $('#who')); type('#who', `${A}, 11`); await wait(100); await sign(1); await proposed(); has('phải duyệt trực tiếp trên chuỗi'); await owner(3); has('Bạn đã tắt khóa thường'); await press('Duyệt trên chuỗi'); await until(() => text().includes('2/2'), 'the on-chain approval'); (await until(() => $('.slide button'), 'the slider')).click(); await sent(); },
+  async upgradedOwnerFirst() { await open('new', 'Tạo khoản chi'); await until(() => $('#who')); type('#who', `${B}, 12`); await wait(100); await owner(3); await press('Ký với tư cách'); await proposed(); if (location.hash.split('/').length < 5) throw new Error('the link does not carry the payment'); await until(() => text().includes('1/2'), 'one owner'); await sharedLinkWorks(); await open('', '1/2'); document.querySelector('.row').click(); await proposed(); await until(() => text().includes('1/2'), 'the payment kept on this device'); await sign(1); await until(() => text().includes('2/2'), 'both owners'); await open('', '2/2'); if (localStorage.getItem('countersign/unlisted/' + safe.toLowerCase())) throw new Error('a listed payment is still kept as unlisted'); document.querySelector('.row').click(); await proposed(); await owner(3); (await until(() => $('.slide button'), 'the slider')).click(); await sent(); },
+  async exitWithUpgradedOwner() { await open('safety', 'Báo thoát'); await owner(3); await press('Báo thoát'); await press('Ký với tư cách'); await until(() => text().includes('1/2 người giữ khóa đã ký')); await sign(1); await until(() => text().includes('2/2 người giữ khóa đã ký')); await wait(500); await owner(3); await press('Báo thoát ngay'); await until(() => $('.alarm'), 'the alarm'); },
+};
 export const names = Object.keys(steps);
+export const upgraded = (list = Object.keys(upgrade)) => { Object.assign(steps, upgrade); return all(list); };
 /** Runs the named steps in order (all when none are given) and reports each one. */
 export async function all(list = names) {
   safe = (await rpc('dev_info')).safe; words = JSON.parse(sessionStorage.getItem('journey') || 'null');

@@ -66,6 +66,15 @@ flowchart LR
 | Both | The owners announce an exit and wait |
 | Both, and someone hostile holds one of them | The same. They can object for 30 days from their first objection, then no longer |
 
+## Owners who took OKX's post-quantum upgrade
+
+An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy contract (`0x97cfa1f04861fec1d3093caae908261fbe4e61ae`), and from then on `ecrecover` fails for signatures of that key. Safe 1.3.0, 1.4.1 and 1.5.0 check owners with `ecrecover`, so such an owner cannot sign for the Safe any more. The Safe's `approveHash`, called from the owner's own account, still counts.
+
+- The app asks EoaPolicy about every owner each time it loads the Safe. It leaves out signatures that X Layer would refuse, and counts approvals recorded in the Safe.
+- An on-chain approval cannot be withdrawn. It stays valid for that exact transaction until its number is used.
+- An OKX post-quantum account can be the approver. If the same account is also an owner, whoever controls it holds two of the keys that are needed. Prefer an account that is not an owner.
+- The contract behaviour was simulated against the live contracts, with a real account that made the switch as owner and a new OKX account as approver. The app's screens were tested on a private copy of X Layer with a stand-in for EoaPolicy. No released OKX Wallet has been tried.
+
 ## Known limits
 
 - An approver who approves a bad payment is not protected. The app refuses to approve anything it cannot fully explain.
@@ -92,3 +101,4 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `web/test/journey.js` | The real screens, on a private copy of X Layer |
+| `test/upgraded-owner.mjs` | A Safe with an owner who turned the ordinary key off, and an OKX account as approver, on Safe 1.3.0, 1.4.1 and 1.5.0 |

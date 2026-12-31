@@ -1,7 +1,7 @@
 const plural = (n, one, many) => (n === 1 ? one : many);
 export const text = {
   en: {
-    nav: ['Demo', 'Check a Safe', 'How it works'], app: 'Open app', protect: 'Protect this Safe',
+    nav: ['Demo', 'Proof', 'Check a Safe', 'How it works', 'Plans'], app: 'Open app', protect: 'Protect this Safe',
     h1: 'Steal both keys. The money stays put.',
     lead: 'Countersign adds one more approval to the Safe your team already uses. It is a post-quantum signature, a kind designed to resist quantum computers, and X Layer itself checks it.',
     simShort: 'Live simulation. Nothing is sent.',
@@ -42,9 +42,10 @@ export const text = {
       riskD: (n, t) => `The Safe needs ${n} ${plural(n, 'signature', 'signatures')}, and ${t} of its owners ${plural(t, 'uses an ordinary wallet key', 'use ordinary wallet keys')}, the kind a future quantum computer could break.`,
       on: 'Protected by Countersign', onD: 'Payments from this Safe need a post-quantum approval as well as the owner signatures, except regular payments that were approved earlier.', half: 'Countersign is on, but not protecting this Safe', halfD: 'It has no approval keys set, or its setup is incomplete. Finish setup before relying on it.',
       guarded: 'This Safe has a guard', guardedD: (n) => `It needs ${n} owner ${plural(n, 'signature', 'signatures')}, and the guard adds its own rules. We can’t tell what those rules stop.`,
+      switched: 'Some owners turned their ordinary key off', switchedD: (n, a, b, c) => `The Safe needs ${n} signatures. ${a} of its owners can sign as usual and ${b} must approve on-chain.${c ? ` ${c} ${plural(c, 'is a contract', 'are contracts')}, so check who controls ${plural(c, 'it', 'them')}.` : ''}`,
       mixed: 'Some owners are contracts', mixedD: (n, t) => `The Safe needs ${n} signatures, and ${t} of its owners ${plural(t, 'uses an ordinary wallet key', 'use ordinary wallet keys')}. The rest are contracts, so check who controls them.`,
       ready: 'Passes our basic checks', blocked: 'Cannot use Countersign yet',
-      rows: { version: 'Safe version', owners: 'Owners', modules: 'Modules', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' },
+      upgraded: (n) => `${n} turned the ordinary key off. X Layer no longer accepts that key’s signature, so ${n === 1 ? 'this owner has' : 'these owners have'} to approve on-chain. The Countersign app can do that.`, rows: { upgraded: 'Post-quantum upgrade', version: 'Safe version', owners: 'Owners', modules: 'Modules', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' },
       tested: 'tested in simulation', untested: 'this build is not tested', none: 'None', needs: (n, t) => `${n} of ${t} must sign`,
       why: {
         modules: 'This Safe has a module, an add-on that can move money without owner signatures or a countersignature. Remove it first.',
@@ -72,10 +73,23 @@ export const text = {
         'If someone hostile has an approval key and you have none left, they can hold your exit back, but only for 30 days from their first objection.',
       ],
     },
+    proof: {
+      h: 'It already happened on X Layer', d: 'The demo above is a simulation. These are real transactions on mainnet, from our own test Safe with tiny amounts.',
+      items: { theft: ['Two valid owner keys tried to take the money', 'Refused'], phone: ['The phone key approved', 'Paid, ML-DSA-65'], paper: ['The paper key approved', 'Paid, SLH-DSA'], budget: ['Inside a budget approved once', 'Paid, nobody asked again'] },
+      fee: (n) => `Fee ${n} OKB`, open: 'Open that Safe in the app', source: 'Verified source', repo: 'GitHub',
+    },
+    plans: {
+      h: 'What it will cost', d: 'Planned prices. Nothing is on sale yet, and everything in the app today costs only X Layer’s network fee. Alerts are written but not running yet; the rest of Team and Treasury is not built yet. Protection never depends on a subscription: if a team stops paying, its Safe stays protected and it can still leave.',
+      items: [
+        ['One Safe', '0 USDT', 'For any team that wants protection.', ['Phone key and paper key', 'Regular payments', 'X Layer’s fee, about 0.000004 OKB per approval']],
+        ['Team', '49 USDT a month', 'For a team that pays people from a Safe.', ['Alerts when a payment waits or someone announces an exit', 'Several approvers', 'Payroll history to download']],
+        ['Treasury', 'From 299 USDT a month', 'For funds and companies with many Safes.', ['All Safes on one screen', 'Someone on watch around the clock', 'Help with setup and recovery drills']],
+      ],
+    },
     foot: 'Built for the X Layer post-quantum hackathon.',
   },
   vi: {
-    nav: ['Dùng thử', 'Kiểm tra két', 'Cách hoạt động'], app: 'Mở app', protect: 'Bảo vệ két này',
+    nav: ['Dùng thử', 'Bằng chứng', 'Kiểm tra két', 'Cách hoạt động', 'Bảng giá'], app: 'Mở app', protect: 'Bảo vệ két này',
     h1: 'Trộm cả hai khóa. Tiền vẫn ở yên.',
     lead: 'Countersign thêm một lần duyệt vào két Safe mà đội của bạn đang dùng. Đó là chữ ký hậu lượng tử, loại được thiết kế để chống máy tính lượng tử, và do chính X Layer kiểm tra.',
     simShort: 'Mô phỏng trực tiếp. Không có gì được gửi đi.',
@@ -116,9 +130,10 @@ export const text = {
       riskD: (n, t) => `Két cần ${n} chữ ký, và ${t} chủ két dùng khóa ví thường, loại khóa mà máy tính lượng tử trong tương lai có thể phá.`,
       on: 'Đang được Countersign bảo vệ', onD: 'Mỗi khoản chi từ két này cần chữ ký duyệt hậu lượng tử, ngoài chữ ký của các chủ két, trừ các khoản định kỳ đã được duyệt trước.', half: 'Đã bật Countersign nhưng két chưa được bảo vệ', halfD: 'Két chưa đặt khóa duyệt, hoặc cài chưa xong. Hãy cài cho xong trước khi tin vào nó.',
       guarded: 'Két này đã có guard', guardedD: (n) => `Két cần ${n} chữ ký chủ, và guard đặt thêm quy tắc riêng. Chúng tôi không biết guard đó chặn được những gì.`,
+      switched: 'Một số chủ két đã tắt khóa thường', switchedD: (n, a, b, c) => `Két cần ${n} chữ ký. ${a} chủ két vẫn ký như thường, ${b} chủ két phải duyệt trực tiếp trên chuỗi.${c ? ` ${c} chủ két là hợp đồng, hãy xem ai điều khiển.` : ''}`,
       mixed: 'Một số chủ két là hợp đồng', mixedD: (n, t) => `Két cần ${n} chữ ký, và ${t} chủ két dùng khóa ví thường. Số còn lại là hợp đồng, hãy xem ai điều khiển chúng.`,
       ready: 'Đạt các bước kiểm tra cơ bản', blocked: 'Chưa dùng được Countersign',
-      rows: { version: 'Phiên bản Safe', owners: 'Chủ két', modules: 'Module', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' },
+      upgraded: (n) => `${n} chủ két đã tắt khóa thường. X Layer không còn nhận chữ ký của khóa đó, nên họ phải duyệt trực tiếp trên chuỗi. App Countersign làm được việc này.`, rows: { upgraded: 'Nâng cấp hậu lượng tử', version: 'Phiên bản Safe', owners: 'Chủ két', modules: 'Module', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' },
       tested: 'đã thử bằng mô phỏng', untested: 'bản dựng này chưa thử', none: 'Không có', needs: (n, t) => `Cần ${n}/${t} chữ ký`,
       why: {
         modules: 'Két này có module, phần gắn thêm có thể chuyển tiền mà không cần chữ ký chủ hay chữ ký duyệt. Hãy gỡ nó trước.',
@@ -144,6 +159,19 @@ export const text = {
         'Không cứu được két đã bị can thiệp từ trước khi cài. Safe 1.5.0 chặn được module cài lén; bản 1.3.0 và 1.4.1 thì không.',
         'Thông điệp ngoài chuỗi của két đã bảo vệ, như đăng nhập app, cũng cần khóa duyệt. App chưa có phần này.',
         'Nếu kẻ xấu giữ một khóa duyệt còn bạn không còn khóa nào, họ cản được việc thoát, nhưng chỉ trong 30 ngày kể từ lần phản đối đầu tiên.',
+      ],
+    },
+    proof: {
+      h: 'Việc này đã xảy ra thật trên X Layer', d: 'Phần thử ở trên là mô phỏng. Còn đây là giao dịch thật trên mainnet, từ két thử của chính chúng tôi, với số tiền rất nhỏ.',
+      items: { theft: ['Đủ hai khóa chủ két, định lấy tiền', 'Bị từ chối'], phone: ['Khóa điện thoại duyệt', 'Đã chi, ML-DSA-65'], paper: ['Khóa giấy duyệt', 'Đã chi, SLH-DSA'], budget: ['Nằm trong ngân sách đã duyệt một lần', 'Đã chi, không phải hỏi lại'] },
+      fee: (n) => `Phí ${n.replace('.', ',')} OKB`, open: 'Mở két đó trong app', source: 'Mã nguồn đã xác minh', repo: 'GitHub',
+    },
+    plans: {
+      h: 'Giá dự kiến', d: 'Đây là giá dự kiến. Hiện chưa bán gì, và mọi thứ trong app chỉ tốn phí mạng X Layer. Phần báo tin đã viết xong nhưng chưa chạy; các phần còn lại của gói Đội nhóm và Quỹ chưa làm. Việc bảo vệ không phụ thuộc vào gói trả tiền: đội ngừng trả thì két vẫn được bảo vệ và vẫn rời đi được.',
+      items: [
+        ['Một két', '0 USDT', 'Cho mọi đội muốn được bảo vệ.', ['Khóa điện thoại và khóa giấy', 'Khoản định kỳ', 'Phí X Layer, khoảng 0,000004 OKB mỗi lần duyệt']],
+        ['Đội nhóm', '49 USDT mỗi tháng', 'Cho đội trả lương, trả nhà cung cấp từ két.', ['Báo khi có khoản chờ hoặc có người báo rời đi', 'Nhiều người duyệt', 'Tải lịch sử trả lương']],
+        ['Quỹ', 'Từ 299 USDT mỗi tháng', 'Cho quỹ và công ty có nhiều két.', ['Xem mọi két trên một màn hình', 'Có người trực suốt ngày đêm', 'Hỗ trợ cài đặt và diễn tập khôi phục']],
       ],
     },
     foot: 'Làm cho cuộc thi hậu lượng tử của X Layer.',

@@ -1,8 +1,8 @@
 // Owners' ordinary wallets (EIP-6963, or the wallet's own browser). Owners sign Safe transactions exactly as they do today.
-import { getAddress, isAddress, toHex } from 'viem';
+import { getAddress, hashTypedData, isAddress, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import SafeAppsSDK from '@safe-global/safe-apps-sdk';
-import { net } from './net.js';
+import { net, rpc } from './net.js';
 
 const found = new Map();
 if (typeof window !== 'undefined') {
@@ -19,6 +19,7 @@ const CHAIN = '0xc4';
 const json = (d) => JSON.stringify({ ...d, types: { EIP712Domain: [d.domain.name && { name: 'name', type: 'string' }, d.domain.version && { name: 'version', type: 'string' }, { name: 'chainId', type: 'uint256' }, { name: 'verifyingContract', type: 'address' }].filter(Boolean), ...d.types } }, (_, v) => (typeof v === 'bigint' ? v.toString() : v));
 
 export async function connect(w) {
+  if (w.dev?.upgraded) return { name: w.name, address: w.dev.address, signTyped: (d) => rpc('dev_okxSign', [hashTypedData(d)]), send: (to, data) => rpc('eth_sendTransaction', [{ from: w.dev.address, to, data }]) };
   if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: () => { throw new Error('test owners hold no OKB'); } }; }
   const ask = (method, params) => w.provider.request({ method, params });
   const [a] = await ask('eth_requestAccounts');

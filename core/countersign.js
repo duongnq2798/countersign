@@ -1,6 +1,6 @@
 // Everything the apps, the watcher and the scripts need to talk to Countersign version 2. Pure code: no network, no storage.
 import { concat, decodeFunctionData, encodeAbiParameters, encodeFunctionData, getAddress, getContractAddress, hashTypedData, hexToBigInt, keccak256, pad, parseAbi, size, slice, toHex, zeroAddress, zeroHash } from 'viem';
-import { CHAIN_ID } from './safe-tx.js';
+import { CHAIN_ID, parseTx } from './safe-tx.js';
 
 export const ACTION = { enroll: 0, transaction: 1, transactions: 2, message: 3, refuse: 4, veto: 5 };
 export const PERIODS = ['day', 'week', 'month'];
@@ -29,10 +29,11 @@ export const safeCall = (functionName, args) => encodeFunctionData({ abi: safeAb
 const field = (s) => s.split(',').map((x) => { const [type, name] = x.split(' '); return { type, name }; });
 const domain = (core) => ({ chainId: CHAIN_ID, verifyingContract: getAddress(core) });
 /** What a post-quantum key signs. generation comes from the Safe's state, so nothing signed for earlier keys comes back. */
-export const decisionDigest = (core, { safe, policy, generation = 0, action, subject, validUntil }) => hashTypedData({
+export const decisionTypedData = (core, { safe, policy, generation = 0, action, subject, validUntil }) => ({
   domain: domain(core), primaryType: 'Decision', types: { Decision: field('address safe,address policy,uint32 generation,uint8 action,bytes32 subject,uint48 validUntil') },
   message: { safe, policy, generation, action: ACTION[action], subject, validUntil },
 });
+export const decisionDigest = (core, d) => hashTypedData(decisionTypedData(core, d));
 /** What owners sign, off-chain, to announce an exit. deadline: at most 7 days ahead, or the contract refuses it. */
 export const escapeTypedData = (core, { safe, newPolicy, since, deadline }) => ({
   domain: domain(core), primaryType: 'Escape', types: { Escape: field('address safe,address newPolicy,uint256 since,uint48 deadline') }, message: { safe, newPolicy, since, deadline },
@@ -61,7 +62,8 @@ export function readPolicy(core, address, code) {
     return p.address === getAddress(address) ? p : null;
   } catch { return null; }
 }
-export const enrollDigest = (core, p) => decisionDigest(core, { safe: p.safe, policy: p.address, action: 'enroll', subject: zeroHash, validUntil: 0 });
+export const enrollTypedData = (core, p) => decisionTypedData(core, { safe: p.safe, policy: p.address, action: 'enroll', subject: zeroHash, validUntil: 0 });
+export const enrollDigest = (core, p) => hashTypedData(enrollTypedData(core, p));
 /** phoneProofs: { [publicKey]: signature } */
 export const enrollCall = (p, paperProof, phoneProofs) => encode('enroll', [p.body, concat([paperProof, ...p.phones.map((x) => phoneProofs[x.publicKey])])]);
 
@@ -91,6 +93,15 @@ export const vetoSubject = (state) => pad(toHex(Math.max(state.lastJoint, state.
 
 // ------------------------------------------------------------------------------------------------------------ Safe calls
 export const execCall = (tx, signatures) => safeCall('execTransaction', [tx.to, tx.value, tx.data, tx.operation, tx.safeTxGas, tx.baseGas, tx.gasPrice, tx.gasToken, tx.refundReceiver, signatures]);
+/** Reads an execTransaction call back: the transaction (its number is not in the call) and the 65-byte signatures. Null when it is something else. */
+export function readExec(data, nonce) {
+  try {
+    const d = decodeFunctionData({ abi: safeAbi, data });
+    if (d.functionName !== 'execTransaction') return null;
+    const [to, value, body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, s] = d.args;
+    return { tx: parseTx({ to, value, data: body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, nonce }), signatures: Array.from({ length: Math.floor(size(s) / 65) }, (_, i) => ({ signature: slice(s, i * 65, i * 65 + 65) })) };
+  } catch { return null; }
+}
 export const batch = (calls) => (calls.length === 1 ? { to: calls[0].to, value: calls[0].value || 0n, data: calls[0].data || '0x', operation: calls[0].operation || 0 } : {
   to: MULTISEND, value: 0n, operation: 1, data: safeCall('multiSend', [concat(calls.map(({ to, value = 0n, data = '0x' }) => concat(['0x00', to, pad(toHex(value)), pad(toHex(size(data))), data])))]),
 });

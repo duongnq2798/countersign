@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import { concat, createPublicClient, encodeFunctionData, getAddress, http, keccak256, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
+import { execCall, readExec } from '../core/countersign.js';
 import { MULTISENDS, describe, isControl, isStop } from '../core/decode.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
 import { readPayments } from '../core/payments.js';
 import { WORDS, fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
-import { BadInput, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash } from '../core/safe-tx.js';
+import { BadInput, approvedSignature, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash, settle } from '../core/safe-tx.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
 
 let bad = 0, n = 0;
@@ -41,7 +42,20 @@ is('hash equals the Safe contract\'s own hash', safeTxHash(SAFE, odd) === (await
 const acc = privateKeyToAccount(generatePrivateKey()), h = safeTxHash(SAFE, odd), es = await acc.signMessage({ message: { raw: h } });
 const esSafe = concat([es.slice(0, 130), toHex(parseInt(es.slice(130), 16) + 4)]);
 is('an eth_sign signature is recognised', (await ownerSignatures(h, [{ signature: esSafe }], [acc.address])).length === 1);
-is('on-chain approval is encoded for the Safe', (await ownerSignatures(h, [], [A], [A]))[0].signature === concat([pad(A), pad('0x0'), '0x01']));
+is('on-chain approval is encoded for the Safe', settle([], [A], [A])[0].signature === concat([pad(A), pad('0x0'), '0x01']));
+{
+  const o = [A, B, acc.address], two = [{ owner: acc.address, signature: esSafe }, { owner: A, signature: '0x11' }], who = (l) => l.map((s) => s.owner).join();
+  is('a switched-off key does not count', who(settle(two, o, [], [acc.address])) === A);
+  is('its on-chain approval does', settle(two, o, [acc.address], [acc.address]).find((s) => s.owner === acc.address)?.signature === approvedSignature(acc.address));
+  is('signing and approving counts once', settle(two, o, [A]).length === 2);
+  is('a stranger\'s on-chain approval does not count', settle([], o, [SAFE]).length === 0);
+  is('signatures are in the order the Safe wants', settle(two, o, [B]).every((s, i, l) => !i || BigInt(l[i - 1].owner) < BigInt(s.owner)));
+  const sent = plainTx({ to: A, value: 3n, nonce: 9n }), call = execCall(sent, packSignatures([{ owner: acc.address, signature: es }], 1)), back = readExec(call, 9n);
+  is('a sent payment reads back to the same hash', safeTxHash(SAFE, back.tx) === safeTxHash(SAFE, sent) && back.signatures.length === 1 && back.signatures[0].signature === es);
+  const free = (taken) => nextFree(SAFE, 3n, owners, async () => Response.json({ results: [] }), taken);
+  is('a number kept on this device is not reused', (await free([])) === 3n && (await free([3n, 4n])) === 5n && (await free([4n])) === 3n);
+  is('other calls are not taken for a payment', readExec('0x1234', 0n) === null && readExec(execCall(sent, es).slice(0, 80), 9n) === null);
+}
 for (const v of ['-1', '1.5', '0x10', '', ' 1', 1.5, 2 ** 60, null, (2n ** 256n).toString()]) await throws(`value ${JSON.stringify(v)} is refused`, () => parseTx({ ...raw, value: v }), BadInput);
 
 // --- decoding

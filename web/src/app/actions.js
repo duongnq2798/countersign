@@ -1,10 +1,12 @@
 // What a person can do, each as one function. Screens only collect input and show progress.
-import { hashTypedData } from 'viem';
+import { hashTypedData, zeroAddress, zeroHash } from 'viem';
 import * as C from '../../../core/countersign.js';
 import { describe } from '../../../core/decode.js';
 import { readPayments } from '../../../core/payments.js';
-import { ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../../core/safe-tx.js';
-import { Reverted, USDT0, confirmTx, deliver, freeNumber, net, preflight, propose } from './net.js';
+import { toProofPart } from '../../../core/okx.js';
+import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../../core/safe-tx.js';
+import { Reverted, USDT0, approveOnChain, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, settleAll } from './net.js';
+import { remember } from './unlisted.js';
 import { job, signWith } from './vault.js';
 
 export { freeNumber, readPayments };
@@ -16,16 +18,33 @@ export const explain = (safe, tx) => describe(tx, { safe: safe.address, extra: C
 export const enough = (safe, item) => item.signatures.length >= safe.threshold;
 export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
 
+/** Asks an OKX post-quantum account for its signature over typed data, and checks it here. The wallet shows its own confirmation. */
+async function askOkx(wallet, typed) {
+  const part = toProofPart(wallet.address, hashTypedData(typed), await wallet.signTyped(typed), await okxCode(wallet.address));
+  if (!part) throw new Error('not post-quantum');
+  return part;
+}
+/** The approver in this key set that is the connected OKX account, if any. */
+export const okxKeyFor = (policy, wallet) => { const p = wallet && policy?.phones.find((x) => x.account === wallet.address); return p ? { kind: 'okx', publicKey: p.publicKey, wallet } : null; };
+
 /** signer: { by: 'phone', key, phrase } or { by: 'paper', words } */
 async function prove(safe, action, subject, signer, days = 7) {
-  const validUntil = safe.now + days * DAY, digest = C.decisionDigest(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action, subject, validUntil });
+  const validUntil = safe.now + days * DAY, typed = C.decisionTypedData(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action, subject, validUntil }), digest = hashTypedData(typed);
   if (signer.by === 'paper') return C.makeProof(safe.policy, validUntil, 'paper', await job('paperSign', { words: signer.words, digest }));
+  if (signer.key.kind === 'okx') return C.makeProof(safe.policy, validUntil, 'phones', [await askOkx(signer.key.wallet, typed)]);
   return C.makeProof(safe.policy, validUntil, 'phones', [{ publicKey: signer.key.publicKey, signature: await signWith(safe.address, signer.key, digest, signer.phrase) }]);
 }
 /** Approves one transaction. It also runs at once when the owners have signed and it is next in line; otherwise the approval is recorded. */
 export async function approve(safe, item, signer, wallet, onStage) {
   onStage('signing');
-  const proof = await prove(safe, 'transaction', item.hash, signer), now = enough(safe, item) && isNext(safe, item);
+  // The screen may be a moment old, and unlocking takes time. Whether it is this one's turn is asked before and after: a payment that
+  // is already gone must not be approved again, and one whose turn it is must be sent and not only recorded.
+  const turn = async () => { const n = await nonceNow(safe); if (item.tx.nonce < n) throw new Error('gone'); return item.tx.nonce === n; };
+  await turn();
+  const proof = await prove(safe, 'transaction', item.hash, signer), next = await turn();
+  // The last owner may have signed a moment ago, on another device.
+  if (next && !enough(safe, item)) item = { ...item, signatures: (await loadOne(safe, item.hash).catch(() => null))?.signatures || item.signatures };
+  const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
   return { ...(await deliver(net.core, data, wallet, onStage)), ran: now };
 }
@@ -43,13 +62,23 @@ export function poor(safe, { actions }) {
   return sum((x) => !x) > (safe.okb ?? 0n) || sum((x) => x === USDT0) > (safe.usdt ?? 0n);
 }
 
-/** An owner signs. Creates the proposal in Safe's service when it is new. */
-export async function ownerSign(safe, tx, wallet, isNew) {
+/**
+ * An owner agrees. Creates the proposal in Safe's service when it is new. An owner whose ordinary key is off approves on-chain;
+ * Safe's service may not take that as a first signature, and then `listed` is false and the page's own link carries it.
+ */
+export async function ownerSign(safe, tx, wallet, isNew, onStage) {
   if (!safe.owners.includes(wallet.address)) throw new Error('not owner');
-  const hash = safeTxHash(safe.address, tx), [ok] = await ownerSignatures(hash, [{ signature: await wallet.signTyped(safeTxTypedData(safe.address, tx)) }], [wallet.address]);
+  const hash = safeTxHash(safe.address, tx);
+  if (safe.upgraded.includes(wallet.address)) {
+    await approveOnChain(safe, hash, wallet, onStage);
+    const signature = approvedSignature(wallet.address), listed = await (isNew ? propose(safe, tx, wallet.address, signature) : confirmTx(hash, signature)).then(() => true, () => false);
+    if (isNew && !listed) remember(safe.address, tx);
+    return { hash, listed: listed || !isNew };
+  }
+  const [ok] = await ownerSignatures(hash, [{ signature: await wallet.signTyped(safeTxTypedData(safe.address, tx)) }], [wallet.address]);
   if (!ok) throw new Error('bad owner signature'); // for example an account whose ordinary key was switched off
   await (isNew ? propose(safe, tx, wallet.address, ok.signature) : confirmTx(hash, ok.signature));
-  return hash;
+  return { hash, listed: true };
 }
 export const newTx = (safe, calls, nonce) => plainTx({ ...C.batch(calls), nonce });
 /** An empty transaction with the same number. Once it has run, nothing else with that number ever can. */
@@ -67,6 +96,16 @@ export function ruleCall(rows, token, period, until) {
   return { to: net.core, data: C.encode('setOrder', [b.to, b.value, b.data, b.operation, 1n, p, end]) };
 }
 
+/** The same with the connected OKX post-quantum account as approver. It is asked twice: its first answer tells which key it uses. */
+export async function publishOkx(safe, words, paperPublic, wallet, onStage) {
+  onStage('owner');
+  const blank = { safe: safe.address, policy: zeroAddress, action: 'enroll', subject: zeroHash, validUntil: 0 }, { publicKey } = await askOkx(wallet, C.decisionTypedData(net.core, blank));
+  const policy = C.makePolicy(net.core, { safe: safe.address, threshold: 1, phones: [{ publicKey, account: wallet.address }], paper: paperPublic }), typed = C.enrollTypedData(net.core, policy), part = await askOkx(wallet, typed);
+  if (part.publicKey !== publicKey) throw new Error('not post-quantum');
+  onStage('signing');
+  await deliver(net.core, C.enrollCall(policy, await job('paperSign', { words, digest: hashTypedData(typed) }), { [publicKey]: part.signature }), wallet, onStage);
+  return policy.address;
+}
 /** Creates the key set on this device and publishes it. `words` never leave the device; only two public keys and two proofs do. */
 export async function publishKeys(safe, words, paperPublic, key, phrase, wallet, onStage) {
   const policy = C.makePolicy(net.core, { safe: safe.address, threshold: 1, phones: [{ publicKey: key.publicKey }], paper: paperPublic }), digest = C.enrollDigest(net.core, policy);
@@ -84,11 +123,14 @@ export const builderFile = (calls, name) => JSON.stringify({ version: '1.0', cha
 
 const exitTyped = (safe, newPolicy, deadline) => C.escapeTypedData(net.core, { safe: safe.address, newPolicy, since: safe.exit.since, deadline });
 /** Keeps only real signatures of current owners from a link that anyone could have written. */
-export const checkExit = (safe, newPolicy, deadline, list) => ownerSignatures(hashTypedData(exitTyped(safe, newPolicy, deadline)), list, safe.owners);
-export async function signExit(safe, newPolicy, deadline, wallet) {
+export async function checkExit(safe, newPolicy, deadline, list) { const hash = hashTypedData(exitTyped(safe, newPolicy, deadline)); return (await settleAll(safe, [{ hash, signatures: await ownerSignatures(hash, list, safe.owners) }]))[0].signatures; }
+export async function signExit(shown, newPolicy, deadline, wallet, onStage) {
+  // A payment approved a moment ago starts the exit's count again, so the signature is made over what the chain says now.
+  const safe = (await loadSafe(shown.address)) || shown, { since } = safe.exit;
   if (!safe.owners.includes(wallet.address)) throw new Error('not owner');
+  if (safe.upgraded.includes(wallet.address)) { await approveOnChain(safe, hashTypedData(exitTyped(safe, newPolicy, deadline)), wallet, onStage); return { since, signed: { owner: wallet.address, signature: approvedSignature(wallet.address) } }; }
   const [ok] = await ownerSignatures(hashTypedData(exitTyped(safe, newPolicy, deadline)), [{ signature: await wallet.signTyped(exitTyped(safe, newPolicy, deadline)) }], [wallet.address]);
   if (!ok) throw new Error('bad owner signature');
-  return ok;
+  return { since, signed: ok };
 }
 export const queueExit = (safe, newPolicy, deadline, signatures, wallet, onStage) => deliver(net.core, C.encode('queueEscape', [safe.address, newPolicy, deadline, packSignatures([...signatures].sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1)), safe.threshold)]), wallet, onStage);

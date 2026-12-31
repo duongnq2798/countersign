@@ -2,6 +2,7 @@
 import { getAddress, toFunctionSelector } from 'viem';
 import live from './app/addresses.json' with { type: 'json' };
 import { NetworkError, USDT0, call, dec, enc, rpc } from './chain.js';
+import { EOA_POLICY } from '../../core/okx.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';
 const GUARD_SLOT = '0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8';
@@ -35,13 +36,13 @@ export async function checkSafe(address) {
   // Our guard can be switched on without approval keys, and then it protects nothing. Ask the contract itself.
   const mine = GUARDS.find(([g]) => BigInt(guard) === BigInt(g)), ours = !!mine;
   const isProtected = ours && BigInt(await call(mine[0], mine[1] + address.slice(2).toLowerCase().padStart(64, '0'))) > 0n;
-  const codes = [];
-  for (const o of owners) codes.push(await rpc('eth_getCode', [o, 'latest']));
-  // EIP-7702 accounts (0xef0100…) are still controlled by their ordinary key.
-  const ordinary = codes.filter((c) => c === '0x' || c.startsWith('0xef0100')).length;
+  const codes = [], off = [], disabled = toFunctionSelector('isEoaSignDisabled(address)');
+  for (const o of owners) { codes.push(await rpc('eth_getCode', [o, 'latest'])); off.push(BigInt(await call(EOA_POLICY, disabled + o.slice(2).toLowerCase().padStart(64, '0'))) === 1n); }
+  // EIP-7702 accounts (0xef0100…) are still controlled by their ordinary key, unless it was turned off in X Layer's EoaPolicy.
+  const ordinary = codes.filter((c, i) => !off[i] && (c === '0x' || c.startsWith('0xef0100'))).length, upgraded = off.filter(Boolean).length;
   const singleton = addr(slot0);
   return {
-    address, ours, isProtected, version, threshold, owners: [...owners], ordinary, modules: [...modules], singleton,
+    address, ours, isProtected, version, threshold, owners: [...owners], ordinary, upgraded, modules: [...modules], singleton,
     tested: TESTED[singleton.toLowerCase()] === version, guard: BigInt(guard) === 0n ? null : addr(guard), usdt: BigInt(usdt), okb: BigInt(okb),
   };
 }

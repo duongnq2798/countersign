@@ -15,11 +15,11 @@ async function get(path, fetcher) {
 }
 
 /** Checks one record. `owners` must come from the chain, never from the service. Throws BadInput if the record lies about its hash. */
-export async function checkRecord(safe, raw, owners, approvedBy) {
+export async function checkRecord(safe, raw, owners) {
   const tx = parseTx(raw), hash = safeTxHash(safe, tx);
   if (getAddress(raw.safe) !== getAddress(safe)) throw new BadInput('This transaction belongs to another Safe');
   if (String(raw.safeTxHash).toLowerCase() !== hash) throw new BadInput('The hash does not match the transaction');
-  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners, approvedBy) };
+  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners) };
 }
 
 /** Transactions waiting at or after `nonce`. Records that fail a check are counted, not shown. */
@@ -34,12 +34,12 @@ export async function pending(safe, nonce, owners, fetcher = fetch) {
 /** The first number nobody waits on. Not "highest plus one": a single owner key could then push every new payment out of reach. */
 export function firstFree(nonce, items) { const used = new Set(items.map((i) => i.tx.nonce)); let n = nonce; while (used.has(n)) n++; return n; }
 /** The same, read from the service. It lists 50 at a time in order, so a full page is only trusted up to its last number. */
-export async function nextFree(safe, nonce, owners, fetcher = fetch) {
+export async function nextFree(safe, nonce, owners, fetcher = fetch, taken = []) {
   let n = nonce;
   for (let page = 0; page < 5; page++) {
     const { items, more } = await pending(safe, n, owners, fetcher);
     const last = items.reduce((m, i) => (i.tx.nonce > m ? i.tx.nonce : m), n);
-    n = firstFree(n, items);
+    n = firstFree(n, [...items, ...taken.map((x) => ({ tx: { nonce: x } }))]);
     if (!more || n < last) break;
   }
   return n;

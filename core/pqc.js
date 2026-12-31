@@ -31,6 +31,8 @@ export const mlDsaKey = (seed) => signer(ml, seed);
 export const slhDsaKey = (seed) => signer(slh, seed);
 
 const b = (h) => hexToBytes(h);
+/** Checks an ML-DSA-65 signature on this device. */
+export const mlDsaVerify = (publicKey, digest, sig) => { try { return ml.verify(b(publicKey), b(digest), b(sig)); } catch { return false; } };
 export const mlDsaInput = (publicKey, digest, sig) => bytesToHex(ml.encodeVerifyInput(b(publicKey), b(sig), b(digest)));
 export const slhDsaInput = (publicKey, digest, sig) => bytesToHex(slh.encodeVerifyInput(b(publicKey), b(digest), b(sig)));
 

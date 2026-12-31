@@ -38,10 +38,9 @@ export const safeTxHash = (safe, tx) => hashTypedData(safeTxTypedData(safe, tx))
 
 /**
  * Keeps only signatures that really come from a current owner over this exact hash; the service's own claims are ignored.
- * Contract signatures (v = 0) cannot be checked without the chain and are left out. `approvedBy` lists owners whose
- * on-chain approveHash the caller has already read.
+ * Contract signatures (v = 0) cannot be checked without the chain and are left out. What the chain knows is added by `settle`.
  */
-export async function ownerSignatures(hash, confirmations, owners, approvedBy = []) {
+export async function ownerSignatures(hash, confirmations, owners) {
   const known = new Map(owners.map((o) => [getAddress(o), null]));
   for (const c of confirmations || []) {
     const s = c?.signature;
@@ -54,8 +53,21 @@ export async function ownerSignatures(hash, confirmations, owners, approvedBy = 
       if (signer && known.has(signer)) known.set(signer, s.toLowerCase());
     } catch { /* not a valid curve point */ }
   }
-  for (const o of approvedBy) if (known.has(getAddress(o)) && !known.get(getAddress(o))) known.set(getAddress(o), concat([`0x${'0'.repeat(24)}${getAddress(o).slice(2).toLowerCase()}`, `0x${'0'.repeat(64)}`, '0x01']));
-  return [...known].filter(([, s]) => s).map(([owner, signature]) => ({ owner, signature })).sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1));
+  return listed(known);
+}
+const listed = (known) => [...known].filter(([, s]) => s).map(([owner, signature]) => ({ owner, signature })).sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1));
+/** Safe's way to say "this owner approved the hash on-chain with approveHash". */
+export const approvedSignature = (owner) => concat([`0x${'0'.repeat(24)}${getAddress(owner).slice(2).toLowerCase()}`, `0x${'0'.repeat(64)}`, '0x01']);
+/**
+ * Brings signatures in line with the chain. `switchedOff`: owners who turned their ordinary key off in X Layer's EoaPolicy
+ * (OKX's post-quantum upgrade). X Layer then rejects even a genuine signature of that key, and one such signature makes the
+ * whole Safe transaction fail, so it must not be counted or sent. `approvedBy`: owners whose approveHash is on-chain.
+ */
+export function settle(signatures, owners, approvedBy = [], switchedOff = []) {
+  const off = new Set(switchedOff.map((o) => getAddress(o))), known = new Map(owners.map((o) => [getAddress(o), null]));
+  for (const { owner, signature } of signatures) if (known.has(getAddress(owner)) && !off.has(getAddress(owner))) known.set(getAddress(owner), signature);
+  for (const o of approvedBy) if (known.has(getAddress(o)) && !known.get(getAddress(o))) known.set(getAddress(o), approvedSignature(o));
+  return listed(known);
 }
 
 export const packSignatures = (list, threshold) => concat(list.slice(0, threshold).map((x) => x.signature));

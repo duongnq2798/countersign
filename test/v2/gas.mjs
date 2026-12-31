@@ -1,6 +1,5 @@
-// Full transaction gas through eth_estimateGas on synthetic but realistic state (state overrides), v1 calibrated against mainnet receipts.
+// Full transaction gas through eth_estimateGas on synthetic but realistic state (state overrides).
 import * as L from './lib.mjs';import {kit} from './kit.mjs';const {V,f,Z,ADDR:A,hex,k,enc,rpc}=L;
-import fs from 'node:fs';
 const w=x=>V.pad(hex(BigInt(x))),ms=(key,slot)=>k(enc(['uint256','uint256'],[BigInt(key),BigInt(slot)]));
 const now=BigInt((await rpc('eth_getBlockByNumber',['latest',false])).timestamp);
 const FROM='0x1111111111111111111111111111111111111111',SHOP=V.getAddress('0x00000000000000000000000000000000dec0de01');
@@ -19,17 +18,7 @@ for(const ver of (process.argv[2]||'1.4.1').split(',')){
  const pay={to:SHOP,v:1n},h=K.hash(pay,7n);const plain={[S]:safeState(Z,A.DH,7),[SHOP]:{balance:'0x1'}};
  console.log('\nSafe',ver);
  await est('no guard: plain 2-of-3 OKB payment',S,await K.exec(pay,7n),plain);
- if(ver!=='1.5.0'||true){ // v1 baseline, live mainnet contract
-  const VG='0x6107ADE0C3179612F175A7c323131B4d1afE3a05',VH='0xae9be5b357df07bbb5081cfc8326f606dee7c66d';const C1=JSON.parse(fs.readFileSync(new URL('../../web/src/contracts.json',import.meta.url))).Countersign;
-  const pub=a.pk,mk=k(pub),id=k(enc(['address','bytes32','bytes32','address'],[S,mk,paper.pk,Z]));const ptr='0x000000000000000000000000000000000000d47a';
-  const nest=(x,y,s)=>k(V.concat([w(y),k(V.concat([w(x),w(s)]))]));const cs=k(V.concat([id,w(0)]));
-  const d1={[cs]:w(ptr),[w(BigInt(cs)+1n)]:paper.pk,[ms(S,1)]:id,[ms(S,3)]:w(1)};
-  const ov=(extra={})=>({[VG]:{stateDiff:{...d1,...extra}},[ptr]:{code:V.concat(['0x00',pub])},[S]:safeState(VG,VH,7),[SHOP]:{balance:'0x1'}});
-  const dg=(act,v)=>k(enc(['string','uint256','address','address','bytes32','bytes32','bytes32'],['Countersign/v1',196n,VG,S,id,k(V.stringToHex(act)),v]));const g1=(functionName,args)=>V.encodeFunctionData({abi:C1.abi,functionName,args});
-  await est('v1 ML-DSA approve (mainnet receipt 156,060)',VG,g1('approve',[S,h,0,a.sign(dg('APPROVE',h))]),ov());
-  await est('v1 SLH approve (mainnet receipt 337,910)',VG,g1('approve',[S,h,1,paper.sign(dg('APPROVE',h))]),ov());
-  await est('v1 payment after approval (receipt 89,117, was 2-of-2)',S,await K.exec(pay,7n),ov({[nest(id,h,2)]:w(1)}));
- }
+
  await est('v2 pay + ML-DSA proof, ONE tx (1 phone)',S,await K.pq(pay,7n,P1,a),st(P1));
  await est('v2 pay + 2-of-3 phones, ONE tx',S,await K.pq(pay,7n,P2,[a,b]),st(P2));
  await est('v2 pay + paper key, ONE tx',S,await K.pq(pay,7n,P1,paper),st(P1));
