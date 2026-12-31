@@ -87,7 +87,7 @@ export async function createDemo(contracts, pq) {
   const enrolling = (async () => { const m = C.enrollDigest(core, policy); return [await pq.signMl(m), await pq.signSlh(m)]; })(); enrolling.catch(() => {});
 
   return {
-    safe, thief, supplier, block: Number(block.number), owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
+    safe, thief, supplier, key: pub.ml, block: Number(block.number), owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
     isOn: () => isOn,
 
     /** kind: 'drain' | 'signed' | 'guard'. Never changes the demo state. */

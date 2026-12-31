@@ -17,7 +17,7 @@
     "test:live": "node test/live.mjs",
     "test:alerts": "node test/alerts.mjs",
     "devchain": "node scripts/devchain.mjs",
-    "start": "next start -p 4173"
+    "start": "next start -H localhost -p 4173"
   },
   "dependencies": {
     "@fontsource-variable/funnel-display": "^6.0.1",

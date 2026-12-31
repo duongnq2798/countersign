@@ -4,7 +4,7 @@ Written on 31 December 2026, before the redesign. It records what we looked at, 
 
 ## Where the project stood
 
-- **Stack.** Next.js 16 (App Router), React 19, motion 15, plain CSS with custom properties. Two fonts, both self-hosted. A strict content security policy: scripts only from the site itself, with a new nonce for every page view; only Safe{Wallet} may frame it. Three pages: the site (`/`), the app (`/app`) and the mainnet demo (`/live`).
+- **Stack.** React 19, Vite 8, motion 15, plain CSS with custom properties. Two fonts, both self-hosted. A strict content security policy. Three pages: the site, the app and the mainnet demo. Since 1 January 2027 they run on Next.js 16; see [QA_REPORT.md](QA_REPORT.md).
 - **Strongest asset.** A demo that is not a video. The visitor holds both owner keys and robs a Safe. Every answer comes from an X Layer node running the real contracts.
 - **Strongest image.** A payment order on security paper, with ink signatures, a third line and a rubber stamp. No other product in this field looks like it.
 - **What held it back.**
@@ -59,6 +59,19 @@ Nothing from these repositories was installed. We read their documentation and s
 | [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | Its suggestions for crypto and security are the look we want to avoid |
 
 We also looked at the first screens of linear.app, stripe.com, family.co, 1password.com and safe.global. All of them show one headline, one or two buttons and little else. None lets a visitor do the thing itself.
+
+## 1 January 2027: certik.com
+
+We studied how [CertiK](https://www.certik.com/) earns trust, not how it looks.
+
+| What works there | What we did with it |
+|---|---|
+| Every service has its number beside it | Every claim has its result beside it, and a link that proves it |
+| Findings are shown as a table: what, how serious, what happened | "Or ask X Layer yourself" is a table: question, answer, how, where to look. The browser asks the first three; the last two are earlier results and stand apart |
+| One idea per section, much space, thin rules between | Kept: a stage, slips, a table, a close-up, a rate list, a form |
+| Dark page, one strong colour | We keep lavender and peach paper on a dark desk. None of the sites we looked at has it |
+
+Left out: security scores, badges, client logos and an "audited" mark. We have none of these to show. What CertiK shows as a picture of a report, we let the visitor run: the browser asks X Layer three questions and prints the answers.
 
 ## Constraints we kept
 

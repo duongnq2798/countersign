@@ -1,6 +1,6 @@
 // Deploys CountersignHandler and Countersign to X Layer mainnet.
 //   node scripts/deploy.mjs                                  dry run: compiles, simulates, shows the cost. Sends nothing.
-//   node --env-file=.env scripts/deploy.mjs --send           deploys. DEPLOYER_KEY must be set in .env (never commit it).
+//   node --env-file=.env.deploy scripts/deploy.mjs --send           deploys. DEPLOYER_KEY must be set in .env.deploy (never commit it).
 import fs from 'node:fs';
 import solc from 'solc';
 import { createPublicClient, createWalletClient, defineChain, encodeDeployData, formatEther, http } from 'viem';
@@ -23,7 +23,7 @@ const chain = defineChain({ id: 196, name: 'X Layer', nativeCurrency: { name: 'O
 const pub = createPublicClient({ chain, transport: http(process.env.XLAYER_RPC, { retryCount: 4 }) });
 if ((await pub.getChainId()) !== 196) throw new Error('This RPC is not X Layer mainnet.');
 
-if (send && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.');
+if (send && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.deploy.');
 const account = send ? privateKeyToAccount(process.env.DEPLOYER_KEY) : null;
 const from = account?.address || '0x1111111111111111111111111111111111111111';
 

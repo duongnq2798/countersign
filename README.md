@@ -115,7 +115,8 @@ The contract tests are read-only calls against live X Layer state, using the rea
 | [`core`](core) | Safe transaction hashing and decoding, paper key, post-quantum signing |
 | [`test`](test) | Attack, rule, timing and calendar tests |
 | [`scripts`](scripts) | Build, deploy, deployment check, private copy of X Layer for development |
-| [`web`](web) | Site and app |
+| [`app`](app) | Pages and the demo server, as Next.js routes |
+| [`src`](src) | The site, the mainnet demo and the app |
 | [`alerts`](alerts) | Telegram alert service |
 | [`docs`](docs) | Threat model |
 | [`vendor/xlayer-pqc`](vendor/xlayer-pqc) | X Layer's own post-quantum SDK, unchanged |

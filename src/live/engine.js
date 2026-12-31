@@ -50,7 +50,7 @@ export async function makeRun({ rpc, ask, pq, core, handler, payer }) {
   };
   const payment = L.paymentTx(payer), paymentSignatures = await signAll(owners, safeTxHash(safe, payment));
   return {
-    safe, thief, payer, policy: policy.address, owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
+    safe, thief, payer, key: pub.ml, policy: policy.address, owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
     /** Creates and protects the Safe, all in one transaction. Asking twice cannot make two. */
     async open() {
       const { tx } = await ask(request), hash = tx || (await found(rpc, core, 'Protected', safe));

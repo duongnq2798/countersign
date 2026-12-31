@@ -95,7 +95,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
 - While owners wait for an exit, they should sign no other payment, not even one inside a budget. A hostile approver can approve it, and an approved payment cancels the exit.
 - After an objection your team did not make, send one approved transaction or change keys within 30 days.
-- The site is a Next.js app. The server draws the front page and the demo's fee relay; the app itself runs in the browser only. Keys never leave the device, and what stands after `#` in a payment link never reaches our server. Every page carries a content security policy with a fresh nonce, and the key workers carry their own (`src/csp.mjs`, `proxy.js`).
+- The site is a Next.js app. The server renders the front page and runs the relay that pays the fees of the mainnet demo; the app itself runs in the browser only. In the app, keys never leave the device, and what stands after `#` in a payment link never reaches our server. The three pages carry a content security policy with a fresh nonce; every other file, the key workers included, carries the same policy without one (`src/csp.mjs`, `proxy.js`).
 - A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer, Safe's service and, on the mainnet demo page, our own fee-paying server.
 
 ## Tests

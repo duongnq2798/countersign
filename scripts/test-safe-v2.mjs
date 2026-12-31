@@ -1,6 +1,6 @@
 // Moves our own test Safe from version 1 to version 2 on X Layer mainnet, then uses every way to pay.
-//   node --env-file=.env scripts/test-safe-v2.mjs           simulates every step and shows the cost. Sends nothing.
-//   node --env-file=.env scripts/test-safe-v2.mjs --send    runs it for real. Rerun to continue after a stop.
+//   node --env-file=.env.deploy scripts/test-safe-v2.mjs           simulates every step and shows the cost. Sends nothing.
+//   node --env-file=.env.deploy scripts/test-safe-v2.mjs --send    runs it for real. Rerun to continue after a stop.
 // Each step first tries X Layer's zero-fee route; DEPLOYER_KEY pays only if that is declined. All payments go back to the deployer.
 // The keys are in .test-safe.json (git-ignored), made for version 1. They hold no one's money but ours.
 import fs from 'node:fs';

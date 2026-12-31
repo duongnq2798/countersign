@@ -1,20 +1,24 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion, useMotionValue, useReducedMotion } from 'motion/react';
-import { getAddress, isAddress } from 'viem';
+import { AnimatePresence, MotionConfig, motion, useInView, useMotionValue, useReducedMotion } from 'motion/react';
+import { getAddress, isAddress, pad, toFunctionSelector } from 'viem';
 import contracts from './contracts.json';
 import live from './console/addresses.json';
 import { PROOF, SAMPLE as PROTECTED } from './console/sample.js';
-import { EXPLORER, short } from './chain.js';
+import { EXPLORER, call, rpc, short } from './chain.js';
 import { checkSafe } from './check.js';
+import { Field, Lines, useSheet, useWeave } from './guard.jsx';
+import lines from './sample-lines.json';
 import { FUNDS, createDemo } from './demo.js';
 import { Cross, SIGNS, inked, once } from './parts.jsx';
-import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, workerPq } from './show.jsx';
+import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, useMedia, workerPq } from './show.jsx';
 import { text } from './text.js';
 
 const EXAMPLE = '0x4dFf9b5B0143E642a3F63a5bcf2d1C328e600bf8'.toLowerCase();
 const PAY = [250_000000n, 100_000000n];
 const TX = 'https://www.oklink.com/x-layer/tx/', REPO = 'https://github.com/duongnq2798/countersign', MODEL = `${REPO}/blob/HEAD/docs/SECURITY.md`;
+/** X Layer's built-in signature checks live at this address, ending in 0100 for ML-DSA-65 and 0101 for SLH-DSA. */
+const VERIFIER = '0x786C61796572000000000000000000000000';
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const Logo = () => <><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="6" strokeLinecap="round" /></svg>Countersign</>;
 
@@ -42,6 +46,9 @@ function Demo({ t }) {
     return () => { mine.current = null; pq.stop(); };
   }, [run]);
 
+  // A press from before this code had arrived (app/layout.jsx).
+  useEffect(() => { window.awake = true; const d = document.documentElement.dataset; if (d.early) setTimeout(() => { if (!d.early) return; delete d.early; steal('drain'); }); }, []);
+
   const act = useCallback(async (kind, work) => {
     setBusy(kind); setFail('');
     try { return await work(); } catch (e) { console.error(e); setFail(demo ? 'call' : 'connect'); return null; } finally { setBusy(''); }
@@ -58,7 +65,7 @@ function Demo({ t }) {
     if (!demo && fail === 'connect') connect();
     const amount = kind === 'guard' ? 0n : funds.thief ? FUNDS : funds.safe;
     const o = { id: n.current++, to: amount ? 'thief' : 'change', amount, attack: kind, signed: true };
-    setSettled(false); setOrder(o); show(stage);
+    setSettled(false); setVerdict(null); setOrder(o); show(stage);
     const r = await act('steal', async () => { const x = await inked(ready.current.then((d) => d.steal(kind))); note({ kind }, x); await land(o, x); return x; });
     setSettled(true);
     if (!r) return setOrder({ ...o, signed: false });
@@ -97,7 +104,7 @@ function Demo({ t }) {
 
   return (
     <section id="demo" className="band demo">
-      <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]} {t.h1[2]}</span></h1><p>{t.lead}</p><p className="note">{t.simShort}</p></div>
+      <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]} <span className="under-pen">{t.h1[2]}<svg viewBox="0 0 240 16" preserveAspectRatio="none" aria-hidden="true"><motion.path d="M4 10C40 4 78 3 118 6s78 5 118-2" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.7, delay: 0.25, ease: [0.65, 0, 0.35, 1] }} /></svg></span></span></h1><p>{t.lead}</p><p className="note">{t.simShort}</p></div>
       <div className="stage" ref={stage}>
         <Order t={t} demo={demo} order={shown} on={on} funds={funds} pen={step === 3 ? pen : null} />
         <Hand id={hand}>{hand === 'keys' ? <Keys t={t} owners={demo?.owners} /> : hand === 'attacks' ? <Attacks t={t} kinds={KINDS} chosen={attack} tried={tried} off={off} onPick={(k) => { setAttack(k); steal(k); }} />
@@ -108,7 +115,7 @@ function Demo({ t }) {
             {fail && step !== 3 && <p className="oops" role="alert">{fail === 'connect' ? t.connectFail : t.failed}</p>}
           </div>
           <div className="press">
-            {primary && <button type="button" ref={goRef} className="go" aria-disabled={off} {...once(tap(primary))}>{busy ? (demo ? t.busy[busy] : t.preparing) : step === 2 && beaten ? t.toPay : s.b}</button>}
+            {primary && <button type="button" ref={goRef} className="go" data-early={step === 0 || undefined} aria-disabled={off} {...once(tap(primary))}>{busy ? (demo ? t.busy[busy] : t.preparing) : step === 2 && beaten ? t.toPay : s.b}</button>}
             {live.payer && step === 6 && <><a ref={goRef} className="go" href="/live">{t.real}</a><p className="fine">{t.realNote}</p></>}
             {step > 0 && <p className="fine">{live.payer && step === 6 && <button type="button" onClick={checkMine}>{s.b}</button>}<button type="button" aria-disabled={off} onClick={tap(() => setRun((x) => x + 1))}>{t.again}</button></p>}
           </div>
@@ -128,13 +135,45 @@ function Proof({ t: all }) {
   return (
     <section id="proof" className="band proof">
       <h2>{t.h}</h2><p className="sub">{t.d}</p>
-      <ul>{PROOF.map(([k, tx, fee]) => { const [what, word, how] = t.items[k], no = k === 'theft'; return (
-        <li key={k} className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer">
-          <span className="p-stub"><b>{t.on}</b><span>{t.date}</span><span>{t.fee(fee)}</span></span>
-          <span className="p-face"><strong>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
-            <span className="p-word"><b>{word}</b><em>{how}</em></span><u>{t.see}</u></span></a></li>); })}</ul>
+      <ul>{PROOF.map(([k, tx, fee]) => <Ticket key={k} t={t} k={k} tx={tx} fee={fee} />)}</ul>
+      <Ask t={t.ask} />
       <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={`https://repo.sourcify.dev/196/${live.core}`} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
+  );
+}
+
+const HALVES = ['.p-stub', '.p-face'];
+/** The refused order carries the lines of the Safe it hung on, drawn from that Safe's key on X Layer (scripts/sample-lines.mjs). */
+function Ticket({ t, k, tx, fee }) {
+  const [what, word, how] = t.items[k], no = k === 'theft', root = useRef(null), down = useMedia('(max-width:620px)'), size = useSheet(root, down, HALVES), sheet = useWeave(no ? size : null, lines, down);
+  return (
+    <li className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer" ref={root} className={no ? 'guarded' : ''}>
+      <span className="p-stub">{no && <Lines side="safe" sheet={size?.[0]} lines={sheet} on />}<b data-clear>{t.on}</b><span data-clear>{t.date}</span><span data-clear>{t.fee(fee)}</span></span>
+      <span className="p-face">{no && <Lines side="order" sheet={size?.[1]} lines={sheet} on />}<strong data-clear>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
+            <span className="p-word"><b>{word}</b><em data-clear>{how}</em></span><u data-clear>{t.see}</u></span></a></li>
+  );
+}
+
+/** Questions that the visitor's own browser puts to X Layer, with the answer it got and the place to look for yourself. */
+function Ask({ t }) {
+  const [a, setA] = useState({}), [block, setBlock] = useState(0), [busy, setBusy] = useState(false), box = useRef(null), seen = useInView(box, { once: true, margin: '-80px' }), open = useRef(null);
+  const go = useCallback(async () => {
+    setBusy(true); setA({}); setBlock(0); open.current?.stop(); const pq = open.current = workerPq(), put = (k) => (v) => open.current === pq && setA((x) => ({ ...x, [k]: v }));
+    const one = (k, work) => work().then(put(k), (e) => { console.warn(e); put(k)('fail'); });
+    const signature = (kind) => async () => { const s = await pq.sample(kind), [good, bad] = await Promise.all([call(s.to, s.good), call(s.to, s.bad)]); if (good === '0x' || bad === '0x') throw new Error('no verifier'); return BigInt(good) === 1n && BigInt(bad) === 0n; };
+    await Promise.all([rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', async () => BigInt(await call(live.core, toFunctionSelector('level(address)') + pad(PROTECTED).slice(2))) > 0n), one('ml', signature('ml')), one('slh', signature('slh'))]);
+    pq.stop(); if (open.current === pq) { open.current = null; setBusy(false); }
+  }, []);
+  useEffect(() => { if (seen) go(); return () => { open.current?.stop(); open.current = null; }; }, [seen, go]);
+  const links = { safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: `https://repo.sourcify.dev/196/${live.core}`, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
+  return (
+    <div className="asked" ref={box}>
+      <div className="asked-top"><div><h3>{t.h}</h3><p>{t.d}</p></div><p className="fine">{block > 0 && t.at(block.toLocaleString('en-US'))} <button type="button" aria-disabled={busy} onClick={() => !busy && go()}>{busy ? t.wait : t.again}</button></p></div>
+      <ul aria-live="polite">{Object.entries(t.rows).map(([k, [q, yes, how, see]]) => { const v = a[k], word = v === undefined ? t.wait : v === 'fail' ? '' : v ? yes : t.no; return (
+        <li key={k} aria-atomic="true" className={v === true ? '' : 'open'}><span>{q}</span><strong>{word}</strong><em>{v === 'fail' ? t.fail : v === true ? how : ''}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>); })}</ul>
+      <h4>{t.before}</h4>
+      <ul className="before">{Object.entries(t.earlier).map(([k, [q, found, how, see]]) => <li key={k}><span>{q}</span><strong>{found}</strong><em>{how}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>)}</ul>
+    </div>
   );
 }
 
@@ -145,7 +184,7 @@ function How({ t: all }) {
     <section id="how" className="band how"><h2>{t.h}</h2>
       <div className="close-up">
         {t.items.map(([h, d], i) => <div key={h} className={`part p${i}`}>
-          <div className="on-paper" aria-hidden="true">{i === 0 ? [0, 1].map((k) => <div key={k} className="o-line"><div className="ink"><Ink i={k} /></div><span>{all.key(k + 1)}</span></div>) : i === 1 ? <div className="o-line third"><div className="ink"><Cross /><Ink i={2} /></div><span>{all.counter}</span></div> : <div className="note-slip"><b>{t.paper}</b><span>{t.words}</span></div>}</div>
+          <div className="on-paper" aria-hidden="true">{i === 1 && <Field n={lines} />}{i === 0 ? [0, 1].map((k) => <div key={k} className="o-line"><div className="ink"><Ink i={k} /></div><span>{all.key(k + 1)}</span></div>) : i === 1 ? <div className="o-line third"><div className="ink"><Cross /><Ink i={2} /></div><span data-clear>{all.counter}</span></div> : <div className="note-slip"><b>{t.paper}</b><span>{t.words}</span></div>}</div>
           <div className="part-note"><h3>{h}</h3><p>{d}</p></div></div>)}
       </div>
       <table><thead><tr>{t.head.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead><tbody>{t.keys.map((r) => <tr key={r[0]}>{r.map((x, i) => (i ? <td key={i} data-l={t.head[i]}>{x}</td> : <th key={i} scope="row">{x}</th>))}</tr>)}</tbody></table>
@@ -174,17 +213,17 @@ function Check({ t: all }) {
   const why = r && [r.modules.length && 'modules', r.guard && 'guard', !r.tested && 'version'].filter(Boolean);
   return (
     <section id="check" className="band check">
-      <div className="last">
-        <div className="ask-safe"><h2>{t.h}</h2><p>{t.d}</p>
-          <form onSubmit={(e) => { e.preventDefault(); go(value); }}><label htmlFor="safe">{t.label}</label><div className="written"><input id="safe" value={value} onChange={(e) => { setValue(e.target.value); turn.current++; setBusy(false); setR(null); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="off" spellCheck="false" aria-invalid={err === 'bad'} aria-describedby="safe-err" /><button className="go dark" aria-disabled={busy}>{busy ? t.busy : t.b}</button></div></form>
-          <p id="safe-err" className="oops" role="alert">{err && t[err]}</p>
-          <p className="tries">{[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} aria-disabled={busy} onClick={() => { if (!busy) { setValue(a); go(a); } }}>{label}</button>)}</p></div>
+      <div className="last"><Field />
+        <div className="ask-safe"><h2 data-clear>{t.h}</h2><p data-clear>{t.d}</p>
+          <form data-clear onSubmit={(e) => { e.preventDefault(); go(value); }}><label htmlFor="safe">{t.label}</label><div className="written"><input id="safe" value={value} onChange={(e) => { setValue(e.target.value); turn.current++; setBusy(false); setR(null); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="off" spellCheck="false" aria-invalid={err === 'bad'} aria-describedby="safe-err" /><button className="go dark" aria-disabled={busy}>{busy ? t.busy : t.b}</button></div></form>
+          <p id="safe-err" className="oops" role="alert" data-clear={err ? '' : undefined}>{err && t[err]}</p>
+          <p className="tries" data-clear>{[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} aria-disabled={busy} onClick={() => { if (!busy) { setValue(a); go(a); } }}>{label}</button>)}</p></div>
         <div className="answer" aria-live="polite"><AnimatePresence mode="wait" initial={false}>{r ? <motion.div key={r.address} className="doc" tabIndex={-1} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
           <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? (r.usdt || r.okb ? t.risk : t.riskEmpty)(r.threshold) : r.upgraded ? t.switched : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : r.upgraded ? t.switchedD(r.threshold, r.ordinary, r.upgraded, r.owners.length - r.ordinary - r.upgraded) : t.mixedD(r.threshold, r.ordinary)}</p>
           <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
           {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}
           <div className="doc-acts">{live.core && !r.ours && !why.length && <a className="go dark" href={`/app#/${r.address}/setup`}>{all.protect}</a>}<a href={MODEL} target="_blank" rel="noreferrer">{all.model}</a><a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)}</a></div>
-        </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span>{all.counter}</span></div></motion.div>}</AnimatePresence></div>
+        </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span data-clear>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span data-clear>{all.counter}</span></div></motion.div>}</AnimatePresence></div>
       </div>
     </section>
   );

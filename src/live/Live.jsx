@@ -72,9 +72,9 @@ function Desk() {
 
   const qr = useMemo(() => (real && run ? renderSVG(`${location.origin}${location.pathname}${location.search}#a=${run.ticket()}`, { border: 3 }) : ''), [real, run]);
   const s = t.steps[step], held = step === 'rob' && theft, live = step !== 'start', off = !!busy, tap = (fn) => () => !off && fn();
-  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${GITHUB}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = 'app.html'; } }[step];
+  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${GITHUB}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app'; } }[step];
   const fees = log.reduce((a, x) => a + x.fee, 0n), hand = step === 'pay' && real ? 'scan' : step === 'pay' || step === 'paid' ? 'phone' : step === 'rob' ? 'attacks' : 'keys';
-  const label = busy ? t.busy[busy] : step === 'start' && !door ? t.busy.check : theft && step === 'rob' ? t.next : s.b, people = run && { safe: run.safe, thief: run.thief, supplier: run.payer };
+  const label = busy ? t.busy[busy] : step === 'start' && !door ? t.busy.check : theft && step === 'rob' ? t.next : s.b, people = run && { key: run.key, safe: run.safe, thief: run.thief, supplier: run.payer };
   const funds = { safe: left, thief: step === 'broken' && kind === 'drain' ? LOAN : 0n, supplier: order.torn && order.to === 'supplier' ? LOAN : 0n };
 
   return (
@@ -83,7 +83,7 @@ function Desk() {
       <main><section className="band demo">
         <div className="intro"><h1><span>{t.h1[0]}</span> <span>{t.h1[1]}</span></h1><p>{t.lead}</p><p className="note">{t.mainnet}</p></div>
         <div className="stage" ref={stage}>
-          <Order t={t} demo={people} order={order} on funds={funds} pen={step === 'pay' ? pen : null} money={Okb} unit="OKB" />
+          <Order t={t} demo={people} order={order} on made={live} funds={funds} pen={step === 'pay' ? pen : null} money={Okb} unit="OKB" />
           <Held id={hand}>{hand === 'scan' ? <div className="scan"><h3>{t.scan.h}</h3><div className="qr" dangerouslySetInnerHTML={{ __html: qr }} /><p>{t.scan.d}</p><p className="wait"><i />{t.scan.wait}</p><p>{t.scan.note}</p></div>
             : hand === 'phone' ? <Phone t={{ ...t, busy: { pay: t.busy.pay } }} demo={people} view={step === 'pay' ? 'request' : 'approved'} amount={LOAN} busy={off} error={err && (t.err[err] || t.closed[err])} onApprove={approve} buttonRef={slideRef} pen={pen} money={Okb} unit="OKB" />
               : hand === 'attacks' ? <Attacks t={t} kinds={THEFTS} chosen={kind} tried={tried} off={off} onPick={steal} /> : <Keys t={run ? t : { ...t, stolen: t.soonKeys }} owners={run?.owners} />}</Held>

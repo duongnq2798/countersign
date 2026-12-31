@@ -9,7 +9,7 @@ export const text = glue({
   sim: (b) => [`Simulated by an X Layer node, starting at block ${b}.`, 'Real: the Safe and USDT0 contracts, X Layer’s signature check, and every signature.', 'Made for the demo: this Safe, its 5,000 USDT0, the phone and all keys.'], simCode: 'The demo runs its own copy of the contract that is live at',
   preparing: 'Connecting to X Layer…', connectFail: 'X Layer did not answer. Nothing was lost. Press again to reconnect.', retry: 'Try again',
   order: 'Payment order', payTo: 'Pay to', amount: 'Amount', changeOrder: 'Safe change', target: 'Applies to', action: 'Action', thisSafe: 'This Safe',
-  key: (i) => `Owner key ${i}`, counter: 'Countersignature', none: 'No countersignature needed', waiting: 'Missing', pending: 'Waiting for approval',
+  key: (i) => `Owner key ${i}`, counter: 'Countersignature', none: 'No countersignature needed', waiting: 'Missing', valid: 'Valid', pending: 'Waiting for approval',
   refused: 'Refused', paid: 'Paid', accepted: 'Accepted', thief: 'The thief', supplier: 'Your supplier',
   inSafe: 'In the Safe', withThief: 'With the thief', withSupplier: 'Paid out',
   stolen: 'You stole both keys', noKey: '0x…', asOwner: 'You are the owner now',
@@ -66,6 +66,18 @@ export const text = glue({
       budget: ['The owners paid inside a budget approved once.', 'Paid', 'Nobody asked again'],
     },
     on: 'X Layer mainnet', date: 'Dec 31, 2026', fee: (n) => `Fee ${n} OKB`, see: 'See the transaction', real: 'Do it yourself on mainnet', open: 'Open this Safe in the app', source: 'Verified source', repo: 'GitHub',
+    ask: {
+      h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now, with signatures it makes on the spot. We are not in between.', again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
+      rows: {
+        safe: ['Is our test Safe protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],
+        ml: ['Does X Layer check an ML-DSA-65 signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],
+        slh: ['Does X Layer check an SLH-DSA signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],
+      }, no: 'No',
+      earlier: {
+        source: ['Is the live contract the code we publish?', 'Exact match', 'Compared by Sourcify, not by us', 'See the source'],
+        tests: ['Would our tests notice a broken defence?', '45 of 45', 'We broke the contract in 45 ways, one at a time. The tests caught every one', 'See the test'],
+      },
+    },
     self: ['Check it yourself: download the code and run', '. It needs no key and sends nothing.'],
   },
   how: {
@@ -74,7 +86,7 @@ export const text = glue({
     keys: [['Phone key', 'ML-DSA-65, NIST FIPS 204', '3,309 bytes', 'Built-in verifier 0x786C…0100'], ['Paper key', 'SLH-DSA-SHA2-128s, NIST FIPS 205', '7,856 bytes', 'Built-in verifier 0x786C…0101']],
     items: [
       ['Your Safe stays yours', 'Same address, same owners, same money. Owners sign the way they do now. Approve a payroll or a supplier budget once, and they pay it on time without asking again.'],
-      ['The phone signs the exact payment', 'It uses ML-DSA-65, a NIST standard designed to resist quantum computers. X Layer checks that signature before any money moves.'],
+      ['The phone signs the exact payment', 'It uses ML-DSA-65, a NIST standard designed to resist quantum computers. X Layer checks that signature before any money moves. The lines on the order are drawn from this key, so every key has its own.'],
       ['A lost phone is not the end', 'A paper key can approve. If every approval key is lost, the owners can still leave or set new keys after a public wait of 7 to 30 days.'],
     ],
   },

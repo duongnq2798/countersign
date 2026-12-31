@@ -6,6 +6,8 @@ const policy = [{ key: 'Content-Security-Policy', value: csp() }], anyone = [{ k
 export default {
   poweredByHeader: false,
   devIndicators: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   turbopack: { root: import.meta.dirname },
   outputFileTracingRoot: import.meta.dirname,
   headers: async () => [
@@ -24,5 +26,6 @@ export default {
   ],
   // Links shared before 1 January 2027. A browser keeps the part after #, so old payment links still open.
   redirects: async () => [['index', '/'], ['app', '/app'], ['live', '/live']].map(([old, destination]) => ({ source: `/${old}.html`, destination, permanent: true })),
-  rewrites: async () => [{ source: '/app/manifest.json', destination: '/manifest.json' }],
+  // Safe{Wallet} looks for the manifest and its pictures below the app's own address.
+  rewrites: async () => ['manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png'].map((file) => ({ source: `/app/${file}`, destination: `/${file}` })),
 };

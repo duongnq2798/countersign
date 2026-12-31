@@ -25,7 +25,40 @@
 | Shared links had no picture | They have one |
 | Without scripts the page was empty | The headline and first sentence are in the HTML |
 
-## 1 January 2027: flat colour
+## 1 January 2027: the lines come back, drawn from the key
+
+The flat version of the same day was clear but had no face of its own. The lavender and peach paper is back, and its lines are now drawn from the Safe's post-quantum public key ([how](DESIGN_SYSTEM.md#the-protective-lines)). A new table on the front page lets the visitor's browser ask X Layer three questions itself.
+
+| Found while building it | Now |
+|---|---|
+| Lines and seal ran through "Countersignature" and "Valid" | Every amount, address, status and label is measured and left free |
+| At 360 by 640 the stamp covered the address | It stands under it |
+| Between 640 and 1,024 px "Valid" touched the next column | Only the tick is drawn there; the word stays for screen readers |
+| The table's links were dark on dark | Light, and underlined |
+| The first draft made a slow signature on the page's own thread | It is made in a worker, so the page never stops |
+
+Run on the production build: the whole demo at 1440x900 and 375x812, with the keyboard only at 1280x800, old links, a damaged phone code, a missing page and a stranger's frame. On the development server: 1920x1080, 1024x768 with reduced motion, 768x1024, 640x340 and 360x640, the app's tabs, and the mainnet page on the private chain, desktop and phone. No console errors from our pages and no sideways scroll. Text on the paper measures 4.88:1 or more at both ends of its colour. Core 110/110, alerts 106/106, demo server 25/25, fee wallet 9/9, `npm run verify` 50/50. The app's 22-step journey passed on the private chain.
+
+All 45 broken variants of the contract were run again, and the tests caught every one. The first pass ran out of time and printed two as "survived" without having finished them; run again on their own, both were caught. A suite that is cut off is now reported as an error, not as a survivor.
+
+Four reviewers also read the move to Next.js. Fixed from their findings: Next.js loads a file named `.env`, so the deploy key now lives in `.env.deploy`, which it does not; the local server listens on this computer only; the error page loads again instead of repeating a failed download; the app's icons also answer below `/app`, where Safe{Wallet} looks for them.
+
+Then three reviewers looked at the new code, the pictures and the words, and three others tried to refute what they found. Fixed:
+
+| Found | Now |
+|---|---|
+| In the signed USDT0 transfer both owner keys were marked "Valid", but the Safe refuses before it looks at them | No mark there. The other two attacks keep it, because the Safe checks the owners first |
+| When X Layer did not answer a second attack, the page still said "Refused" from the one before | The old verdict is cleared as soon as a new attack starts |
+| Two earlier results stood among the live answers and looked like them | They have their own heading, "Checked before you came", and another colour |
+| With reduced motion the lines still drew themselves | Nothing draws itself |
+| At 1366 by 657 the slider was below the window | It is brought into view |
+| On a phone the order did not say whether Countersign is on | It does |
+| The mainnet page said "Countersign on" before its Safe existed | "No Safe yet", and the lines wait too |
+| When Safe's service was away, the app's regular payments showed the wrong sentence | Its own sentence, and a button to try again |
+
+While checking these we found one more: the page is drawn before its code arrives, and a press in that moment was lost. It is now kept and carried out, also on a phone slowed down six times.
+
+## 1 January 2027: flat colour (replaced the same day)
 
 The order's gradient, wave pattern, pen ring, tilted key slips and shadows are gone. The paper is one flat lilac, the third line starts with an ✕, and the stamp is one solid block. The behaviour did not change.
 
@@ -37,7 +70,7 @@ The site, the app and the demo's server moved from Vite to Next.js 16. The scree
 
 Run again on the production build unless noted: the whole demo at 1920x1080, 1440x900, 1024x768 with reduced motion, 375x812 and 360x640; the app's tabs; old links, a damaged phone code, a missing page, and a stranger's site trying to frame the app. On the development server with the private chain: the mainnet page and the app's 22-step journey. Core 110/110, alerts 106/106, demo server 25/25, `npm run verify` 50/50.
 
-## What was run on the final version
+## What was run on 31 December, before Next.js
 
 | Check | Result |
 |---|---|

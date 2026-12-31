@@ -3,8 +3,9 @@ import { NextResponse } from 'next/server';
 import { csp } from './src/csp.mjs';
 
 export function proxy(request) {
-  const policy = csp(btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))))), headers = new Headers(request.headers);
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))), policy = csp(nonce), headers = new Headers(request.headers);
   headers.set('content-security-policy', policy); // Next.js reads the nonce from here
+  headers.set('x-nonce', nonce); // and app/layout.jsx from here
   const answer = NextResponse.next({ request: { headers } });
   answer.headers.set('content-security-policy', policy);
   return answer;

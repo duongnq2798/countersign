@@ -7,7 +7,9 @@ import { isControl, isStop } from '../../core/decode.js';
 import * as C from '../../core/countersign.js';
 import { ServiceDown, checkRecord } from '../../core/safe-service.js';
 import { NetworkError, short } from '../chain.js';
+import { Field } from '../guard.jsx';
 import { SIGNS, Sign, Slide, Tick } from '../parts.jsx';
+import { numbers } from '../weave.js';
 import * as A from './actions.js';
 import { EXPLORER, USDT0, executed, feesHere, howAllowed, loadOne, loadPending, loadPolicy, loadSafe, net, readMany, readRefused, ruleHistory, safesOf, settleAll, switchedOff } from './net.js';
 import { purse } from './purse.js';
@@ -210,16 +212,16 @@ function New({ t, safe, ...p }) {
 }
 
 function Rules({ t, safe, ...p }) {
-  const [list, setList] = useState(null), [down, setDown] = useState(false);
+  const [list, setList] = useState(null), [down, setDown] = useState(false), [again, setAgain] = useState(0);
   useEffect(() => { let on = true; (async () => {
     const found = new Map();
     for (const raw of await ruleHistory(safe)) { let r; try { r = await checkRecord(safe.address, raw, []); } catch { continue; }
       for (const a of A.explain(safe, r.tx).actions) if (a.kind === 'budget' || a.kind === 'order') { const id = a.kind === 'budget' ? C.ruleId.payee(safe.address, safe.generation, a.token, a.to) : a.call && C.ruleId.order(safe.address, safe.generation, a.call); if (id && !found.has(id)) found.set(id, a); } }
     const ids = [...found.keys()], out = ids.length ? await readMany(ids.flatMap((id) => [[C.abi, net.core, 'rules', [id]], [C.abi, net.core, 'remaining', [id]]])) : [];
-    if (on) setList(ids.map((id, i) => ({ id, a: found.get(id), rule: out[2 * i], left: out[2 * i + 1] })).filter((x) => x.rule && x.rule[0] > 0n));
-  })().catch(() => on && setDown(true)); return () => { on = false; }; }, [safe]);
+    if (on) setDown(false); if (on) setList(ids.map((id, i) => ({ id, a: found.get(id), rule: out[2 * i], left: out[2 * i + 1] })).filter((x) => x.rule && x.rule[0] > 0n));
+  })().catch(() => on && setDown(true)); return () => { on = false; }; }, [safe, again]);
   const today = safe.now / 86400;
-  return <section><div className="bar"><h2>{t.rules.h}</h2></div>{safe.exit.rulesFrozen && <p className="note strong">{t.rules.frozen}</p>}{down && <p className="note">{t.svc}</p>}
+  return <section><div className="bar"><h2>{t.rules.h}</h2></div>{safe.exit.rulesFrozen && <p className="note strong">{t.rules.frozen}</p>}{down && <div className="note"><p>{t.rules.down}</p><Btn quiet onClick={() => setAgain((x) => x + 1)}>{t.rules.retry}</Btn></div>}
     {list && !list.length && <div className="empty"><h3>{t.rules.empty}</h3><p>{t.rules.emptyD}</p><Btn onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn></div>}
     <div className="rules">{list?.map(({ id, a, rule, left }) => { const tok = a.kind === 'budget' ? tokenOf(a.token) : null, known = !tok || tok.decimals > 0, ended = today > Number(rule[3]) + 1, call = a.kind === 'order' ? a.call : null;
       return <article key={id}><div>{tok ? <><strong>{money(rule[0], tok)}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}<code>{a.to}</code></> : <><strong>{totals(a.inner.actions).join(' + ')}</strong> {t.rules.per(t.period[C.PERIODS[rule[4]]])}</>}<p className="fine">{[!tok && t.rules.list(a.inner.actions.length), ended ? t.rules.ended : tok ? t.rules.left(money(left, tok)) : left > 0n ? '' : t.rules.used, `${t.act.until} ${dayName(rule[3])}`].filter(Boolean).join(' · ')}</p></div>
@@ -342,13 +344,15 @@ function SafePage({ t, path, wallet, onWallet, host }) {
   // Polls gently, never while hidden, and not during setup, where new data could disturb what someone is copying.
   useEffect(() => { refresh(); }, [refresh, tab, a1]);
   useEffect(() => { const id = setInterval(() => !document.hidden && tab !== 'setup' && refresh(), 15000); return () => clearInterval(id); }, [refresh, tab]);
+  // The card's lines are drawn from this Safe's own approval key, as read from X Layer.
+  const key = safe?.on && safe.policy?.phones[0].publicKey, own = useMemo(() => (key ? numbers(key) : null), [key]);
   if (safe === null) return <section className="page"><h1>{t.start.not}</h1><div className="acts"><Btn onClick={() => go()}>{t.back}</Btn></div></section>;
   if (!safe) return err ? <section className="page"><h1>{t.net}</h1><div className="acts"><Btn onClick={refresh}>{t.retry}</Btn></div></section> : <p className="load" aria-busy="true">…</p>;
   const p = { t, safe, wallet, onWallet, host, pend, refresh }, main = ['', 'rules', 'history', 'safety'].includes(tab);
   return <>
     {safe.address === SAMPLE && <p className="ours">{t.sample.ours}</p>}
-    <div className={`head ${safe.on ? 'on' : 'off'} ${main ? '' : 'slim'}`}><div><h1>{safe.on ? t.state.on : t.state.off}</h1><p>{safe.on ? t.state.onD : t.state.offD(safe.threshold)}</p>{safe.on && safe.level === 1 && <details><summary>{t.more}</summary><p>{t.state.partial}</p></details>}</div>
-      <dl><dt><a href={`${EXPLORER}address/${safe.address}`} target="_blank" rel="noreferrer">{short(safe.address)}</a></dt><dd>{money(safe.usdt ?? 0n, USDT)}</dd><dd>{money(safe.okb ?? 0n, OKB)}</dd></dl>{!safe.on && tab !== 'setup' && tab !== 'on' && tab !== 'tx' && <Btn onClick={() => go(safe.address, 'setup')}>{t.state.turnOn}</Btn>}</div>
+    <div className={`head ${safe.on ? 'on' : 'off'} ${main ? '' : 'slim'}`}><Field n={own} /><div data-clear><h1>{safe.on ? t.state.on : t.state.off}</h1><p>{safe.on ? t.state.onD : t.state.offD(safe.threshold)}</p>{safe.on && safe.level === 1 && <details><summary>{t.more}</summary><p>{t.state.partial}</p></details>}</div>
+      <dl data-clear><dt><a href={`${EXPLORER}address/${safe.address}`} target="_blank" rel="noreferrer">{short(safe.address)}</a></dt><dd>{money(safe.usdt ?? 0n, USDT)}</dd><dd>{money(safe.okb ?? 0n, OKB)}</dd></dl>{!safe.on && tab !== 'setup' && tab !== 'on' && tab !== 'tx' && <Btn onClick={() => go(safe.address, 'setup')}>{t.state.turnOn}</Btn>}</div>
     {err && <p className="note">{t.net}</p>}
     {safe.exit.live && tab !== 'safety' && <button type="button" className="alarm slim" onClick={() => go(safe.address, 'safety')}>{safe.exit.newPolicy === zeroAddress ? t.safety.alarm : t.safety.alarmKeys}</button>}
     {main ? <nav className="tabs">{[['', 'pay'], ['rules', 'rules'], ['history', 'history'], ['safety', 'safety']].filter(([h]) => safe.on || h === '' || h === 'history').map(([h, k]) => <a key={k} href={`#/${safe.address}${h && `/${h}`}`} aria-current={tab === h ? 'page' : undefined}>{t.tabs[k]}</a>)}</nav> : <a className="quiet backlink" href={`#/${safe.address}`}>{t.back}</a>}

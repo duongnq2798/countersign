@@ -2,7 +2,7 @@ export const text = {
   back: 'Back to the site', h1: ['Now steal it', 'for real.', ''],
   lead: 'You get a new Safe with money in it, and both of its owner keys. Every step is a real transaction you can open.',
   mainnet: 'X Layer mainnet. No wallet. We pay the fees.',
-  supplier: 'Demo wallet', withSupplier: 'Paid back', stolen: 'You stole both keys', soonKeys: 'Both keys will be yours', noKey: 'Not made yet',
+  supplier: 'Demo wallet', withSupplier: 'Paid back', stolen: 'You stole both keys', soonKeys: 'Both keys will be yours', noKey: 'Not made yet', noSafe: 'No Safe yet',
   demoKeys: 'Made in this page. Our server never gets them. Never send money to them.',
   steps: {
     start: { t: 'Get your own Safe', d: 'This page makes two owner keys, a phone key and a paper key. One transaction then creates the Safe, puts money in and turns Countersign on.', b: 'Make my Safe' },

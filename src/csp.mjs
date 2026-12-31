@@ -1,5 +1,5 @@
 // What a page of this site may load and whom it may talk to: its own code, X Layer, and Safe's service. Nothing else.
-// proxy.js sends this with every page, with a nonce made for that one answer: only Next.js's own inline scripts carry it.
+// proxy.js sends this with the pages, with a nonce made for that one answer: only Next.js's own inline scripts and the short one in app/layout.jsx carry it.
 // next.config.mjs sends it, without a nonce, with every other file. That includes the workers, which follow the policy of
 // their own file and hold the keys.
 // Inline styles are allowed because the animation library writes them.

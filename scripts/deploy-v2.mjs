@@ -1,6 +1,6 @@
 // Deploys Countersign version 2 (which creates its handler) and the free route to X Layer mainnet.
 //   node scripts/deploy-v2.mjs                              dry run: compiles, simulates, shows the cost. Sends nothing.
-//   node --env-file=.env scripts/deploy-v2.mjs --send       deploys. DEPLOYER_KEY must be set in .env (never commit it).
+//   node --env-file=.env.deploy scripts/deploy-v2.mjs --send       deploys. DEPLOYER_KEY must be set in .env.deploy (never commit it).
 //   node scripts/deploy-v2.mjs --check                      proves that what is live was created from this source.
 import fs from 'node:fs';
 import solc from 'solc';
@@ -29,7 +29,7 @@ async function prove(d) {
 if (check) { await prove(JSON.parse(fs.readFileSync(file, 'utf8'))); process.exit(0); }
 if (fs.existsSync(file)) throw new Error('deployments/v2-196.json already exists: version 2 is live. Use --check.');
 
-if (send && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.');
+if (send && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.deploy.');
 const account = send ? privateKeyToAccount(process.env.DEPLOYER_KEY) : null, from = account?.address || '0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D';
 // Countersign does not exist yet, so the free route is estimated against version 1 in its place.
 const [gasPrice, balance, a, b] = await Promise.all([pub.getGasPrice(), pub.getBalance({ address: from }), pub.estimateGas({ account: from, data: coreData }), pub.estimateGas({ account: from, data: freeData('0x6107ADE0C3179612F175A7c323131B4d1afE3a05') })]);
