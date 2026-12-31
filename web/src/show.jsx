@@ -13,6 +13,16 @@ export function workerPq() {
   return { create: ask('create'), signMl: ask('signMl'), signSlh: ask('signSlh'), stop: () => w.terminate() };
 }
 
+/**
+ * On a small screen, brings the order back into view when it changes. The delay lets the new step render first, because it changes the page height.
+ * When the slider would then be below the screen, the phone's lower edge wins: it is the only thing to press.
+ */
+export const show = (stage) => setTimeout(() => {
+  const s = stage.current, slide = s?.querySelector('.slide')?.closest('.device'), behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'; if (!s) return;
+  if (window.innerWidth > 900 && s.getBoundingClientRect().top >= 0) return;
+  if (slide && slide.getBoundingClientRect().bottom - s.getBoundingClientRect().top + 24 > window.innerHeight) slide.scrollIntoView({ block: 'end', behavior }); else s.scrollIntoView({ block: 'start', behavior });
+}, 80);
+
 // ------------------------------------------------------------------ small parts
 export function Money({ value }) {
   const mv = useMotionValue(Number(value) / 1e6);
@@ -25,9 +35,11 @@ export function Money({ value }) {
 const HIT = 0.18; // when the stamp touches the paper, and the paper moves
 /** How long the stamp stays alone on the paper before the order tears off and the money moves. */
 export const TEAR = 420;
-const useNarrow = () => {
-  const q = '(max-width:620px)', [on, set] = useState(() => matchMedia(q).matches);
-  useEffect(() => { const m = matchMedia(q), h = () => set(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, []);
+/** The paper key needs a few seconds to sign, so its line is written that slowly. In seconds. */
+export const SLOW = 2.4;
+const useMedia = (q) => {
+  const [on, set] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), h = () => set(m.matches); m.addEventListener('change', h); return () => m.removeEventListener('change', h); }, [q]);
   return on;
 };
 // A pen ring around the line that stayed empty.
@@ -41,13 +53,13 @@ const Traced = ({ pen, word }) => {
 /**
  * The Safe is the stub; the order hangs on it. Paid: it tears off and leaves. Refused: it pulls, and stays.
  * It is the same sheet through every scene; only what is written on it changes.
- * order: { id, to, amount, label?, attack?, signed?, counter?, stamp?, torn?, traced? }
+ * order: { id, to, amount, label?, attack?, signed?, counter?, stamp?, torn?, traced?, slow? }
  */
 export function Order({ t, demo, order, on, funds, pen, money: M = Money, unit = 'USDT0' }) {
-  const narrow = useNarrow(), names = { thief: [t.thief, demo && short(demo.thief)], supplier: [t.supplier, demo && short(demo.supplier)], change: [t.thisSafe, demo && short(demo.safe)] };
+  const narrow = useMedia('(max-width:620px)'), tight = useMedia('(max-width:900px)'), names = { thief: [t.thief, demo && short(demo.thief)], supplier: [t.supplier, demo && short(demo.supplier)], change: [t.thisSafe, demo && short(demo.safe)] };
   const change = order.to === 'change', refused = order.stamp === 'refused', pulling = order.signed && !order.stamp && order.to !== 'supplier';
-  const status = !order.signed ? '' : !order.stamp ? t.pending : order.attack === 'signed' ? t.offchain : t.waiting, [name, address] = names[order.to];
-  const pose = order.torn ? (narrow ? { x: 4, y: 14, rotate: 1.1 } : { x: 32, y: -4, rotate: 1.2 }) : refused ? { x: [5, -5, 3, 0], y: 0, rotate: 0 } : pulling ? { x: narrow ? 0 : 6, y: narrow ? 5 : 0, rotate: narrow ? 0 : 0.35 } : { x: 0, y: 0, rotate: 0 };
+  const status = !order.signed ? '' : !order.stamp ? t.pending : t.waiting, [name, address] = names[order.to];
+  const pose = order.torn ? (narrow ? { x: 4, y: 12, rotate: 0.9 } : tight ? { x: 11, y: -2, rotate: 0.5 } : { x: 17, y: -3, rotate: 0.7 }) : refused ? { x: [5, -5, 3, 0], y: 0, rotate: 0 } : pulling ? { x: narrow ? 0 : 6, y: narrow ? 5 : 0, rotate: narrow ? 0 : 0.35 } : { x: 0, y: 0, rotate: 0 };
   return (
     <div className="order">
       <div className="stub">
@@ -57,7 +69,7 @@ export function Order({ t, demo, order, on, funds, pen, money: M = Money, unit =
       </div>
       <motion.div className="face" initial={false} animate={pose} transition={refused ? { duration: 0.22, delay: HIT } : order.torn ? { type: 'spring', bounce: 0.12, duration: 0.6 } : settle}>
         <Pattern />
-        <b className="o-title">{change ? t.changeOrder : t.order}</b>
+        <p className="o-title"><b>{change ? t.changeOrder : t.order}</b><span className={on ? 'is-on' : ''}>{on ? t.isOn : t.isOff}</span></p>
         <div className="o-main">
           <div><small>{change ? t.target : t.payTo}</small><strong>{name}</strong><span className="mono">{address || '…'}</span></div>
           <div className="o-amt"><small>{change ? t.action : t.amount}</small>{order.label ? <strong className="o-label">{order.label}</strong> : <strong className="big"><M value={order.amount} /> <i>{unit}</i></strong>}</div>
@@ -66,7 +78,7 @@ export function Order({ t, demo, order, on, funds, pen, money: M = Money, unit =
           {[1, 2].map((i) => <div key={i} className="o-line"><div className="ink">{order.signed && <Sign key={order.id} i={i - 1} after={(i - 1) * 0.38} />}</div><span>{t.key(i)}</span></div>)}
           {!on && <p className="no-third">{t.none}</p>}
           <AnimatePresence initial={false}>{on && <motion.div key="third" className={`o-line third ${refused ? 'bad' : ''}`} initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }} animate={{ opacity: 1, clipPath: 'inset(-20px -20px -20px -20px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="ink">{order.counter ? order.traced ? <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="#5a1fe0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Sign key={order.id + 'c'} i={2} ink="#5a1fe0" /> : pen && order.to === 'supplier' ? <Traced pen={pen} word={status} /> : <em>{status}</em>}{refused && <Ring key={order.id} />}</div><span>{t.counter}</span>
+            <div className="ink">{order.counter ? order.traced ? <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="#5a1fe0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Sign key={order.id + 'c'} i={2} ink="#5a1fe0" time={order.slow ? SLOW : undefined} /> : pen && order.to === 'supplier' ? <Traced pen={pen} word={status} /> : <em>{status}</em>}{refused && <Ring key={order.id} />}</div><span>{t.counter}</span>
           </motion.div>}</AnimatePresence>
         </div>
         <AnimatePresence>
@@ -100,11 +112,11 @@ export function Attacks({ t, kinds, chosen, tried, off, onPick }) {
 /** Swaps what is in the visitor's hand: keys, then attacks, then the owner's phone. */
 export const Hand = ({ id, children, refTo }) => <div className={`hand-area is-${id}`} ref={refTo}><AnimatePresence mode="popLayout" initial={false}><motion.div key={id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>{children}</motion.div></AnimatePresence></div>;
 
-export function Phone({ t, demo, view, amount, busy, onApprove, buttonRef, pen, money: M = Money, unit = 'USDT0' }) {
+export function Phone({ t, demo, view, amount, busy, error, onApprove, buttonRef, pen, money: M = Money, unit = 'USDT0' }) {
   const p = t.phone, lost = view === 'lost' || view === 'paper';
   return (
     <div className="device">
-      <motion.div className="phone" animate={lost ? { rotate: -9, y: 26, opacity: 0.35 } : { rotate: 0, y: 0, opacity: 1 }} transition={settle}>
+      <motion.div className="phone" initial={false} animate={lost ? { rotate: -4, x: 6, y: 18, filter: 'brightness(0.38)' } : { rotate: 0, x: 0, y: 0, filter: 'brightness(1)' }} transition={settle}>
         <motion.div layout className="island" transition={settle}>{view === 'approved' && <motion.span initial={{ opacity: 0 }} animate={{ opacity: 1 }}>{p.ok}</motion.span>}{lost && <span>{p.lost}</span>}</motion.div>
         <div className="screen">
           <AnimatePresence mode="popLayout" initial={false}>
@@ -114,7 +126,8 @@ export function Phone({ t, demo, view, amount, busy, onApprove, buttonRef, pen, 
                 <div className="ask"><M value={amount} /> <i>{unit}</i></div>
                 <dl><dt>{p.to}</dt><dd>{t.supplier}<br /><span className="mono">{demo && short(demo.supplier)}</span></dd></dl>
                 <p className="match">{p.match}</p>
-                <Slide label={busy ? t.busy.pay : p.slide} tapLabel={p.tap} buttonRef={buttonRef} pen={pen} onDone={onApprove} disabled={busy} />
+                {error && <p className="oops" role="alert">{error}</p>}
+                <Slide label={busy ? t.busy.pay : p.slide} press={p.press} tapLabel={p.tap} buttonRef={buttonRef} pen={pen} onDone={onApprove} disabled={busy} />
               </> : view === 'approved' ? <div className="center"><Tick /><h3>{p.ok}</h3></div>
                 : <div className="center"><span className={`mark ${view}`}><svg viewBox="0 0 126 46"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg></span><h3>{lost ? p.lost : p.idle}</h3></div>}
             </motion.div>
@@ -123,11 +136,11 @@ export function Phone({ t, demo, view, amount, busy, onApprove, buttonRef, pen, 
       </motion.div>
       <AnimatePresence>
         {view === 'paper' && <motion.div className="slip" initial={{ y: 160, rotate: 14, opacity: 0 }} animate={{ y: 0, rotate: 4, opacity: 1 }} exit={{ opacity: 0 }} transition={spring}>
-          <b>{p.paper}</b><Grid /><span>SLH-DSA</span>
+          <b>{p.paper}</b><Words /><span>{p.words}</span>
         </motion.div>}
       </AnimatePresence>
     </div>
   );
 }
-// Decorative dots for the paper key. Deliberately not a scannable code.
-const Grid = () => <svg viewBox="0 0 90 60" aria-hidden="true">{Array.from({ length: 150 }, (_, i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 < 0.55 && <circle key={i} cx={3 + (i % 15) * 6} cy={3 + Math.floor(i / 15) * 6} r="2.1" />)}</svg>;
+/** The paper key is 24 written words. Here they are only lines: these are not anyone's words. */
+const Words = () => <ol className="words" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <li key={i} style={{ '--l': `${38 + ((i * 37) % 45)}%` }} />)}</ol>;

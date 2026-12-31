@@ -16,11 +16,11 @@ const WRITE = { duration: 0.5, ease: [0.77, 0, 0.175, 1] };
 const SIGNED = 1250;
 /** Holds a result back until the ink is dry, so the stamp never lands on a half-written signature. */
 export const inked = async (work) => (await Promise.all([work, new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SIGNED))]))[0];
-export function Sign({ i, ink, after = 0 }) {
+export function Sign({ i, ink, after = 0, time = WRITE.duration }) {
   const calm = useReducedMotion();
   return (
     <svg viewBox="0 0 126 46" aria-hidden="true">
-      <motion.path d={SIGNS[i]} fill="none" stroke={ink || 'currentColor'} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" initial={calm ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ ...WRITE, delay: after, opacity: { duration: 0.01, delay: after } }} />
+      <motion.path d={SIGNS[i]} fill="none" stroke={ink || 'currentColor'} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" initial={calm ? false : { pathLength: 0, opacity: 0 }} animate={{ pathLength: 1, opacity: 1 }} transition={{ ...WRITE, duration: time, delay: after, opacity: { duration: 0.01, delay: after } }} />
     </svg>
   );
 }
@@ -38,7 +38,7 @@ export const Pattern = () => (
 );
 
 /** `pen`, when given, follows the thumb from 0 to 1, so something else can be written at the same speed. */
-export function Slide({ label, tapLabel, onDone, disabled, buttonRef, pen }) {
+export function Slide({ label, press, tapLabel, onDone, disabled, buttonRef, pen }) {
   const [armed, setArmed] = useState(false), moved = useRef(false);
   useEffect(() => { if (!armed) return; const id = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(id); }, [armed]);
   const track = useRef(null), from = useRef(null), calm = useReducedMotion(), x = useMotionValue(0), [w, setW] = useState(200);
@@ -51,8 +51,8 @@ export function Slide({ label, tapLabel, onDone, disabled, buttonRef, pen }) {
   return (
     <div className="slide" ref={track}>
       <motion.div className="fill" style={{ width: fill }} />
-      <motion.span style={{ opacity: fade }}>{armed ? tapLabel : label}</motion.span>
-      <motion.button ref={buttonRef} type="button" aria-label={label} aria-disabled={disabled} style={{ x }} whileTap={{ scale: 0.96 }}
+      <motion.span className={disabled ? 'busy' : ''} style={{ opacity: disabled ? 1 : fade }}>{armed ? tapLabel : label}</motion.span>
+      <motion.button ref={buttonRef} type="button" aria-label={armed ? tapLabel : press || label} aria-disabled={disabled} style={{ x }} whileTap={{ scale: 0.96 }}
         onPointerDown={(e) => { if (disabled || e.button || !e.nativeEvent.isTrusted) return; /* Motion fakes this event for the Enter key */ x.stop(); moved.current = false; from.current = e.clientX - x.get(); e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (from.current === null) return; const v = at(e); if (v > 6) moved.current = true; x.set(v); }} onPointerUp={drop}
         onPointerCancel={() => { from.current = null; animate(x, 0, spring); }}
@@ -63,5 +63,8 @@ export function Slide({ label, tapLabel, onDone, disabled, buttonRef, pen }) {
     </div>
   );
 }
+
+/** For the big button. It stays in one place between steps, so a double click or a held key must not press the next step's button too. */
+export const once = (fn) => ({ onClick: (e) => { if (e.detail < 2) fn(); }, onKeyDown: (e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); } });
 
 export const Tick = () => <svg className="tick" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="25" /><motion.path d="M15 27l8 8 15-17" fill="none" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4, delay: 0.15 }} /></svg>;

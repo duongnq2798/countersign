@@ -1,0 +1,48 @@
+# QA report: the site and the mainnet demo
+
+31 December 2026. How the new site was checked, what the checks found, and what has not been checked.
+
+## Three review cycles
+
+**1. Creative, by the author.** Every step photographed, and the motion captured as frames. Changed: the stamp no longer covers the amount, the tear stays clear of the button, the paper edge returns in the proof section, and sections stop sharing one layout.
+
+**2. Three independent reviews of the live site,** each by an AI reviewer with its own browser and no knowledge of the others: creative direction, UX and accessibility, engineering. They returned 35 findings.
+
+**3. Fixes, then a second pass** over every changed screen and every failure they had reproduced.
+
+| Found | Now |
+|---|---|
+| The first press seemed to break the headline's promise | The first round says "First, a Safe without Countersign", and the order carries a "Countersign off" or "Countersign on" label |
+| "Safe" was never explained | The first sentence explains it |
+| "Rewind with Countersign on" stood still for about 3 s | 0.4 s. The slow signature is made while the visitor reads |
+| With X Layer's node silent, the button waited about a minute | Six seconds a try, and the second try goes to another node run by OKX |
+| After a failed connection the main button stayed dead | One press reconnects and continues |
+| A double click skipped the lost-phone scene | The second click is ignored |
+| "Nothing is sent" was hidden on phones | Shown |
+| On small phones the words and the slider fell below the screen | Words, then phone, then button, all in view at 360 by 640 |
+| The paper key was drawn as a dot code | Drawn as what it is: 24 numbered words |
+| Checking a Safe lost keyboard focus and could leave an old verdict beside a new address | Focus stays, and a new address clears the old answer |
+| Shared links had no picture | They have one |
+| Without scripts the page was empty | The headline and first sentence are in the HTML |
+
+## What was run on the final version
+
+| Check | Result |
+|---|---|
+| Whole landing demo: three attacks, slide, lost phone, paper key, at 1920x1080, 1440x900, 1024x768, 768x1024, 375x812, 360x640 and 640x340 (a laptop at 200% zoom) | Completed, no console errors, no sideways scrolling |
+| First screen at 320x640 | No sideways scrolling. The button is partly below the first screen |
+| Both nodes blocked, then back | Clear message, and one press continues |
+| Main node blocked | Demo runs on the second node |
+| Mainnet demo on a private copy of X Layer, desktop and phone | Create, two refused thefts, approve, paid |
+| Safe checker with a protected and an ordinary Safe | Correct answers from mainnet |
+| Demo engine test | 19/19 |
+
+Run on the same day, before the last site changes, which did not touch the code they test: `npm run verify` 50/50, core 110/110, mainnet demo relay 25/25, alerts 106/106, contract and core agreement 26/26, fee wallet 9/9, and the 22 steps through the app.
+
+**On X Layer mainnet:** three complete runs in a row through the public page, 12 transactions, each checked by its receipt. They are linked in the [README](../README.md#live-on-x-layer-mainnet) and are our own test runs.
+
+## Not checked
+
+- A real phone or a real screen reader. Phone sizes were emulated in Chrome.
+- Safari and Firefox.
+- A released OKX Wallet in the app.

@@ -1,7 +1,8 @@
 // Shared chain access. Everything here only reads X Layer mainnet; nothing can send a transaction.
 import { parseAbi, encodeFunctionData, decodeFunctionResult, keccak256, encodeAbiParameters, pad, toHex } from 'viem';
 
-export const RPC = 'https://rpc.xlayer.tech';
+/** Two public nodes run by OKX. When one is silent or overloaded, the next try goes to the other. */
+const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'];
 export const EXPLORER = 'https://www.oklink.com/x-layer/address/';
 export const USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736';
 export const ZERO = '0x0000000000000000000000000000000000000000';
@@ -15,9 +16,9 @@ export async function rpc(method, params) {
   let last = 'no answer';
   for (let i = 0; i < 4; i++) {
     try {
-      const r = await fetch(RPC, {
+      const r = await fetch(NODES[i % 2], {
         method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(6000),
       });
       if (r.status === 429 || r.status >= 500) throw new Error(`HTTP ${r.status}`);
       const d = await r.json();
@@ -25,7 +26,7 @@ export async function rpc(method, params) {
       last = d.error?.message || 'unexpected answer';
       if (/revert|EVM error|invalid opcode|out of gas|stack|jump/i.test(last)) throw new CallError(last);
     } catch (e) { if (e instanceof CallError) throw e; last = e.message; }
-    await new Promise((r) => setTimeout(r, 400 * 2 ** i));
+    await new Promise((r) => setTimeout(r, 300 * 2 ** i));
   }
   throw new NetworkError(last);
 }

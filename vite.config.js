@@ -4,7 +4,7 @@ import { Readable } from 'node:stream';
 
 // The page may load only its own code and talk only to X Layer and Safe's service. vercel.json sends the same policy as a
 // header; this copy keeps it in the page wherever it is hosted. Inline styles are allowed because the animation library writes them.
-const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://rpc.xlayer.tech https://api.safe.global; base-uri 'none'; form-action 'none'";
+const policy = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://rpc.xlayer.tech https://xlayerrpc.okx.com https://api.safe.global; base-uri 'none'; form-action 'none'";
 const csp = { name: 'csp', apply: 'build', transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: policy }, injectTo: 'head-prepend' }] };
 
 // While developing, /api/live runs here against the private chain copy, with a wallet made at start. Never against mainnet.

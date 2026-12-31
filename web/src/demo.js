@@ -83,6 +83,9 @@ export async function createDemo(contracts, pq) {
     return { to: USDT0, data: enc('transferWithAuthorization', [...auth, sigs]) };
   }
 
+  // The paper key takes a few seconds to sign. What it signs to be enrolled is known from the start, so it starts now and nobody waits for it later.
+  const enrolling = (async () => { const m = C.enrollDigest(core, policy); return [await pq.signMl(m), await pq.signSlh(m)]; })(); enrolling.catch(() => {});
+
   return {
     safe, thief, supplier, block: Number(block.number), owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
     isOn: () => isOn,
@@ -95,7 +98,7 @@ export async function createDemo(contracts, pq) {
     },
 
     async turnOn() {
-      const m = C.enrollDigest(core, policy), [a, b] = [await pq.signMl(m), await pq.signSlh(m)];
+      const [a, b] = await enrolling;
       const enroll = { to: core, data: C.enrollCall(policy, b, { [pub.ml]: a }) }, install = await exec(C.installCalls(core, handler, safe, policy.address, '1.4.1'), nonce);
       const r = await attempt([enroll, install], true);
       if (r.ok) { nonce++; isOn = true; }
