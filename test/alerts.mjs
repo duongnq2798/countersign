@@ -71,13 +71,13 @@ const propose = async (tx, by = owner, safe = SAFE, ethSign = false) => {
 const turns = async (k) => { for (let i = 0; i < k; i++) await cron('payments'); };
 const queue = (...l) => items.set(SAFE, l), take = () => out.splice(0), rows = (sql) => db.prepare(sql).all(), health = async () => { const r = await worker.fetch(new Request('https://w/health'), env); return { status: r.status, ...(await r.json()) }; };
 /** Followers straight into the database, for large crowds. */
-const crowd = (safe, chats) => { protect(safe); db.prepare('INSERT OR IGNORE INTO safes (safe, snap) VALUES (?, ?)').run(safe, `${PAYEE.slice(2).toLowerCase()}:0:0:0:${'0'.repeat(40)}`); for (const c of chats) db.prepare("INSERT INTO subs (chat, safe, lang) VALUES (?, ?, 'en')").run(c, safe); };
+const crowd = (safe, chats) => { protect(safe); db.prepare('INSERT OR IGNORE INTO safes (safe, snap) VALUES (?, ?)').run(safe, `${PAYEE.slice(2).toLowerCase()}:0:0:0:${'0'.repeat(40)}`); for (const c of chats) db.prepare("INSERT INTO subs (chat, safe) VALUES (?, ?)").run(c, safe); };
 
 // ----------------------------------------------------------------------------------------------------------- following
 fresh();
 is('a stranger cannot pose as Telegram', (await say(`/start ${SAFE}`, 1, { secret: 'x' })).status === 403 && !out.length);
 await say(`/start ${OTHER}`); is('an unprotected Safe is not followed', /not protected/.test(take()[0].text));
-await say(`/start ${SAFE}`); await say(`/start ${SAFE}_vi`, 2); { const [a, b] = take(); is('two chats follow, each in its language', /waiting for approval/.test(a.text) && /chờ duyệt/.test(b.text)); }
+await say(`/start ${SAFE}`); await say(`/start ${SAFE}`, 2); { const [a, b] = take(); is('two chats follow', [a, b].every((x) => /waiting for approval/.test(x.text))); }
 await say('hi'); is('anything else gets help', /Safety/.test(take()[0].text));
 
 // --------------------------------------------------------------------------------------------------------------- exits
@@ -88,25 +88,24 @@ telegram = () => [200]; await cron('exits'); is('a retry waits a minute', !take(
 { const m = take(); is('both chats hear about the exit', m.length === 2 && m.every((x) => x.text.includes('⚠️')) && m[0].text.includes('object now') && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app.html#/${SAFE}/safety` && !rows('SELECT * FROM retry').length); }
 await cron('exits'); is('not told twice', !take().length);
 await say(`/start ${SAFE}`, 3); is('whoever joins during an exit hears about it at once', /⚠️/.test(take()[0].text)); await cron('exits'); is('and only once', !take().length);
-set(SAFE, { vetoedAt: now() + 5, contestedSince: now() + 5 }); await cron('exits'); is('an objection is told', take().filter((x) => /to object on Safe|phản đối/.test(x.text)).length === 3);
-set(SAFE, { generation: 1, lastJoint: now() + 9, contestedSince: 0 }); await cron('exits'); is('new keys are told', take().filter((x) => /new approval keys|bộ khóa duyệt mới/.test(x.text)).length === 3);
-set(SAFE, { policy: zeroAddress, generation: 2 }); await cron('exits'); is('protection off is told', take().filter((x) => /OFF|KHÔNG còn/.test(x.text)).length === 3);
+set(SAFE, { vetoedAt: now() + 5, contestedSince: now() + 5 }); await cron('exits'); is('an objection is told', take().filter((x) => /to object on Safe/.test(x.text)).length === 3);
+set(SAFE, { generation: 1, lastJoint: now() + 9, contestedSince: 0 }); await cron('exits'); is('new keys are told', take().filter((x) => /new approval keys/.test(x.text)).length === 3);
+set(SAFE, { policy: zeroAddress, generation: 2 }); await cron('exits'); is('protection off is told', take().filter((x) => /OFF/.test(x.text)).length === 3);
 protect(SAFE); set(SAFE, { vetoedAt: 0 }); await cron('exits'); take();
 { rpcDown = true; exit(SAFE, undefined, OTHER); const r = await cron('exits'); rpcDown = false; is('chain down: reported as failed', /chain/.test(r.error?.message)); }
-{ dbDown = true; const r = await cron('exits'); dbDown = false; is('database down: reported as failed', !!r.error); await cron('exits'); is('after both failures the alert still arrives', take().filter((x) => /new approval keys for|thay bộ khóa/.test(x.text)).length === 3); }
+{ dbDown = true; const r = await cron('exits'); dbDown = false; is('database down: reported as failed', !!r.error); await cron('exits'); is('after both failures the alert still arrives', take().filter((x) => /new approval keys for/.test(x.text)).length === 3); }
 { const keep = chain; block -= 5000; chain = new Map([[SAFE, { ...st(SAFE), queuedAt: 1 }]]); const r = await cron('exits'); chain = keep; block += 5000; is('a node that is behind is not believed', /behind/.test(r.error?.message)); await cron('exits'); is('and old news does not come back', !take().length); }
 
 fresh(); await say(`/start ${SAFE}`); take();
 set(SAFE, { generation: 1 }); await cron('exits'); take(); telegram = () => [429, { parameters: { retry_after: 900 } }]; exit(SAFE); await cron('exits');
 is('Telegram’s own waiting time is kept', rows('SELECT due FROM retry')[0].due >= now() + 890);
 
-fresh(); await say(`/start ${SAFE}`); exit(SAFE); await cron('exits'); take(); telegram = () => [500]; await say(`/start ${SAFE}_vi`, 2); telegram = () => [200]; clock += 61000; await cron('exits');
-{ const m = take(); await cron('exits'); is('whoever joins during an exit hears about it even if the first reply is lost, once', m.length === 1 && m[0].chat_id === 2 && /⚠️ Có người/.test(m[0].text) && !take().length); }
+fresh(); await say(`/start ${SAFE}`); exit(SAFE); await cron('exits'); take(); telegram = () => [500]; await say(`/start ${SAFE}`, 2); telegram = () => [200]; clock += 61000; await cron('exits');
+{ const m = take(); await cron('exits'); is('whoever joins during an exit hears about it even if the first reply is lost, once', m.length === 1 && m[0].chat_id === 2 && /⚠️ Someone/.test(m[0].text) && !take().length); }
 
-// 1: a language that is not one
-fresh(); await say(`/start ${SAFE}_constructor`, 66); await say(`/start ${SAFE}`, 1); is('1: an invented language is not stored', rows('SELECT lang FROM subs').every((x) => x.lang === 'en'));
-db.exec("UPDATE subs SET lang = 'constructor' WHERE chat = 66"); take(); exit(SAFE); await cron('exits'); is('1: a bad stored language falls back to English', take().length === 2);
-{ words.xx = { ...words.en, exit: () => { throw new Error('broken words'); } }; db.exec("UPDATE subs SET lang = 'xx' WHERE chat = 66"); set(SAFE, { queuedAt: st(SAFE).queuedAt + 60 }); const r = await cron('exits'); delete words.xx; is('1: one message that cannot be built does not stop the others', take().length === 1 && !r.error && r.log.some((x) => /broken words/.test(x)) && !rows('SELECT * FROM safes WHERE open = 1').length); }
+// 1: one bad record
+fresh(); await say(`/start ${SAFE}`, 66); await say(`/start ${SAFE}`, 1); take(); db.prepare("INSERT INTO retry (chat, safe, alert, tries, due, born) VALUES (66, ?, 'broken', 1, 0, ?)").run(SAFE, now()); exit(SAFE);
+{ const r = await cron('exits'); is('1: one message that cannot be built does not stop the others', take().length === 2 && !r.error && r.log.some((x) => /JSON/.test(x)) && !rows('SELECT * FROM safes WHERE open = 1').length && !rows('SELECT * FROM retry').length); }
 
 // 2: drowning
 fresh();
@@ -145,9 +144,9 @@ fresh(); crowd(SAFE, [1]); queue(await propose({ to: PAYEE, value: 1n, nonce: 7n
 { const r = await cron('exits'); is('5: the exit run never touches payments', r.service === 0 && r.out === 1); service = () => { throw new Error('gone'); }; exit(SAFE); await cron('payments'); await cron('exits'); is('5: payments failing leaves exits alone', take().length === 1); }
 
 // ------------------------------------------------------------------------------------------------------------ payments
-fresh(); await say(`/start ${SAFE}`); await say(`/start ${SAFE}_vi`, 2); take();
+fresh(); await say(`/start ${SAFE}`); await say(`/start ${SAFE}`, 2); take();
 queue(await propose({ to: PAYEE, value: 25n * 10n ** 17n, nonce: 7n })); await cron('payments');
-{ const m = take(); is('a waiting payment, with its real amount', m.length === 2 && m[0].text.includes('2.5 OKB') && m[1].text.includes('2,5 OKB') && !m[0].text.includes('PAY ME') && m[0].reply_markup.inline_keyboard[0][0].url.includes(`/tx/${items.get(SAFE)[0].safeTxHash}`)); }
+{ const m = take(); is('a waiting payment, with its real amount', m.length === 2 && m[0].text.includes('2.5 OKB') && m[1].text.includes('2.5 OKB') && !m[0].text.includes('PAY ME') && m[0].reply_markup.inline_keyboard[0][0].url.includes(`/tx/${items.get(SAFE)[0].safeTxHash}`)); }
 await cron('payments'); is('once per payment', !take().length);
 await say(`/start ${SAFE}`, 3); take(); await cron('payments'); { const m = take(); is('a new follower still hears about a payment others know', m.length === 1 && m[0].chat_id === 3); }
 queue(await propose({ to: PAYEE, value: 1n, nonce: 8n }, null)); await cron('payments'); is('nobody signed it: silence', !take().length);
@@ -163,15 +162,15 @@ fresh(); crowd(SAFE, [1]);
 { const junk = await Promise.all(Array.from({ length: 24 }, (_, i) => propose({ to: PAYEE, value: BigInt(i + 1), nonce: 7n }, null))), refused = await Promise.all(Array.from({ length: 20 }, (_, i) => propose({ to: PAYEE, value: BigInt(i + 99), nonce: 7n }))); refused.forEach((x) => decisions.set(x.safeTxHash, 1n << 50n)); queue(...junk, ...refused, await propose({ to: PAYEE, value: 5n * 10n ** 18n, nonce: 8n })); let got = []; for (let i = 0; i < 3; i++) { await cron('payments'); got.push(...take()); } is('6: 44 unsigned or refused items do not hide the payment behind them', got.length === 1 && got[0].text.includes('5 OKB')); }
 { queue(...(await Promise.all(Array.from({ length: 7 }, (_, i) => propose({ to: PAYEE, value: BigInt(i + 1), nonce: 9n + BigInt(i) }))))); await cron('payments'); const [a] = take(); await cron('payments'); const [b] = take(); is('6: many at once: five in one message, the rest next time', a.reply_markup.inline_keyboard.length === 5 && b.reply_markup.inline_keyboard.length === 2 && a.text.includes('No. 9') && b.text.includes('No. 15')); }
 { queue(...(await Promise.all(Array.from({ length: 160 }, (_, i) => propose({ to: PAYEE, value: BigInt(i + 1), nonce: 20n }))))); const seen = []; for (let i = 0; i < 60; i++) { await cron('payments'); for (const m of take()) seen.push(...m.reply_markup.inline_keyboard.map((k) => k[0].url)); } is(`6: 160 junk payments: ${seen.length} links, none twice, and what is remembered stays small`, seen.length === new Set(seen).size && seen.length >= 90 && rows('SELECT paid FROM subs')[0].paid.split(',').length <= 102); }
-fresh(); crowd(SAFE, [1]); db.exec("INSERT INTO subs (chat, safe, lang) SELECT 2, safe, 'vi' FROM safes");
+fresh(); crowd(SAFE, [1]); db.exec("INSERT INTO subs (chat, safe) SELECT 2, safe FROM safes");
 { const junk = [], hash = (v, nonce = 7n) => safeTxHash(SAFE, plainTx({ to: PAYEE, value: v, nonce })); let v = 1n;
   for (; junk.length < 100; v++) if (hash(v).startsWith('0x0')) junk.push(await propose({ to: PAYEE, value: v, nonce: 7n }));
   queue(...junk); for (let i = 0; i < 40; i++) await cron('payments'); const before = take().filter((m) => m.chat_id === 1);
   while (hash(v).startsWith('0x0')) v++;
   const real = await propose({ to: PAYEE, value: v, nonce: 7n }), next = await propose({ to: PAYEE, value: 5n, nonce: 8n });
   queue(...junk, real, next); for (let i = 0; i < 12; i++) await cron('payments'); const m = take();
-  is('6: 100 junk payments with low hashes cannot silence a real one: one message says the list is incomplete', before.flatMap((x) => x.reply_markup.inline_keyboard).length === 100 && m.length === 2 && /more waiting payments than/.test(m[0].text) && /quá nhiều khoản/.test(m[1].text) && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app.html#/${SAFE}`);
-  service = () => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); await turns(8); is('6: a full list does not hide the note about a page that is too large', take().filter((x) => /too large/.test(x.text)).length === 1); }
+  is('6: 100 junk payments with low hashes cannot silence a real one: one message says the list is incomplete', before.flatMap((x) => x.reply_markup.inline_keyboard).length === 100 && m.length === 2 && m.every((x) => /more waiting payments than/.test(x.text)) && m[0].reply_markup.inline_keyboard[0][0].url === `https://app/app.html#/${SAFE}`);
+  service = () => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); await turns(8); is('6: a full list does not hide the note about a page that is too large', take().filter((x) => /too large/.test(x.text)).length === 2); }
 service = (u) => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); fresh(); crowd(SAFE, [1]); service = () => new Response(`{"results":[],"x":"${'a'.repeat(700000)}"}`); await turns(8); { const m = take(); is('6: a page made too large to read is announced, once', m.length === 1 && /too large/.test(m[0].text)); }
 
 // CPU
@@ -221,13 +220,11 @@ fresh(); crowd(SAFE, [1, ...Array.from({ length: 60 }, (_, i) => i + 100)]); { q
 
 // -------------------------------------------------------------------------------------------------------------- limits
 fresh(); { for (let i = 0; i < 40; i++) { await say(`/start ${SAFE}`); await say('/stop'); } is('one person can make only so many changes a day', rows(`SELECT n FROM rate WHERE who = 'user:1'`)[0].n === 20 && take().some((m) => /tomorrow/.test(m.text))); await say(`/start ${SAFE}`); is('and past the limit a message writes nothing', used.rows === 0); await say(`/start ${SAFE}`, 2); is('others are not affected', rows('SELECT chat FROM subs').map((x) => x.chat).join() === '2'); await say(`/start ${SAFE}`, 2); is('asking again for the same costs nothing', used.rows === 0); }
-fresh(); for (let i = 0; i < 20; i++) for (let k = 100; k < 155; k++) await say(`/start ${SAFE}${i % 2 ? '_vi' : ''}`, k); take(); await say(`/start ${SAFE}`, 1); is('strangers who keep switching language lock nobody out', /You will hear/.test(take()[0].text));
-fresh(); for (let i = 0; i < 20; i++) for (let k = 100; k < 155; k++) { await say(`/start ${SAFE}`, k); await say('/stop', k); } take(); await say(`/start ${SAFE}`, 1); is('nor do strangers who keep joining and leaving', /You will hear/.test(take()[0].text));
+fresh(); for (let i = 0; i < 20; i++) for (let k = 100; k < 155; k++) { await say(`/start ${SAFE}`, k); await say('/stop', k); } take(); await say(`/start ${SAFE}`, 1); is('strangers who keep joining and leaving lock nobody out', /You will hear/.test(take()[0].text));
 fresh(); crowd(SAFE, Array.from({ length: 300 }, (_, i) => i + 1000)); take(); await say(`/start ${SAFE}`, 3); is('strangers cannot fill up a Safe', /You will hear/.test(take()[0].text));
 fresh(); for (let i = 0; i < 11; i++) { protect(A(0x50000 + i)); await say(`/start ${A(0x50000 + i)}`); } is('ten Safes in one chat', /already follow 10/.test(take().at(-1).text) && rows('SELECT * FROM subs').length === 10);
 fresh(); await say(`/start ${SAFE}`, -5); take(); await say('/stop', -5, { from: { id: 8 } }); is('in a group only admins can stop alerts', /Only group admins/.test(take()[0].text) && rows('SELECT * FROM subs').length === 1); await say('/stop', -5, { sender_chat: { id: -5 } }); is('an anonymous admin is asked to use their name', /anonymous/.test(take()[0].text)); await say('hello', -5); is('talk in a group is ignored', !take().length && used.out === 0); await say('/stop@some_bot', -5); is('an admin can', !rows('SELECT * FROM subs').length);
 fresh(); await say(`/start ${SAFE}`); take(); await say('/stop'); is('stop works', /off/.test(take()[0].text) && !rows('SELECT * FROM subs').length);
 fresh(); { for (let i = 0; i < 100; i++) crowd(A(0xa0000 + i), [3000 + i]); crowd(SAFE, [1]); queue(await propose({ to: PAYEE, value: 10n ** 18n, nonce: 7n })); service = (u) => (u.includes(SAFE) ? null : new Response(new ReadableStream({ start(c) { const b = new TextEncoder().encode(`{"results":[],"next":"more","x":"${'a'.repeat(240000)}"}`); for (let i = 0; i < b.length; i += 16384) c.enqueue(b.slice(i, i + 16384)); c.close(); } }))); let first = 0, second = 0; for (let i = 1; i <= 60 && !first; i++) { await turns(1); if (take().some((m) => m.chat_id === 1)) first = i; } queue(await propose({ to: PAYEE, value: 2n * 10n ** 18n, nonce: 8n })); for (let i = 1; i <= 60 && !second; i++) { await turns(1); if (take().some((m) => m.chat_id === 1)) second = i; } is(`5: 100 Safes with large pages do not set the pace (run ${first}, later run ${second})`, first && first <= 45 && second && second <= 2); }
 fresh(); for (let i = 0; i < 26; i++) for (let k = 0; k < 10; k++) { await say(`/start ${SAFE}`, 7000 + i); await say('/stop', 7000 + i); } await say(`/start ${SAFE}`, 7); await say(`/start ${SAFE}`, -9); is('6: someone who tries it privately and then adds the group is let in', rows('SELECT chat FROM subs').length === 2);
-is('both languages say the same things', Object.keys(words.en).sort().join() === Object.keys(words.vi).sort().join());
 console.log(`\nalerts ${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);

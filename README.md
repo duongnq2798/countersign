@@ -11,7 +11,7 @@ Whoever collects enough owner keys, by theft today or with a quantum computer la
 | Approval key | ML-DSA-65 (FIPS 204) | on a device, or in an OKX post-quantum account | everyday approvals |
 | Paper key | SLH-DSA-SHA2-128s (FIPS 205) | 24 words on paper | a lost device |
 
-No admin, no upgrade switch, no charge beyond X Layer's own network fee. If every post-quantum key is lost, the owners can leave after a public wait of 7 to 30 days. [How it works and what it does not stop](docs/SECURITY.md).
+No admin, no upgrade switch, no charge beyond X Layer's own network fee. If every post-quantum key is lost, the owners can leave after a public wait of 7 to 30 days. [Security model](docs/SECURITY.md).
 
 **Site, in-browser theft demo and app: [countersign-pq.vercel.app](https://countersign-pq.vercel.app)**
 
@@ -33,13 +33,13 @@ It proves that the live contracts come from this source, that X Layer's post-qua
 | Commercial use | Teams keep their Safe, address and signers, so there is nothing to migrate. [Planned prices](https://countersign-pq.vercel.app/#plans): 0 USDT for one Safe, 49 USDT a month for a team that wants alerts and payroll history, from 299 USDT a month for a treasury with many Safes. Not on sale, and mostly not built yet |
 | Users and on-chain activity | The activity above is our own test Safe. We count no users until people outside the team protect a Safe of their own, and will list only those who agree |
 | Post-quantum integration | Both X Layer precompiles, OKX's own SDK, unchanged, for every signature, OKX post-quantum accounts as approvers, and owners who took OKX's upgrade. The last two are tested in simulation, not yet with a released OKX Wallet |
-| Completeness | Live contracts with verified source, app in two languages, and the tests under [Run it](#run-it) |
+| Completeness | Live contracts with verified source, app, and the tests under [Run it](#run-it) |
 
 ### Four fair questions
 
 **OKX Wallet is getting a post-quantum upgrade. Why is this needed?** The upgrade protects one account. It does not change what a Safe accepts from its other owners. It also has a side effect: once an account turns its ordinary key off, X Layer refuses that key's signatures, and the Safe versions we tested (1.3.0, 1.4.1 and 1.5.0) can no longer count that owner's signature. A 2-of-3 Safe with two such owners cannot collect enough ordinary signatures. Countersign's app notices such owners and lets them approve on-chain instead. [The test](test/upgraded-owner.mjs) uses a real account that made the switch.
 
-**Why a guard, and not a new wallet?** A guard is part of the Safe itself. It is asked about every transaction the owners sign, whichever site or script sends it, so stolen owner keys cannot go around our app. Modules and allowances set up earlier are covered under [Limits](#limits).
+**Why a guard, and not a new wallet?** A guard is part of the Safe itself. It is asked about every transaction the owners sign, whichever site or script sends it, so stolen owner keys cannot go around our app. The [security model](docs/SECURITY.md) covers modules and allowances that were set up earlier.
 
 **Why not make a post-quantum account one more owner?** With a 2-of-3 Safe, two stolen ordinary keys would still be enough. The post-quantum approval has to be required, not optional.
 
@@ -73,7 +73,7 @@ The same Safe first ran [version 1](deployments/196.json) and [moved to version 
 - **Regular payments.** Approve a supplier budget or an exact payroll list once. The owners can then repeat it each day, week or month without the phone.
 - **An exit you can object to.** Owners alone can leave only after a public wait. An approved payment cancels a pending exit, and one post-quantum key can object to it. Someone has to notice it.
 - **Hidden modules blocked** on Safe 1.5.0, and off-chain Safe messages that need both kinds of signature.
-- **A phone app**, in English and Vietnamese. The full journey passes on a private copy of X Layer. It has not been tried on a real phone or with a real wallet app yet.
+- **A phone app.** The full journey passes on a private copy of X Layer. It has not been tried on a real phone or with a real wallet app yet.
 - **No wallet needed to approve.** The device keeps a little OKB for fees, in a key with no power over the Safe.
 - **Owners who took OKX's upgrade** can approve on-chain from the app, and an OKX post-quantum account can be the approver. Both pass in simulation against the live Safe and OKX contracts. No released OKX Wallet has been tried.
 - **History** that reads from each receipt how a payment was allowed.
@@ -106,16 +106,6 @@ The contract tests are read-only calls against live X Layer state, using the rea
 | [`alerts`](alerts) | Telegram alert service |
 | [`docs`](docs) | Threat model |
 | [`vendor/xlayer-pqc`](vendor/xlayer-pqc) | X Layer's own post-quantum SDK, unchanged |
-
-## Limits
-
-- **Not audited.** Use small amounts.
-- An approver who approves a bad payment is not protected. The approving device has to show what the payment does.
-- **Someone must watch the Safe.** A thief with enough owner keys can announce an exit. If nobody objects or sends an approved payment before it takes effect, they can remove Countersign and take the funds.
-- Token allowances given before setup are outside any Safe guard.
-- On Safe 1.3.0 and 1.4.1, a module planted before setup cannot be seen on-chain.
-- X Layer itself, and the ordinary owner keys, still use classical signatures. Countersign adds a post-quantum factor on top.
-- An owner who turned the ordinary key off cannot sign in Safe{Wallet}. They have to approve on-chain from this app.
 
 ## License
 

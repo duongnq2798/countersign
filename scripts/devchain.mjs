@@ -12,7 +12,7 @@ import { EOA_POLICY, OKX_CODE } from '../core/okx.js';
 import { mlDsaKey } from '../core/pqc.js';
 
 const LIVE = 'https://rpc.xlayer.tech', PORT = Number(process.env.PORT || 8545), FACTORY = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', SINGLETON = '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762', DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', EP = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
-const DRIVER = '0xd0000000000000000000000000000000000000aa', PEEK = '0xd0000000000000000000000000000000000000ab', GASLESS = '0xd000000000000000000000000000000000004337';
+const DRIVER = '0xd0000000000000000000000000000000000000aa', PEEK = '0xd0000000000000000000000000000000000000ab', VALVE = '0xd0000000000000000000000000000000000000ad', GASLESS = '0xd000000000000000000000000000000000004337';
 const live = async (method, params) => {
   for (let i = 0; ; i++) {
     try { const d = await fetch(LIVE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(20000) }).then((r) => r.json()); if ('result' in d) return d.result; if (i > 3 || !/rate|limit|busy/i.test(d.error.message)) throw Object.assign(new Error(d.error.message), { final: true }); } catch (e) { if (e.final || i > 3) throw e; }
@@ -43,40 +43,46 @@ const overrides = {
   [CLOCK]: { code: '0x' + c.Clock.evm.deployedBytecode.object }, [DRIVER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [CORE]: { code: coreCode, nonce: '0x2' }, [HANDLER]: { code: patch(c.CountersignHandler.evm.deployedBytecode, CORE) }, [GASLESS]: { code: patch(c.CountersignGasless.evm.deployedBytecode, CORE) },
   ...(okxKey && { [EOA_POLICY]: { code: `0x60043573${DRIVER.slice(2)}145f5260205ff3` } }), // only DRIVER turned its ordinary key off
   // calldata = address: returns its code
+  // calldata = to(32) value(32) data: passes the call on with money, because DRIVER itself sends none
+  [VALVE]: { code: '0x604036038060405f375f5f915f6020355f355af13d5f5f3e5f3d91601f57fd5bf3', balance: toHex(10n ** 20n) },
   [PEEK]: { code: '0x5f3560601c80' + '3b80' + '5f5f84' + '3c5ff3' }, [SAFE]: { balance: toHex(5n * 10n ** 18n) }, [USDT0]: { stateDiff: { [keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [SAFE, 51n]))]: pad(toHex(48_250_000000n)) } },
 };
+const step = ({ to, data = '0x', value = 0n }) => (BigInt(value) ? { to: VALVE, data: concat([pad(to), pad(toHex(BigInt(value))), data]) } : { to: getAddress(to), data });
 const steps = [{ to: FACTORY, data: create }], txs = new Map(), proposals = new Map();
 async function replay(extra) {
   const now = clock(), all = [...steps, tick(now), ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides, { time: toHex(now) }]);
   const [r] = decodeAbiParameters([{ type: 'tuple[]', components: [{ name: 'ok', type: 'bool' }, { name: 'gas', type: 'uint256' }, { name: 'ret', type: 'bytes' }] }], out);
   return r.slice(steps.length + 1);
 }
-const read = async (to, data) => { const [r] = await replay([{ to, data }]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
+const read = async (to, data, value) => { const [r] = await replay([step({ to, data, value })]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
 const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;bytes callData;bytes32 accountGasLimits;uint256 preVerificationGas;bytes32 gasFees;bytes paymasterAndData;bytes signature;}', 'function handleOps(Op[] ops,address beneficiary)', 'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)']);
 let height = Number(await live('eth_blockNumber', []));
-async function send({ from: sender, to, data = '0x' }) {
-  let step = { to: getAddress(to), data }, op = null;
-  if (step.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; step = { to: getAddress(op.sender), data: op.callData }; }
-  const [r] = await replay([step]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
-  if (r.ok) steps.push(tick(clock()), step);
+async function send({ from: sender, to, data = '0x', value }) {
+  let one = step({ to, data, value }), op = null;
+  if (one.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; one = { to: getAddress(op.sender), data: op.callData }; }
+  const [r] = await replay([one]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
+  if (r.ok) steps.push(tick(clock()), one);
   const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
-  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), from: sender, to, logs });
-  console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', step.data.slice(0, 10), 'to', step.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
+  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs });
+  console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', one.data.slice(0, 10), 'to', one.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
   return hash;
 }
-const funded = new Set();
+const funded = new Map();
 const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
+  dev_sent: async () => [...txs.keys()],
   dev_okxSign: async ([digest]) => okxSign(digest),
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
-  eth_chainId: async () => '0xc4', eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x')),
+  eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
   eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),
-  dev_fund: async ([a]) => { funded.add(a.toLowerCase()); return true; }, eth_getTransactionCount: async () => '0x0',
-  eth_getBalance: async ([a]) => funded.has(a.toLowerCase()) ? toHex(2n * 10n ** 14n) : toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
-  eth_estimateGas: async ([t]) => { const [r] = await replay([t]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
+  dev_fund: async ([a, n = toHex(2n * 10n ** 14n)]) => { funded.set(a.toLowerCase(), n); return true; }, eth_getTransactionCount: async () => '0x0',
+  eth_getBalance: async ([a]) => funded.has(a.toLowerCase()) ? funded.get(a.toLowerCase()) : toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
+  eth_estimateGas: async ([t]) => { const [r] = await replay([step(t)]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
   eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },
-  eth_getTransactionReceipt: async ([h]) => txs.get(h) || null,
+  eth_getTransactionReceipt: async ([h]) => txs.get(h) || null, eth_getTransactionByHash: async ([h]) => txs.get(h) || null,
+  // Enough for the pages that look for the transaction of one Safe: any successful one that mentions it.
+  eth_getLogs: async ([q]) => (q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
 };
 // ---- Safe's transaction service, only the parts the app uses
 async function service(req, path, body) {

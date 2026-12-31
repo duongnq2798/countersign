@@ -28,7 +28,6 @@ const start = (seconds) => ({ left: REQUESTS, work: 0, until: Date.now() + secon
 const late = (run) => Date.now() > run.until;
 const q = (env, sql, ...args) => env.DB.prepare(sql).bind(...args);
 const all = async (s) => (await s.all()).results;
-const wordsFor = (lang) => (Object.hasOwn(words, lang) ? words[lang] : words.en);
 const page = (env, safe, rest = '') => `${env.APP}#/${safe}${rest}`;
 const ready = (env) => { if (!isAddress(env.CORE || '') || !isAddress(env.HANDLER || '') || !env.APP) throw new Error('CORE, HANDLER and APP must be set in wrangler.toml'); };
 
@@ -76,7 +75,7 @@ function news(old, s, now) {
   return out;
 }
 const exitText = (w, safe, list) => list.map((x) => (x.k === 'exit' ? w.exit(safe, x.at, x.keys) : x.k === 'veto' ? w.veto(safe, x.at) : x.k === 'left' ? w.left(safe) : w.changed(safe))).join('\n\n');
-const exitMessage = (env, safe, lang, alert) => { const w = wordsFor(lang); return [exitText(w, safe, JSON.parse(alert)), [[w.safety, page(env, safe, '/safety')]]]; };
+const exitMessage = (env, safe, alert) => [exitText(words, safe, JSON.parse(alert)), [[words.safety, page(env, safe, '/safety')]]];
 
 /** Both lists hold the same kind of rows: a third of the places by id, the rest by last alert. */
 const share = (byId, byLast, places) => [...new Map([...byId.slice(0, Math.floor(places / 3)), ...byLast].map((x) => [x.id, x])).values()].slice(0, places);
@@ -101,16 +100,16 @@ async function lookForExits(env, run) {
 
 async function sendExits(env, run) {
   const now = sec(), open = share(...(await env.DB.batch(['id', 'last, id'].map((by) => q(env, `SELECT id, safe, alert FROM safes INDEXED BY safes_open WHERE open = 1 ORDER BY ${by} LIMIT ?`, SENDS)))).map((r) => r.results), SENDS);
-  const lists = open.length ? (await env.DB.batch(open.map((s) => q(env, 'SELECT id, chat, lang FROM subs WHERE safe = ? AND id > (SELECT sub_at FROM safes WHERE id = ?) ORDER BY id LIMIT ?', s.safe, s.id, PAGE)))).map((r) => r.results) : [];
+  const lists = open.length ? (await env.DB.batch(open.map((s) => q(env, 'SELECT id, chat FROM subs WHERE safe = ? AND id > (SELECT sub_at FROM safes WHERE id = ?) ORDER BY id LIMIT ?', s.safe, s.id, PAGE)))).map((r) => r.results) : [];
   const take = lists.map(() => 0), close = (id) => q(env, 'UPDATE safes SET open = 0, last = ? WHERE id = ?', now, id);
   for (let n = 0, more = true; more && n < SENDS;) { more = false; for (let i = 0; i < lists.length && n < SENDS; i++) if (take[i] < lists[i].length) { take[i]++; n++; more = true; } }
   const empty = open.filter((_, i) => !lists[i].length);
   if (empty.length) await env.DB.batch(empty.map((s) => close(s.id)));
   const jobs = lists.flatMap((l, i) => l.slice(0, take[i]).map((f, k) => ({ ...f, safe: open[i].safe, alert: open[i].alert, tries: 0, born: now, row: open[i].id, end: l.length < PAGE && k === l.length - 1 })));
-  jobs.push(...(await all(q(env, 'SELECT r.chat, r.safe, r.alert, r.tries, r.born, s.lang FROM retry r JOIN subs s ON s.chat = r.chat AND s.safe = r.safe WHERE r.due <= ? ORDER BY r.due LIMIT ?', now, RETRIES))));
+  jobs.push(...(await all(q(env, 'SELECT r.chat, r.safe, r.alert, r.tries, r.born FROM retry r JOIN subs s ON s.chat = r.chat AND s.safe = r.safe WHERE r.due <= ? ORDER BY r.due LIMIT ?', now, RETRIES))));
   let sent = 0, failed = 0;
   for (let i = 0; i < jobs.length && run.left >= 2 * AT_ONCE && !late(run); i += AT_ONCE) {
-    const group = jobs.slice(i, i + AT_ONCE), results = await Promise.all(group.map((j) => deliver(env, run, j.chat, () => exitMessage(env, j.safe, j.lang, j.alert)))), writes = [], reached = new Map();
+    const group = jobs.slice(i, i + AT_ONCE), results = await Promise.all(group.map((j) => deliver(env, run, j.chat, () => exitMessage(env, j.safe, j.alert)))), writes = [], reached = new Map();
     group.forEach((j, k) => {
       const { chat, done, wait } = results[k];
       if (done) { sent++; writes.push(q(env, 'DELETE FROM retry WHERE chat = ? AND safe = ?', chat, j.safe)); } else {
@@ -178,7 +177,7 @@ async function paymentsOf(env, run, row) {
   if (s?.length !== 4 || n?.length !== 1 || !(o?.length > 2)) throw new Error('chain: unreadable Safe');
   if (s[0] === ZERO) { run.idle++; return; } // protection is off: nothing needs approval. The chat keeps following.
   const nonce = num(n[0]), generation = num(s[1]), frozen = num(s[3]) > num(s[2]), owners = new Set(o.slice(2).map((x) => `0x${x.slice(24)}`));
-  const [a, b] = await env.DB.batch([q(env, 'SELECT id, chat, lang, paid FROM subs WHERE safe = ?1 ORDER BY id LIMIT ?2', safe, PAY_OLD), q(env, 'SELECT id, chat, lang, paid FROM subs WHERE safe = ?1 AND id > max(?2, (SELECT max(id) FROM (SELECT id FROM subs WHERE safe = ?1 ORDER BY id LIMIT ?3))) ORDER BY id LIMIT ?4', safe, row.pay_at, PAY_OLD, PAY_NEXT + 1)]);
+  const [a, b] = await env.DB.batch([q(env, 'SELECT id, chat, paid FROM subs WHERE safe = ?1 ORDER BY id LIMIT ?2', safe, PAY_OLD), q(env, 'SELECT id, chat, paid FROM subs WHERE safe = ?1 AND id > max(?2, (SELECT max(id) FROM (SELECT id FROM subs WHERE safe = ?1 ORDER BY id LIMIT ?3))) ORDER BY id LIMIT ?4', safe, row.pay_at, PAY_OLD, PAY_NEXT + 1)]);
   // The oldest followers are looked at every time, so a crowd that joins later cannot push the team back. The others take turns.
   const next = b.results.slice(0, PAY_NEXT), followers = [...a.results, ...next], turn = b.results.length > PAY_NEXT ? next.at(-1).id : 0;
   if (!followers.length) { run.idle++; return; }
@@ -239,7 +238,7 @@ async function paymentsOf(env, run, row) {
   for (let i = 0; i < jobs.length && run.left >= 2 * AT_ONCE && !late(run); i += AT_ONCE) {
     const group = jobs.slice(i, i + AT_ONCE);
     run.sends -= group.length;
-    const results = await Promise.all(group.map((j) => deliver(env, run, j.chat, () => { const w = wordsFor(j.lang), m = j.fit.map((c) => ((c.said ??= new Map()).get(w) ?? c.said.set(w, c.make(w)).get(w))); return [m.map((x) => x[0]).join('\n\n'), m.map(([, path, no]) => [m.length > 1 && no !== undefined ? `${w.open} · ${no}` : w.open, page(env, safe, path === '/' ? '' : path)])]; })));
+    const results = await Promise.all(group.map((j) => deliver(env, run, j.chat, () => { const m = j.fit.map((c) => (c.said ??= c.make(words))); return [m.map((x) => x[0]).join('\n\n'), m.map(([, path, no]) => [m.length > 1 && no !== undefined ? `${words.open} · ${no}` : words.open, page(env, safe, path === '/' ? '' : path)])]; })));
     const writes = group.flatMap((j, k) => (results[k].done ? [q(env, 'UPDATE subs SET paid = ? WHERE id = ?', j.keep, j.id)] : []));
     if (writes.length) await env.DB.batch(writes);
   }
@@ -277,9 +276,9 @@ export async function onMessage(env, u) {
   const m = u?.message, chat = m?.chat?.id, group = m?.chat?.type !== 'private', run = { ...start(25), left: 10 };
   if (!chat) return;
   if (m.migrate_to_chat_id) return move(env, chat, m.migrate_to_chat_id);
-  const text = typeof m.text === 'string' ? m.text.trim() : '', [cmd, arg = ''] = text.split(/\s+/), [addr, asked] = arg.split('_'), name = /^\/(start|stop)(@\w+)?$/.exec(cmd)?.[1];
+  const text = typeof m.text === 'string' ? m.text.trim() : '', [cmd, arg = ''] = text.split(/\s+/), addr = arg, name = /^\/(start|stop)(@\w+)?$/.exec(cmd)?.[1];
   if (!text || (group && !name)) return;
-  const lang = Object.hasOwn(words, asked ?? '') ? asked : m.from?.language_code?.startsWith?.('vi') ? 'vi' : 'en', w = words[lang], say = (...x) => tell(env, run, chat, ...x);
+  const w = words, say = (...x) => tell(env, run, chat, ...x);
   if (group) {
     // Otherwise any member could switch a team's alerts off.
     if (m.sender_chat || !m.from?.id) return say(w.anonymous);
@@ -293,14 +292,14 @@ export async function onMessage(env, u) {
   const safe = getAddress(addr.toLowerCase()), [s] = (await readSafes(env, run, [safe])).safes, now = sec();
   if (!s) throw new Error('chain: unreadable Safe');
   if (!guarded(s.snap)) return say(w.notOn(safe));
-  const mine = await all(q(env, 'SELECT safe, lang FROM subs WHERE chat = ?', chat)), same = mine.find((x) => x.safe === safe);
+  const mine = await all(q(env, 'SELECT safe FROM subs WHERE chat = ?', chat)), same = mine.some((x) => x.safe === safe);
   if (!same && mine.length >= PER_CHAT) return say(w.full);
-  if (same?.lang !== lang) {
-    // Language changes have a count of their own, and half of the other one is kept for people with few changes
-    // today. A few accounts that keep changing things cannot use up everyone's places.
+  if (!same) {
+    // Half of the day's places are kept for people with few changes today, so a few accounts that keep joining and
+    // leaving cannot use up everyone's.
     const n = await mayChange(env, `user:${m.from?.id ?? chat}`, PER_USER_DAY);
-    if (!n || !(await mayChange(env, same ? 'lang' : 'all', same || n <= 3 ? ALL_DAY : ALL_DAY / 2))) return say(w.tomorrow);
-    await env.DB.batch([q(env, 'INSERT OR IGNORE INTO safes (safe, snap) VALUES (?, ?)', safe, s.snap), q(env, 'INSERT INTO subs (chat, safe, lang) VALUES (?, ?, ?) ON CONFLICT (chat, safe) DO UPDATE SET lang = excluded.lang', chat, safe, lang)]);
+    if (!n || !(await mayChange(env, 'all', n <= 3 ? ALL_DAY : ALL_DAY / 2))) return say(w.tomorrow);
+    await env.DB.batch([q(env, 'INSERT OR IGNORE INTO safes (safe, snap) VALUES (?, ?)', safe, s.snap), q(env, 'INSERT OR IGNORE INTO subs (chat, safe) VALUES (?, ?)', chat, safe)]);
   }
   // Someone who joins while an exit is already running must hear about it now.
   const exit = exitNews(s, now);

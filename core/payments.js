@@ -7,9 +7,9 @@ const looksLikeMoney = (x) => !/^usdt0$/i.test(x) && /^[^\p{L}\d]*\d|\p{Sc}|^(us
 
 /**
  * Cells are split by comma, tab, semicolon or space; other text, such as a name, is ignored.
- * @returns { rows: [{ to, amount }], bad, vague } line numbers. vague: "1.200" from a Vietnamese reader can mean 1200 or 1.2
+ * @returns { rows: [{ to, amount }], bad, vague } line numbers. vague: "1.200" is 1200 in many countries and 1.2 in others, so it is asked about
  */
-export function readPayments(text, token, lang = 'en') {
+export function readPayments(text, token) {
   const rows = [], bad = [], vague = [], decimals = token === 'OKB' ? 18 : 6;
   let first = true;
   text.split(/\r?\n/).forEach((line, i) => {
@@ -22,7 +22,7 @@ export function readPayments(text, token, lang = 'en') {
     // Mixed case carries a checksum: a wrong one means a typing error.
     if (to.length !== 1 || amounts.length !== 1 || !isAddress(a, { strict: false }) || (/[a-f]/.test(a.slice(2)) && /[A-F]/.test(a.slice(2)) && !isAddress(a))) return bad.push(i + 1);
     if (!/^\d+(\.\d+)?$/.test(n) || (n.split('.')[1] || '').length > decimals) return bad.push(i + 1);
-    if (lang === 'vi' && /^[1-9]\d{0,2}\.\d{3}$/.test(n)) return vague.push(i + 1);
+    if (/^[1-9]\d{0,2}\.\d{3}$/.test(n)) return vague.push(i + 1);
     const amount = parseUnits(n, decimals);
     if (!amount) return bad.push(i + 1);
     rows.push({ to: getAddress(a), amount });

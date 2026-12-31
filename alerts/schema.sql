@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS safes (id INTEGER PRIMARY KEY, safe TEXT NOT NULL UNI
 CREATE INDEX IF NOT EXISTS safes_slow ON safes (slow, id);
 CREATE INDEX IF NOT EXISTS safes_open ON safes (last, id) WHERE open = 1;
 -- paid: the waiting payments this chat has already heard about.
-CREATE TABLE IF NOT EXISTS subs (id INTEGER PRIMARY KEY, chat INTEGER NOT NULL, safe TEXT NOT NULL, lang TEXT NOT NULL, paid TEXT NOT NULL DEFAULT '', UNIQUE (chat, safe));
+CREATE TABLE IF NOT EXISTS subs (id INTEGER PRIMARY KEY, chat INTEGER NOT NULL, safe TEXT NOT NULL, paid TEXT NOT NULL DEFAULT '', UNIQUE (chat, safe));
 CREATE INDEX IF NOT EXISTS subs_safe ON subs (safe);
 -- Exit alerts that Telegram did not take yet.
 CREATE TABLE IF NOT EXISTS retry (chat INTEGER NOT NULL, safe TEXT NOT NULL, alert TEXT NOT NULL, tries INTEGER NOT NULL, due INTEGER NOT NULL, born INTEGER NOT NULL, PRIMARY KEY (chat, safe)) WITHOUT ROWID;

@@ -75,6 +75,16 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - An OKX post-quantum account can be the approver. If the same account is also an owner, whoever controls it holds two of the keys that are needed. Prefer an account that is not an owner.
 - The contract behaviour was simulated against the live contracts, with a real account that made the switch as owner and a new OKX account as approver. The app's screens were tested on a private copy of X Layer with a stand-in for EoaPolicy. No released OKX Wallet has been tried.
 
+## The mainnet demo and the wallet that pays for it
+
+`live.html` lets a visitor rob a real protected Safe without a wallet. A small server ([`relay/live.js`](../relay/live.js)) pays X Layer's fee from a wallet that holds a little OKB and has no role in any Safe or contract.
+
+- **It sends three kinds of transaction and builds each one itself:** open a demo Safe, try to rob it, pay from it. It never forwards a call that a visitor made. The approved payment can only go back to the demo wallet.
+- **It never receives a private key.** Owner and approval keys are made in the visitor's page. When a visitor chooses to approve on their own phone, the QR code carries that run's approval key to it. The app never does that with a real key.
+- **It sends a theft whether or not it is about to succeed.** Only one with wrong owner signatures, or for a Safe that is not in a running demo, is turned away. The page reads the result from X Layer, not from our server.
+- **Losses are capped by the chain.** Before each step the server reads how many transactions its wallet sent in the last hour and day, and stops at 80 and 400. It also stops when the wallet runs low or fees jump. A limit per visitor is kept in memory only, so it is a courtesy, not a defence: someone determined can use up the hour's runs for everybody. The page then says so and points to the simulation.
+- It keeps no list of visitors and logs no addresses or requests. The hosting company sees them as it does for any site.
+
 ## Known limits
 
 - An approver who approves a bad payment is not protected. The app refuses to approve anything it cannot fully explain.
@@ -85,7 +95,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
 - While owners wait for an exit, they should sign no other payment, not even one inside a budget. A hostile approver can approve it, and an approved payment cancels the exit.
 - After an objection your team did not make, send one approved transaction or change keys within 30 days.
-- A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer and Safe's service.
+- A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer, Safe's service and, on the mainnet demo page, our own fee-paying server.
 
 ## Tests
 
@@ -101,4 +111,5 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `web/test/journey.js` | The real screens, on a private copy of X Layer |
+| `test/live.mjs` | The mainnet demo: a whole visit, a visit finished on a phone, everything its server refuses to pay for, and its limits |
 | `test/upgraded-owner.mjs` | A Safe with an owner who turned the ordinary key off, and an OKX account as approver, on Safe 1.3.0, 1.4.1 and 1.5.0 |

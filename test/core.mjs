@@ -104,7 +104,7 @@ is('stopping a budget names the same payee', isStop(noBudget) && noBudget.to ===
 is('stopping a list names the same list', isStop(noOrder) && C.ruleId.order(SAFE, 0, noOrder.call) === C.ruleId.order(SAFE, 0, order.call));
 
 // --- lists of payments, as people type them
-const read = (text, lang, token = 'USDT0') => { const x = readPayments(text, token, lang); return [x.rows.map((y) => y.amount).join(), x.bad.join(), x.vague.join()].join('|'); };
+const read = (text, token = 'USDT0') => { const x = readPayments(text, token); return [x.rows.map((y) => y.amount).join(), x.bad.join(), x.vague.join()].join('|'); };
 is('comma, tab, semicolon and space all work', read(`${A}, 1\n${A}\t2\n${A};3\n${A} 4.5`) === '1000000,2000000,3000000,4500000||');
 is('names around a payment are ignored', read(`An Nguyen, ${A}, 1 USDT0`) === '1000000||');
 is('a heading is skipped, also one that says USDT0', read(`Name, Address, Amount USDT0\n${A}, 1`) === '1000000||' && read(`\nAddress, Amount\n${A}, 1`) === '1000000||');
@@ -112,12 +112,12 @@ is('a first line with a name and an amount is not a heading', read(`An, 5\n${A},
 is('an address without 0x is noticed', read(`${A.slice(2)}, 5\n${A}, 1`) === '1000000|1|' && read(`${A.slice(2)}, ${A}, 1`) === '|1|');
 is('two addresses in one line are noticed, also a damaged one', read(`${A}, ${B}, 1`) === '|1|' && read(`${A}, 0x22, 1`) === '|1|');
 is('two amounts are noticed, however they are written', ['1,200.50', '1.200,50', '1.200.000 5', '-1', '0', '1.0000001'].every((x) => read(`${A}, ${x}`) === '|1|'));
-is('a sign or unit glued to a grouped number never pays a part of it', ['$1,200.50', '"$1,200.50"', '€1,200', 'US$1,200', 'USD1,200', '1,200USDT0', '1,200đ', '2 500đ', '1.200,50đ', '$100'].every((x) => ['en', 'vi'].every((l) => read(`${A}, ${x}`, l) === '|1|')));
+is('a sign or unit glued to a grouped number never pays a part of it', ['$1,200.50', '"$1,200.50"', '€1,200', 'US$1,200', 'USD1,200', '1,200USDT0', '1,200đ', '2 500đ', '1.200,50đ', '$100'].every((x) => read(`${A}, ${x}`) === '|1|'));
 is('a name with a number in it is still only a name', read(`Shop2, ${A}, 5 USDT0`) === '5000000||');
 is('a mistyped address is noticed', read('0x779Ded0c9e1022225f8E0630b35a9b54bE713737, 1') === '|1|');
-is('1.200 is asked about in Vietnamese only', read(`${A}, 1.200`, 'vi') === '||1' && read(`${A}, 1.200`, 'en') === '1200000||');
-is('clear amounts pass in Vietnamese', read(`${A}, 1200\n${A}, 1.2\n${A}, 0.125\n${A}, 1200.500\n${A}, 1200.50`, 'vi') === '1200000000,1200000,125000,1200500000,1200500000||');
-is('OKB keeps 18 decimals', read(`${A}, 0.000000000000000001`, 'en', 'OKB') === '1||');
+is('1.200 can mean two amounts, so it is asked about', read(`${A}, 1.200`) === '||1');
+is('clear amounts pass', read(`${A}, 1200\n${A}, 1.2\n${A}, 0.125\n${A}, 1200.500\n${A}, 1200.50\n${A}, 1.2000`) === '1200000000,1200000,125000,1200500000,1200500000,1200000||');
+is('OKB keeps 18 decimals', read(`${A}, 0.000000000000000001`, 'OKB') === '1||');
 
 // --- numbers and check words
 const waits = (...l) => l.map((nonce) => ({ tx: { nonce } }));

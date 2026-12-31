@@ -87,11 +87,10 @@ export async function createDemo(contracts, pq) {
     safe, thief, supplier, block: Number(block.number), owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
     isOn: () => isOn,
 
-    /** kind: 'drain' | 'signed' | 'guard' | 'keys'. Never changes the demo state. */
+    /** kind: 'drain' | 'signed' | 'guard'. Never changes the demo state. */
     async steal(kind) {
       if (kind === 'signed') return attempt([await signedTransfer(await left())], false);
       if (kind === 'guard') return attempt([await exec(C.removeCalls(safe, '1.4.1'), nonce)], false);
-      if (kind === 'keys') return attempt([await exec([{ to: core, data: C.encode('configure', [thief]) }], nonce)], false);
       return attempt([await exec([send(thief, await left())], nonce)], false);
     },
 

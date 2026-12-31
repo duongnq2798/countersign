@@ -4,8 +4,8 @@ import { mlDsaKey, slhDsaKey } from '../../core/pqc.js';
 let phone, paper;
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 export const pq = {
-  create() {
-    phone = mlDsaKey(random(32)); paper = slhDsaKey(random(48));
+  create(seeds = { ml: random(32), slh: random(48) }) {
+    phone = mlDsaKey(seeds.ml); paper = slhDsaKey(seeds.slh);
     return { ml: phone.publicKey, slh: paper.publicKey };
   },
   signMl: (digest) => phone.sign(digest),
