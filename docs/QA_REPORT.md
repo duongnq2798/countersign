@@ -31,6 +31,7 @@
 |---|---|
 | Whole landing demo: three attacks, slide, lost phone, paper key, at 1920x1080, 1440x900, 1024x768, 768x1024, 375x812, 360x640 and 640x340 (a laptop at 200% zoom) | Completed, no console errors, no sideways scrolling |
 | First screen at 320x640 | No sideways scrolling. The button is partly below the first screen |
+| Whole landing demo on the public site with Tab and Enter only | Completed, and focus always lands on the next thing to press |
 | Both nodes blocked, then back | Clear message, and one press continues |
 | Main node blocked | Demo runs on the second node |
 | Mainnet demo on a private copy of X Layer, desktop and phone | Create, two refused thefts, approve, paid |
@@ -39,7 +40,7 @@
 
 Run on the same day, before the last site changes, which did not touch the code they test: `npm run verify` 50/50, core 110/110, mainnet demo relay 25/25, alerts 106/106, contract and core agreement 26/26, fee wallet 9/9, and the 22 steps through the app.
 
-**On X Layer mainnet:** three complete runs in a row through the public page, 12 transactions, each checked by its receipt. They are linked in the [README](../README.md#live-on-x-layer-mainnet) and are our own test runs.
+**On X Layer mainnet:** three complete runs in a row through the public page, 12 transactions, each checked by its receipt. After the review fixes went live, one more complete run passed: [created](https://www.oklink.com/x-layer/tx/0x62cec49a648cc0b85f4cbda8fc8533c88db14dab4c3fd714bc2dd5ede9ccffd5), [refused](https://www.oklink.com/x-layer/tx/0xf07585b381a69ce4e4051249edf1a9acfecfac1df2fb47bf924717e251f469af), [refused](https://www.oklink.com/x-layer/tx/0x5a197438dbf76bc3138d3259ccbbb35df23a3073833691cb9a83d8ec8e3fdd1f), [paid](https://www.oklink.com/x-layer/tx/0xd48e0e0fa80b8f929808151ee4faa36625007c1cf90dfdc0e8b55f7ea07d3d00). The first three are linked in the [README](../README.md#live-on-x-layer-mainnet) and all four are our own test runs.
 
 ## Not checked
 
