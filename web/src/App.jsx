@@ -230,6 +230,8 @@ export default function App() {
   const [lang, setLang] = useState(() => { try { const s = localStorage.getItem('lang'); if (s === 'en' || s === 'vi') return s; } catch {} return navigator.language?.startsWith('vi') ? 'vi' : 'en'; });
   useEffect(() => { document.documentElement.lang = lang; try { localStorage.setItem('lang', lang); } catch {} }, [lang]);
   const t = text[lang];
+  // The sections do not exist yet when the browser looks for the one named in a link.
+  useEffect(() => { if (/^#[a-z]+$/.test(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: 'instant' }); }, []);
   return (
     <MotionConfig reducedMotion="user">
       <header className="band"><a className="logo" href="#demo"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a>

@@ -1,0 +1,3 @@
+# The compiled bytes depend on line endings, so every checkout must have the same ones.
+* text=auto eol=lf
+*.png binary
