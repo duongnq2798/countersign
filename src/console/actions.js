@@ -1,20 +1,21 @@
 // What a person can do, each as one function. Screens only collect input and show progress.
-import { hashTypedData, zeroAddress, zeroHash } from 'viem';
+import { hashTypedData, toHex, zeroAddress, zeroHash } from 'viem';
 import * as C from '../../core/countersign.js';
+import * as N from '../../core/create.js';
 import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
 import { toProofPart } from '../../core/okx.js';
 import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, USDT0, approveOnChain, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, settleAll } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, settleAll } from './net.js';
 import { remember } from './unlisted.js';
 import { job, signWith } from './vault.js';
 
-export { freeNumber, readPayments };
+export { balanceIn, freeNumber, readPayments };
 
 const DAY = 86400;
-const inner = (safe) => (t) => describe({ ...t, gasPrice: 0n }, { safe });
+const inner = (safe) => (t) => describe({ ...t, gasPrice: 0n }, { safe, tokens: book });
 /** What a transaction really does, worked out on this device. */
-export const explain = (safe, tx) => describe(tx, { safe: safe.address, extra: C.namer(net.core, net.handler, inner(safe.address)) });
+export const explain = (safe, tx) => describe(tx, { safe: safe.address, tokens: book, extra: C.namer(net.core, net.handler, inner(safe.address)) });
 export const enough = (safe, item) => item.signatures.length >= safe.threshold;
 export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
 
@@ -43,7 +44,7 @@ export async function approve(safe, item, signer, wallet, onStage) {
   await turn();
   const proof = await prove(safe, 'transaction', item.hash, signer), next = await turn();
   // The last owner may have signed a moment ago, on another device.
-  if (next && !enough(safe, item)) item = { ...item, signatures: (await loadOne(safe, item.hash).catch(() => null))?.signatures || item.signatures };
+  if (next && !enough(safe, item)) item = await loadOne(safe, item.hash, item, true).catch(() => null) || item;
   const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
   return { ...(await deliver(net.core, data, wallet, onStage)), ran: now };
@@ -58,40 +59,48 @@ export const canRunNow = async (safe, item) => (enough(safe, item) && isNext(saf
 /** Does the Safe hold less than this pays out? Money coming in within the same transaction is not guessed at. */
 export function poor(safe, { actions }) {
   if (actions.some((a) => a.kind === 'pull')) return false;
-  const sum = (own) => actions.reduce((n, a) => (a.kind === 'send' && own(a.token.address) ? n + a.amount : n), 0n);
-  return sum((x) => !x) > (safe.okb ?? 0n) || sum((x) => x === USDT0) > (safe.usdt ?? 0n);
+  const sum = new Map();
+  for (const a of actions) if (a.kind === 'send') sum.set(a.token.address, (sum.get(a.token.address) || 0n) + a.amount);
+  return [...sum].some(([token, n]) => { const have = token ? safe.holds[token] : safe.okb; return typeof have === 'bigint' && n > have; });
 }
 
 /**
- * An owner agrees. Creates the proposal in Safe's service when it is new. An owner whose ordinary key is off approves on-chain;
- * Safe's service may not take that as a first signature, and then `listed` is false and the page's own link carries it.
+ * An owner agrees. An owner whose ordinary key is off approves on-chain. The signature then goes to Safe's service, for the others.
+ * The service may not take it: it can be down, not know a new Safe yet, or refuse an on-chain approval as a first signature.
+ * Then `listed` is false, this device keeps the signature, and the page's own link carries it.
+ * @param isNew does the service still have to hear about this payment?
+ * @param known signatures the service may not have, for example those that came with a link. They are handed to it too.
  */
-export async function ownerSign(safe, tx, wallet, isNew, onStage) {
+export async function ownerSign(safe, tx, wallet, isNew, onStage, known = []) {
   if (!safe.owners.includes(wallet.address)) throw new Error('not owner');
-  const hash = safeTxHash(safe.address, tx);
-  if (safe.upgraded.includes(wallet.address)) {
-    await approveOnChain(safe, hash, wallet, onStage);
-    const signature = approvedSignature(wallet.address), listed = await (isNew ? propose(safe, tx, wallet.address, signature) : confirmTx(hash, signature)).then(() => true, () => false);
-    if (isNew && !listed) remember(safe.address, tx);
-    return { hash, listed: listed || !isNew };
+  const hash = safeTxHash(safe.address, tx), onChain = safe.upgraded.includes(wallet.address);
+  let signature;
+  if (onChain) { await approveOnChain(safe, hash, wallet, onStage); signature = approvedSignature(wallet.address); } else {
+    const [ok] = await ownerSignatures(hash, [{ signature: await wallet.signTyped(safeTxTypedData(safe.address, tx)) }], [wallet.address]);
+    if (!ok) throw new Error('bad owner signature'); // for example an account whose ordinary key was switched off
+    signature = ok.signature;
   }
-  const [ok] = await ownerSignatures(hash, [{ signature: await wallet.signTyped(safeTxTypedData(safe.address, tx)) }], [wallet.address]);
-  if (!ok) throw new Error('bad owner signature'); // for example an account whose ordinary key was switched off
-  await (isNew ? propose(safe, tx, wallet.address, ok.signature) : confirmTx(hash, ok.signature));
-  return { hash, listed: true };
+  onStage('sharing');
+  const did = (job) => job.then(() => true, () => false), listed = await did(isNew ? propose(safe, tx, wallet.address, signature) : confirmTx(hash, signature)), others = known.filter((x) => x.owner !== wallet.address).map((x) => x.signature), left = [];
+  if (listed) for (const x of others) if (!await did(confirmTx(hash, x))) left.push(x);
+  if (!listed) left.push(...others);
+  // An approval made on-chain is read from the chain, so only the payment itself has to be kept.
+  if (!listed || left.length) remember(safe.address, tx, onChain ? left : [...left, ...(listed ? [] : [signature])]);
+  return { hash, listed: listed || !isNew, signature: onChain ? undefined : signature };
 }
 export const newTx = (safe, calls, nonce) => plainTx({ ...C.batch(calls), nonce });
 /** An empty transaction with the same number. Once it has run, nothing else with that number ever can. */
 export const cancelCalls = (safe) => [{ to: safe.address, value: 0n, data: '0x' }];
 export const cancelHash = (safe, nonce) => safeTxHash(safe.address, newTx(safe, cancelCalls(safe), nonce));
 
-const erc20 = (to, amount) => ({ to: USDT0, data: `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, '0')}${amount.toString(16).padStart(64, '0')}` });
-export const paymentCalls = (rows, token) => rows.map((r) => (token === 'OKB' ? { to: r.to, value: r.amount, data: '0x' } : erc20(r.to, r.amount)));
+const erc20 = (token, to, amount) => ({ to: token, data: `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, '0')}${amount.toString(16).padStart(64, '0')}` });
+/** @param token { address } of an ERC-20, or null for OKB */
+export const paymentCalls = (rows, token) => rows.map((r) => (token ? erc20(token.address, r.to, r.amount) : { to: r.to, value: r.amount, data: '0x' }));
 const lastDay = (date) => Math.floor(Date.UTC(...date.split('-').map((x, i) => (i === 1 ? x - 1 : +x))) / 864e5);
 /** One payee gets a budget (the amount may vary below it); several get a standing order for exactly this batch. */
 export function ruleCall(rows, token, period, until) {
   const p = C.PERIODS.indexOf(period), end = lastDay(until);
-  if (rows.length === 1) return { to: net.core, data: C.encode('setPayee', [token === 'OKB' ? '0x0000000000000000000000000000000000000000' : USDT0, rows[0].to, rows[0].amount, p, end]) };
+  if (rows.length === 1) return { to: net.core, data: C.encode('setPayee', [token?.address || zeroAddress, rows[0].to, rows[0].amount, p, end]) };
   const b = C.batch(paymentCalls(rows, token));
   return { to: net.core, data: C.encode('setOrder', [b.to, b.value, b.data, b.operation, 1n, p, end]) };
 }
@@ -107,12 +116,49 @@ export async function publishOkx(safe, words, paperPublic, wallet, onStage) {
   return policy.address;
 }
 /** Creates the key set on this device and publishes it. `words` never leave the device; only two public keys and two proofs do. */
-export async function publishKeys(safe, words, paperPublic, key, phrase, wallet, onStage) {
-  const policy = C.makePolicy(net.core, { safe: safe.address, threshold: 1, phones: [{ publicKey: key.publicKey }], paper: paperPublic }), digest = C.enrollDigest(net.core, policy);
+export async function publishKeys(safe, keys, wallet, onStage) {
   onStage('signing');
-  const [paper, phone] = [await job('paperSign', { words, digest }), await signWith(safe.address, key, digest, phrase)];
-  await deliver(net.core, C.enrollCall(policy, paper, { [policy.phones[0].publicKey]: phone }), wallet, onStage);
-  return policy.address;
+  const { policy, enroll } = await proveKeys(safe.address, keys);
+  await deliver(net.core, enroll, wallet, onStage);
+  return policy;
+}
+/** Both keys sign that they belong to this Safe. What comes back holds no secret, so the words can be forgotten at once. */
+export async function proveKeys(safe, { words, paper, key, phrase }) {
+  const policy = C.makePolicy(net.core, { safe, threshold: 1, phones: [{ publicKey: key.publicKey }], paper }), digest = C.enrollDigest(net.core, policy);
+  return { policy: policy.address, enroll: C.enrollCall(policy, await job('paperSign', { words, digest }), { [policy.phones[0].publicKey]: await signWith(safe, key, digest, phrase) }) };
+}
+
+/** The address a new Safe will have, worked out here. It comes from the first owner and a random number, so nobody can have used it. */
+export function planSafe(owners, threshold) {
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
+  return { owners, threshold, salt, safe: N.safeAddress(owners[0], salt) };
+}
+/** The first owner signs, and one transaction creates the Safe, adds the other owners, publishes the keys and turns Countersign on. */
+export async function openSafe({ owners, threshold, salt, safe, policy, enroll }, wallet, onStage) {
+  // 'done': it exists already, for example after a lost answer, so there is nothing to sign and nothing to pay. 'made': somebody saw the
+  // transaction and created the empty Safe first. Only its first owner can do anything with it, so the opening just goes on.
+  const look = async () => {
+    const s = await loadSafe(safe);
+    if (!s) return 'free';
+    if (s.on && s.policy.address === policy) return 'done';
+    if (!s.on && s.nonce === 0n && s.threshold === 1 && s.owners.join() === owners[0] && s.guard === zeroAddress && !s.modules.length) return 'made';
+    throw new Error('taken');
+  };
+  onStage('checking');
+  let now = await look();
+  if (now === 'done') return;
+  const tx = N.setupTx({ core: net.core, handler: net.handler, safe, policy, owners, threshold });
+  onStage('owner');
+  const [ok] = await ownerSignatures(safeTxHash(safe, tx), [{ signature: await wallet.signTyped(safeTxTypedData(safe, tx)) }], [owners[0]]);
+  if (!ok) throw new Error('bad owner signature');
+  const send = () => { const { to, data } = N.openCall({ core: net.core, first: owners[0], salt, safe, enroll, tx, signature: ok.signature, made: now === 'made' }); return deliver(to, data, wallet, onStage); };
+  try { await send(); } catch (e) {
+    if (!(e instanceof Reverted)) throw e;
+    const was = now; now = await look();
+    if (now !== 'done') { if (now === was) throw e; await send(); }
+  }
+  for (let i = 0; i < 8; i++) { if (await look().catch(() => '') === 'done') return; await new Promise((r) => setTimeout(r, 1500)); }
+  throw new Error('unconfirmed');
 }
 export const installCalls = (safe, policy) => C.installCalls(net.core, net.handler, safe.address, policy, safe.version);
 export const changeKeysCall = (policy) => [{ to: net.core, data: C.encode('configure', [policy]) }];

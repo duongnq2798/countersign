@@ -1,0 +1,141 @@
+// Making keys, turning Countersign on for a Safe that exists, and creating a new Safe that is protected from the start.
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { getAddress, isAddress } from 'viem';
+import { MAX_OWNERS, ownersProblem } from '../../core/create.js';
+import { short } from '../chain.js';
+import { Field } from '../guard.jsx';
+import * as A from './actions.js';
+import { draftOf, drafts, dropDraft, keepDraft } from './drafts.js';
+import { TOKENS } from '../../core/tokens.js';
+import { loadPolicy, loadSafe, switchedOff } from './net.js';
+import { CheckWords } from './Order.jsx';
+import { Address, Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
+import { canPasskey, createKey, job } from './vault.js';
+
+const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+export const Steps = ({ names, at }) => <ol className="steps">{names.map((s, i) => <li key={s} aria-current={i === at ? 'step' : undefined} className={i < at ? 'past' : ''}>{s}</li>)}</ol>;
+/** On to the next page, with nothing left to lose on this one. */
+const onward = (...to) => { hold.why = ''; go(...to); };
+const ios = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+
+/**
+ * Paper key, check, and the key on this device, for the Safe at `address`. Nothing is sent from here.
+ * onKeys({ words, paper, key, phrase }) runs when both exist. `other` is one more way to finish, shown under the last step.
+ */
+function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
+  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [pick, setPick] = useState([]), [miss, setMiss] = useState(false), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), made = useRef(null), asked = useRef(false);
+  const words = useMemo(() => paper?.words.split(' ') || [], [paper]), chips = useMemo(() => shuffle(words), [words]);
+  useEffect(() => { canPasskey().then((x) => { setPass(x); setByPhrase(!x); }); if (!asked.current) { asked.current = true; task.run(() => job('paperNew')).then((p) => (p ? setPaper(p) : onStep?.(0))); } }, []);
+  useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [step]);
+  useEffect(() => { const stop = (e) => { if (hold.why) e.preventDefault(); }; hold.why = 'keys'; window.addEventListener('beforeunload', stop); return () => { hold.why = ''; window.removeEventListener('beforeunload', stop); }; }, []);
+  const tapWord = (c) => { if (pick.some((x) => x.i === c.i)) return; if (c.w !== words[pick.length]) return setMiss(true); setMiss(false); setPick([...pick, c]); };
+  const finish = (kind) => task.run(async (st) => {
+    if (made.current?.kind !== kind) made.current = await createKey(address, kind === 'passkey' ? { kind, name: `Countersign ${short(address)}` } : { kind, phrase });
+    await onKeys({ words: paper.words, paper: paper.publicKey, key: made.current, phrase }, st);
+  });
+  return <><Steps names={names} at={at + step - 1} />
+    {step === 1 && (words.length ? <><h1>{t.setup.write}</h1><p className="lead">{t.setup.writeD}</p><ol className="words" translate="no">{words.map((w, i) => <li key={i}>{w}</li>)}</ol><div className="acts"><Btn onClick={() => setStep(2)}>{t.setup.wrote}</Btn></div></> : <p className="load" aria-busy="true">…</p>)}
+    {step === 2 && <><h1>{pick.length === 24 ? t.setup.checked : t.setup.check}</h1>{pick.length < 24 ? <><p className="lead">{t.setup.checkD}</p><p className="nth" aria-live="polite">{miss ? <span className="oops">{t.setup.wrong}</span> : t.setup.next(pick.length + 1)}</p><div className="pool" translate="no">{chips.map((c) => <button type="button" key={c.i} disabled={pick.some((x) => x.i === c.i)} onClick={() => tapWord(c)}>{c.w}</button>)}</div><div className="acts"><Btn quiet onClick={() => { setStep(1); setPick([]); setMiss(false); }}>{t.back}</Btn></div></> : <div className="acts"><Btn onClick={() => setStep(3)}>{t.make.next}</Btn></div>}</>}
+    {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}</p>{byPhrase ? <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type="password" value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" minLength={12} /><p className="fine">{t.setup.phraseD}</p><div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => setByPhrase(false)}>{t.setup.pass}</Btn>}</div></form> : <div className="acts"><Btn busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn><Btn quiet busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn></div>}{other?.(paper)}</>}
+    <Status t={t} task={task} /></>;
+}
+
+/** For a Safe that exists: makes and publishes the keys. The owners then turn it on with an ordinary Safe transaction. */
+export function Setup({ t, safe, wallet }) {
+  const [begun, setBegun] = useState(false), task = useTask(t);
+  // Offered only to an account that already took the post-quantum upgrade; any other could not answer.
+  const [okx, setOkx] = useState(false);
+  useEffect(() => { let on = true; setOkx(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOkx(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
+  if (safe.modules.length && safe.version !== '1.5.0') return <section className="page"><h1>{t.setup.h}</h1><p className="note strong">{t.state.modules}</p></section>;
+  if (!begun) return <section className="page setup"><Steps names={t.setup.steps} at={0} /><h1>{safe.on ? t.setup.hChange : t.setup.h}</h1><p className="lead">{t.setup.intro}</p>{ios() && <p className="note strong">{t.setup.ios}</p>}<div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div>{!coarse() && <Hand t={t} url={link(safe.address, 'setup')} note={t.setup.onPhone} />}</section>;
+  return <section className="page setup"><KeyMaker {...{ t, task }} address={safe.address} names={t.setup.steps} at={0} onStep={() => setBegun(false)}
+    onKeys={async (k, st) => { onward(safe.address, 'on', await A.publishKeys(safe, k, wallet, st)); }}
+    other={(paper) => okx && <div className="aside"><h2>{t.up.key}</h2><p>{t.up.keyD}</p>{safe.owners.includes(wallet.address) && <p className="note">{t.up.keyOwner}</p>}<div className="acts"><Btn quiet busy={task.busy} onClick={() => task.run(async (st) => { onward(safe.address, 'on', await A.publishOkx(safe, paper.words, paper.publicKey, wallet, st)); }, 'owner')}>{t.up.keyGo}</Btn></div></div>} /></section>;
+}
+export function TurnOn({ t, safe, policy, propose: Propose, ...p }) {
+  const [ok, setOk] = useState(undefined), [again, setAgain] = useState(0);
+  // Fresh keys can be missing for a moment when another X Layer server answers, so ask a few times before saying so.
+  useEffect(() => { let on = true; setOk(undefined); (async () => {
+    for (let i = 0; on && i < 5; i++) { if (i) await new Promise((r) => setTimeout(r, 2000)); const x = await loadPolicy(policy); if (x) return on && setOk(x.safe === safe.address); }
+    if (on) setOk(false);
+  })().catch(() => on && setOk(null)); return () => { on = false; }; }, [policy, safe.address, again]);
+  const calls = useMemo(() => (safe.on ? A.changeKeysCall(policy) : A.installCalls(safe, policy)), [safe, policy]);
+  if (ok === undefined) return <p className="load" aria-busy="true">…</p>;
+  if (!ok) return <section className="page"><h1>{ok === null ? t.net : t.setup.cannot}</h1>{ok === false && <p className="lead">{t.setup.cannotD}</p>}<div className="acts"><Btn onClick={() => setAgain(again + 1)}>{t.retry}</Btn></div></section>;
+  const save = () => { const u = URL.createObjectURL(new Blob([A.builderFile(calls, 'Countersign')], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'countersign-setup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
+  return <section className="page"><Steps names={t.setup.steps} at={3} /><h1>{t.setup.install}</h1><p className="lead">{safe.on ? t.setup.change : t.setup.installD(safe.threshold)}</p><h2>{t.setup.ready}</h2><p>{t.setup.readyD}</p><CheckWords policy={policy} />
+    <Propose {...{ t, safe, ...p }} calls={calls} label={t.setup.propose} /><Hand t={t} url={link(safe.address, 'on', policy)} note={t.setup.sendOwner} /><Btn quiet onClick={save}>{t.setup.file}</Btn></section>;
+}
+
+// ------------------------------------------------------------------------------------------------------------ a new Safe
+/** Who owns it. The connected wallet is the first owner, because it signs the opening. */
+function Owners({ t, wallet, onWallet, onDone, busy }) {
+  const [more, setMore] = useState(['']), [need, setNeed] = useState(2), [off, setOff] = useState(false), [show, setShow] = useState(false), last = useRef(null);
+  useEffect(() => { let on = true; setOff(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOff(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
+  const filled = more.map((x) => x.trim()).filter(Boolean), bad = more.map((x) => x.trim() && !isAddress(x.trim(), { strict: /[a-f]/.test(x.trim().slice(2)) && /[A-F]/.test(x.trim().slice(2)) })), owners = wallet && !bad.some(Boolean) ? [wallet.address, ...filled.map((x) => getAddress(x.toLowerCase()))] : null;
+  const count = filled.length + 1, threshold = Math.min(need, count), problem = owners ? ownersProblem(owners, threshold) : '', ready = owners && !problem && !off;
+  return <form className="owners" onSubmit={(e) => { e.preventDefault(); if (ready) onDone(owners, threshold); else setShow(true); }}>
+    <h1>{t.create.h}</h1><p className="lead">{t.create.d}</p>
+    <div className="owner"><span className="nr">1</span><div><b>{t.create.first}</b>{wallet ? <code>{wallet.address}</code> : <p className="fine">{t.create.connectD}</p>}</div><Btn second={!wallet} quiet={!!wallet} onClick={onWallet}>{wallet ? t.create.another : t.wallet}</Btn></div>
+    {off && <p className="note strong">{t.create.switched}</p>}
+    {more.map((v, i) => <div className="owner" key={i}><span className="nr">{i + 2}</span><div><label htmlFor={`o${i}`}>{t.create.owner(i + 2)}</label><input id={`o${i}`} ref={i === more.length - 1 ? last : null} value={v} onChange={(e) => setMore(more.map((x, j) => (j === i ? e.target.value : x)))} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!bad[i]} aria-describedby={bad[i] ? `b${i}` : undefined} />{bad[i] && <p className="oops" id={`b${i}`}>{t.start.bad}</p>}</div>{more.length > 1 && <Btn quiet aria-label={t.create.removeN(i + 2)} onClick={() => setMore(more.filter((_, j) => j !== i))}>{t.create.remove}</Btn>}</div>)}
+    {more.length < MAX_OWNERS - 1 && <div><Btn quiet onClick={() => { setMore([...more, '']); setTimeout(() => last.current?.focus()); }}>{t.create.add}</Btn></div>}
+    {(problem === 'twice' || problem === 'address') && <p className="oops" role="alert">{t.create.problem[problem]}</p>}
+    <fieldset className="seg"><legend>{t.create.need}</legend>{count > 5 ? <select aria-label={t.create.need} value={threshold} onChange={(e) => setNeed(Number(e.target.value))}>{Array.from({ length: count }, (_, i) => <option key={i} value={i + 1}>{t.create.of(i + 1, count)}</option>)}</select> : Array.from({ length: count }, (_, i) => <button type="button" key={i} aria-pressed={threshold === i + 1} onClick={() => setNeed(i + 1)}>{t.create.of(i + 1, count)}</button>)}<p className="fine">{t.create.plus(threshold)}</p></fieldset>
+    {count === 1 && <p className="note">{t.create.alone}</p>}{count > 1 && threshold === count && <p className="note">{t.create.all(count)}</p>}
+    {show && !ready && <p className="oops" role="alert">{!wallet ? t.create.connectD : off ? t.create.switched : t.create.problem.address}</p>}
+    <div className="acts"><button className="go" disabled={busy}>{t.setup.begin}</button></div>
+    {!coarse() && <Hand t={t} url={link('new')} note={t.create.onPhone} />}
+  </form>;
+}
+/** Everything is ready: one signature and one transaction. This screen can be closed and opened again. */
+function Opening({ t, wallet, onWallet, draft }) {
+  const task = useTask(t), moved = wallet?.address !== draft.owners[0], finished = () => { dropDraft(draft.safe); go(draft.safe, 'ready'); };
+  // It may have been created already: in another tab, or by a transaction whose answer never arrived. Only its first
+  // owner can turn protection on there, so a protected Safe is this one, even with newer keys.
+  useEffect(() => { let on = true; loadSafe(draft.safe).then((s) => on && s?.on && (s.policy.address === draft.policy ? finished() : (dropDraft(draft.safe), go(draft.safe))), () => {}); return () => { on = false; }; }, [draft.safe]);
+  const open = () => task.run(async (st) => { await A.openSafe(draft, wallet, st); finished(); }, 'owner');
+  return <section className="page setup"><Steps names={t.create.steps} at={4} /><h1>{t.create.review}</h1><p className="lead">{t.create.reviewD}</p>
+    <dl className="facts"><div><dt>{t.create.address}</dt><dd><code>{draft.safe}</code><p className="fine">{t.create.notYet}</p></dd></div><div><dt>{t.create.owners}</dt><dd>{draft.owners.map((o, i) => <code key={o}>{o}{i === 0 && ` · ${t.create.you}`}</code>)}</dd></div><div><dt>{t.create.need}</dt><dd>{t.create.of(draft.threshold, draft.owners.length)}, {t.create.plusShort}</dd></div><div><dt>{t.safety.words}</dt><dd><CheckWords policy={draft.policy} /></dd></div></dl>
+    {moved && <p className="note strong">{t.create.moved(short(draft.owners[0]))}</p>}
+    <div className="acts">{moved ? <Btn onClick={onWallet}>{t.wallet}</Btn> : <Btn busy={task.busy} onClick={open}>{t.create.go}</Btn>}</div><p className="fine">{t.create.fee} {t.create.saved}</p>
+    <Status t={t} task={task} />
+    <details className="again"><summary>{t.create.again}</summary><p>{t.create.againD}</p><Btn quiet busy={task.busy} onClick={() => { dropDraft(draft.safe); go('new'); }}>{t.create.againGo}</Btn></details></section>;
+}
+/** @param at a Safe whose keys were already made on this device */
+export function Create({ t, wallet, onWallet, at }) {
+  const task = useTask(t), [plan, setPlan] = useState(null), names = t.create.steps, draft = useMemo(() => (at ? draftOf(at) : null), [at]), waiting = useMemo(() => (at ? [] : drafts()), [at]);
+  if (draft) return <Opening {...{ t, wallet, onWallet, draft }} />;
+  if (!plan) return <section className="page setup"><Steps names={names} at={0} /><Unfinished t={t} list={waiting} />{coarse() && !wallet && !window.ethereum && <div className="note"><NoWallet t={t} /></div>}<Owners {...{ t, wallet, onWallet }} onDone={(owners, threshold) => setPlan(A.planSafe(owners, threshold))} /></section>;
+  return <section className="page setup"><KeyMaker {...{ t, task, names }} at={1} address={plan.safe} onStep={() => setPlan(null)} onKeys={async (k, st) => { st('signing'); keepDraft({ ...plan, ...await A.proveKeys(plan.safe, k) }); onward('new', plan.safe); }} /></section>;
+}
+/** New Safes whose keys exist and that still have to be created. */
+export function Unfinished({ t, list }) {
+  const [made, setMade] = useState([]), left = list.filter((d) => !made.includes(d.safe));
+  // One may have been created after all, by a transaction whose answer this page never saw.
+  useEffect(() => { let on = true; for (const d of list) loadSafe(d.safe).then((s) => { if (s?.on) { dropDraft(d.safe); if (on) setMade((m) => [...m, d.safe]); } }, () => {}); return () => { on = false; }; }, [list]);
+  return left.length > 0 && <div className="safes"><h2>{t.start.unfinished}</h2>{left.map((d) => <button type="button" key={d.safe} onClick={() => go('new', d.safe)}><code>{d.safe}</code><span>{t.start.finish}</span></button>)}</div>;
+}
+
+/**
+ * When owners and keys last approved something together, as first seen here. Turning protection on counts as the first time, so a
+ * later time means a payment was approved since.
+ */
+const firstJoint = (safe) => { const k = `countersign/joint/${safe.address}`, now = Number(safe.state.lastJoint); try { const was = Number(localStorage.getItem(k)); if (was) return was; localStorage.setItem(k, now); } catch { /* private window */ } return now; };
+/** What to do first with a protected Safe. Each line is ticked from what X Layer says, not from what was pressed. */
+export function First({ t, safe }) {
+  const since = useMemo(() => firstJoint(safe), [safe.address]), funded = safe.okb > 0n || Object.keys(TOKENS).some((x) => safe.holds[x] > 0n), paid = safe.nonce > 1n && Number(safe.state.lastJoint) > since;
+  return <ol className="first">{[[funded, t.first.fund, t.first.fundD], [paid, t.first.pay, t.first.payD]].map(([done, h, d], i) => <li key={h} className={done ? 'did' : ''}><span className="nr">{done ? '✓' : i + 1}</span><div><b>{h}</b><p>{d}</p></div></li>)}</ol>;
+}
+/** X Layer's servers can be a few blocks apart, so the Safe, or its protection, may not be visible yet. */
+export function Waiting({ t, address, safe, refresh }) {
+  const [late, setLate] = useState(false), [again, setAgain] = useState(0);
+  useEffect(() => { const i = setInterval(() => !document.hidden && refresh(), 2500), l = setTimeout(() => { setLate(true); clearInterval(i); }, 30_000); return () => { clearInterval(i); clearTimeout(l); }; }, [again, refresh]);
+  return <section className="page">{late ? <><h1>{t.ready.late}</h1><p className="lead">{t.ready.lateD}</p><div className="acts"><Btn onClick={() => { setLate(false); setAgain(again + 1); refresh(); }}>{t.retry}</Btn>{safe ? <Btn second onClick={() => go(address)}>{t.ready.go}</Btn> : <Btn second onClick={() => go()}>{t.back}</Btn>}</div></> : <><h1>{t.ready.wait}</h1><p className="load" aria-busy="true">…</p></>}</section>;
+}
+/** The end of both ways in. */
+export function Ready({ t, safe }) {
+  return <section className="page ready"><div className="seal-sheet"><Field n={linesOf(safe)} /><h1 data-clear>{t.ready.h}</h1><p data-clear>{t.ready.d(safe.threshold, safe.owners.length)}</p></div>
+    <Address t={t} value={safe.address} note={t.ready.address} /><h2>{t.ready.next}</h2><First t={t} safe={safe} />
+    <div className="acts"><Btn onClick={() => go(safe.address)}>{t.ready.go}</Btn><Btn quiet onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn></div></section>;
+}

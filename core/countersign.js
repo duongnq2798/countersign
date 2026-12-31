@@ -117,11 +117,15 @@ export const removeCalls = (safe, version, handler = '0xfd0732Dc9E303f09fCEf3a73
 
 /** Ends a regular payment. rule is what `rules(id)` returned: [cap, used, window, lastDay, period]. */
 export const stopCall = (core, a, rule) => ({ to: core, data: a.kind === 'budget' ? encode('setPayee', [a.token, a.to, 0n, rule[4], rule[3]]) : encode('setOrder', [a.call.to, a.call.value, a.call.data, a.call.operation, 0n, rule[4], rule[3]]) });
-/** For core/decode.js: names Countersign's own calls so that a phone can show them. Unknown bytes stay unknown. */
-export const namer = (core, handler, describeBatch) => ({ to, value, data }) => {
+/**
+ * For core/decode.js: names Countersign's own calls so that a phone can show them. Unknown bytes stay unknown. The setup calls are
+ * named only when they go to the Safe itself: the same bytes sent to a stranger's contract are not setup, and stay blocked.
+ */
+export const namer = (core, handler, describeBatch) => ({ to, value, data, safe }) => {
   if (value !== 0n) return null;
   const own = (abi_, names) => { try { const d = decodeFunctionData({ abi: abi_, data }); return names.includes(d.functionName) && encodeFunctionData({ abi: abi_, functionName: d.functionName, args: d.args }).toLowerCase() === data.toLowerCase() ? d : null; } catch { return null; } };
   if (getAddress(to) !== getAddress(core)) {
+    if (!safe || getAddress(to) !== getAddress(safe)) return null;
     const d = own(safeAbi, ['setGuard', 'setModuleGuard', 'setFallbackHandler']);
     if (d && getAddress(d.args[0]) === getAddress(d.functionName === 'setFallbackHandler' ? handler : core)) return { kind: 'install', part: d.functionName, target: getAddress(to) };
     if (d?.functionName === 'setModuleGuard' && d.args[0] === zeroAddress) return { kind: 'removeModuleGuard', target: getAddress(to) };

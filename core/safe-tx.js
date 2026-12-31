@@ -70,4 +70,6 @@ export function settle(signatures, owners, approvedBy = [], switchedOff = []) {
   return listed(known);
 }
 
-export const packSignatures = (list, threshold) => concat(list.slice(0, threshold).map((x) => x.signature));
+/** One list out of two, each owner once, in the order a Safe demands: by address, lowest first. */
+export const join = (a, b) => listed(new Map([...b, ...a].map((x) => [x.owner, x.signature])));
+export const packSignatures = (list, threshold) => concat(join(list, []).slice(0, threshold).map((x) => x.signature));

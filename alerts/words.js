@@ -2,7 +2,9 @@
 import { formatUnits } from 'viem';
 import { isControl } from '../core/decode.js';
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const sums = (what, loc) => { const m = new Map(); for (const a of what.actions) if (a.kind === 'send') m.set(a.token.symbol, { n: (m.get(a.token.symbol)?.n || 0n) + a.amount, d: a.token.decimals }); return [...m].map(([s, { n, d }]) => `${Number(formatUnits(n, d)).toLocaleString(loc, { maximumFractionDigits: 6 })} ${s}`).join(' + '); };
+/** Cut to 8 decimals, never rounded up, and never shown as 0 when something would move. */
+export const amount = (n, d, loc) => { const unit = 10n ** BigInt(Math.max(0, d - 8)), cut = (n / unit) * unit, [whole, part] = formatUnits(cut, d).split('.'), dot = (1.1).toLocaleString(loc)[1]; return n > 0n && cut === 0n ? `under 0${dot}00000001` : BigInt(whole).toLocaleString(loc) + (part ? dot + part : ''); };
+const sums = (what, loc) => { const m = new Map(); for (const a of what.actions) if (a.kind === 'send') m.set(a.token.address, { s: a.token.symbol, n: (m.get(a.token.address)?.n || 0n) + a.amount, d: a.token.decimals }); return [...m.values()].map(({ s, n, d }) => `${amount(n, d, loc)} ${s}`).join(' + '); };
 const date = (s, loc) => new Date(s * 1000).toLocaleString(loc, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC';
 const list = (what) => { const s = what.actions.filter((a) => a.kind === 'send'); return s.length === 1 ? short(s[0].to) : null; };
 export const words = {

@@ -6,11 +6,12 @@ import { getAddress, isAddress, parseUnits } from 'viem';
 const looksLikeMoney = (x) => !/^usdt0$/i.test(x) && /^[^\p{L}\d]*\d|\p{Sc}|^(usd|usdt0?|okb|vnd|eur)\.?\d/iu.test(x);
 
 /**
+ * @param token 'OKB', 'USDT0' or { decimals }
  * Cells are split by comma, tab, semicolon or space; other text, such as a name, is ignored.
  * @returns { rows: [{ to, amount }], bad, vague } line numbers. vague: "1.200" is 1200 in many countries and 1.2 in others, so it is asked about
  */
 export function readPayments(text, token) {
-  const rows = [], bad = [], vague = [], decimals = token === 'OKB' ? 18 : 6;
+  const rows = [], bad = [], vague = [], decimals = token?.decimals ?? (token === 'OKB' ? 18 : 6);
   let first = true;
   text.split(/\r?\n/).forEach((line, i) => {
     if (!line.trim()) return;

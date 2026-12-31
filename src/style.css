@@ -19,8 +19,6 @@ nav{display:flex;gap:4px;margin-inline:auto}nav a{white-space:nowrap;padding:10p
 @keyframes run{from{stroke-dashoffset:1}}@keyframes appear{from{opacity:0}}
 [data-clear]{width:fit-content}.sheet{display:contents}
 
-.cheque{position:relative;overflow:hidden;color:var(--dark);background:var(--paper);border-radius:22px;padding:22px 26px 20px;isolation:isolate}
-.c-top{display:flex;justify-content:space-between;gap:12px;font-size:14px}.c-top b{font:650 17px var(--d)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:52px}
 .go,.field button{background:var(--ink);color:var(--dark);border-radius:99px;min-height:52px;padding:0 26px;font-weight:600;transition:scale .15s var(--ease),background .2s var(--ease),opacity .2s var(--ease)}
 a.go,a.quiet{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
@@ -32,6 +30,7 @@ a.go,a.quiet{display:inline-flex;align-items:center;justify-content:center;text-
 .field{display:flex;gap:6px;background:#fff;border-radius:99px;padding:5px}.field:focus-within{outline:3px solid var(--dark);outline-offset:2px}.field input{flex:1;border:0;background:none;padding:0 18px;outline:none;font-size:16px;text-overflow:ellipsis}.field button{background:var(--dark);color:#fff;min-height:48px}.field input:focus-visible{outline:none}
 .slide{position:relative;margin-top:auto;height:60px;border-radius:99px;background:var(--dark);color:#fff;display:grid;place-items:center;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none}.slide>span{padding-left:46px;font-weight:550;font-size:15px;position:relative;pointer-events:none}.slide>span.busy{padding:0 46px 0 0}.slide .fill{position:absolute;left:0;top:0;bottom:0;background:#6a32ec;border-radius:99px}
 .slide button{position:absolute;left:4px;top:4px;width:52px;height:52px;border-radius:50%;background:#fff;color:var(--dark);display:grid;place-items:center;cursor:grab;touch-action:none}.slide button:active{cursor:grabbing}.slide svg{width:24px}
+.tick{width:92px;margin-bottom:16px}.tick circle{fill:#4a17bf}.tick path{stroke:#fff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
 footer{padding-block:24px 40px;color:var(--dim);font-size:15px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition-property:color,background-color,opacity!important}}
 .lost{padding-block:12vh}.lost h1{font-size:clamp(32px,5vw,56px);max-width:16ch}.lost p{color:var(--dim);margin-top:14px}.lost .acts{margin-top:28px}

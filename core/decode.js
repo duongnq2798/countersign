@@ -1,8 +1,9 @@
 // Works out what a Safe transaction really does, from its bytes alone. Text supplied by whoever proposed it is never used.
 // Anything not fully understood is reported as `blocked`, and the phone then offers no approve button.
 import { decodeFunctionData, encodeFunctionData, getAddress, hexToBigInt, hexToNumber, maxUint256, parseAbi, size, slice, zeroAddress } from 'viem';
+import { TOKENS } from './tokens.js';
 
-export const TOKENS = { '0x779Ded0c9e1022225f8E0630b35a9b54bE713736': { symbol: 'USDT0', decimals: 6 } };
+export { TOKENS };
 /** Only these may be called with delegatecall, and only to run a list of ordinary calls. */
 export const MULTISENDS = ['0x9641d764fc13c8B624c04430C7356C1C7C8102e2', '0x40A2aCCbd92BCA938b02010E17A5b8929b49130D', '0xA1dabEF33b3B82c7814B6D82A79e50F4AC44102B', '0xA83c336B20401Af773B6219BA5027174338D1836'].map((a) => getAddress(a));
 const MAX_ACTIONS = 200;
@@ -39,7 +40,8 @@ function splitMultiSend(bytes) {
 }
 
 /**
- * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null } `extra` lets the contract adapter name its own calls.
+ * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null, tokens? } `extra` lets the contract adapter name its own calls.
+ * `tokens` maps the address of a token that is not on our list to what `unlistedToken` made of the chain's answers. Without it such a call is unknown.
  * @returns { actions, blocked } blocked is null or a reason: 'refund' | 'delegatecall' | 'batch' | 'unknown' | 'gas'
  */
 export function describe(tx, ctx) {
@@ -56,14 +58,14 @@ export function describe(tx, ctx) {
     if (tx.to === MULTISENDS[3]) calls = calls.map((c) => (c.to === zeroAddress ? { ...c, to: safe } : c));
     if (calls.some((c) => c.operation !== 0)) return { actions, blocked: 'delegatecall' };
   }
-  for (const c of calls) actions.push(one(c, safe, ctx.extra));
+  for (const c of calls) actions.push(one(c, safe, ctx));
   // With safeTxGas set, a Safe reports a failed payment as done. The actions are still listed, for reading history.
   return { actions, blocked: actions.some((a) => a.kind === 'unknown') ? 'unknown' : (tx.safeTxGas ?? 0n) !== 0n ? 'gas' : null };
 }
 
-function one({ to, value, data }, safe, extra) {
+function one({ to, value, data }, safe, { extra, tokens }) {
   const unknown = { kind: 'unknown', to, value, selector: data.slice(0, 10), bytes: size(data) };
-  const own = extra?.({ to, value, data });
+  const own = extra?.({ to, value, data, safe });
   if (own) return own;
   if (data === '0x') return to === safe && value === 0n ? { kind: 'cancel' } : { kind: 'send', to, amount: value, token: { symbol: 'OKB', decimals: 18, address: null } };
   if (value !== 0n) return unknown;
@@ -82,7 +84,7 @@ function one({ to, value, data }, safe, extra) {
       default: return { kind: 'disableModule', module: b };
     }
   }
-  const known = TOKENS[to];
+  const known = TOKENS[to] || tokens?.get(to);
   if (!known) return unknown;
   const t = { ...known, address: to }, d = exact(token, data);
   if (!d) return unknown;
@@ -94,5 +96,11 @@ function one({ to, value, data }, safe, extra) {
 
 /** Actions that change who controls the Safe rather than pay someone. The phone shows these as a warning, not as a payment. */
 export const isControl = (a) => !['send', 'cancel'].includes(a.kind);
+/** Addresses in a transaction that are called like a token but are not on the list. The app asks the chain what they are. */
+export function tokenCalls(tx) {
+  let calls = [tx];
+  if (tx.operation === 1) { const d = MULTISENDS.includes(tx.to) && exact(multi, tx.data); if (!d) return []; try { calls = splitMultiSend(d.args[0]); } catch { return []; } }
+  return [...new Set(calls.filter((c) => c.data !== '0x' && c.value === 0n && !TOKENS[c.to] && exact(token, c.data)).map((c) => c.to))];
+}
 /** Ends a regular payment: a budget of zero, or a standing list that may run zero times. */
 export const isStop = (a) => (a.kind === 'budget' && a.cap === 0n) || (a.kind === 'order' && a.runs === 0n);

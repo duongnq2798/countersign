@@ -110,6 +110,8 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/mutants.mjs` | Breaks one defence at a time and fails if the suites do not notice |
 | `test/v2/core-match.mjs` | What the app builds is what the contract accepts |
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
+| `test/create.mjs` | A Safe opened and protected in one transaction: the promised address, the owners and threshold that were shown, thefts right after, wrong owner lists, and a stranger who opens the empty Safe first |
+| `test/core.mjs` | What a screen shows for a transaction, tokens that borrow a name, hashes, the paper key |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `test/ui/journey.js` | The real screens, on a private copy of X Layer |
 | `test/live.mjs` | The mainnet demo: a whole visit, a visit finished on a phone, everything its server refuses to pay for, and its limits |

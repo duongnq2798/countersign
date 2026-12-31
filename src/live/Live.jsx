@@ -21,7 +21,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** One question to our server. Its answer is a word from `err` or `closed`, never text to show as it is. */
 async function ask(body) {
   let r, d;
-  try { r = await fetch(`/api/live${net.dev ? `?dev=${encodeURIComponent(net.rpc)}` : ''}`, { ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), signal: AbortSignal.timeout(body ? 30000 : 9000) }); d = await r.json(); } catch { throw new Error('net'); }
+  try { r = await fetch(`/api/live${net.dev ? `?dev=${encodeURIComponent(net.nodes[0])}` : ''}`, { ...(body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }), signal: AbortSignal.timeout(body ? 30000 : 9000) }); d = await r.json(); } catch { throw new Error('net'); }
   if (!r.ok) throw new Error(typeof d?.error === 'string' ? d.error : 'net');
   return d;
 }
@@ -73,7 +73,7 @@ function Desk() {
 
   const qr = useMemo(() => (real && run ? renderSVG(`${location.origin}${location.pathname}${location.search}#a=${run.ticket()}`, { border: 3 }) : ''), [real, run]);
   const s = t.steps[step], held = step === 'rob' && theft, live = step !== 'start', off = !!busy, tap = (fn) => () => !off && fn();
-  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${REPO}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app'; } }[step];
+  const main = { start: door?.ready ? open : null, rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${REPO}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app#/new'; } }[step];
   const fees = log.reduce((a, x) => a + x.fee, 0n), hand = step === 'pay' && real ? 'scan' : step === 'pay' || step === 'paid' ? 'phone' : step === 'rob' ? 'attacks' : 'keys';
   const label = busy ? t.busy[busy] : step === 'start' && !door ? t.busy.check : theft && step === 'rob' ? t.next : s.b, people = run && { key: run.key, safe: run.safe, thief: run.thief, supplier: run.payer };
   const funds = { safe: left, thief: step === 'broken' && kind === 'drain' ? LOAN : 0n, supplier: order.torn && order.to === 'supplier' ? LOAN : 0n };

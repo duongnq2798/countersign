@@ -9,7 +9,7 @@ const on = (address) => `https://www.oklink.com/x-layer/address/${address}`, the
 
 /** The footer's columns: [key of the heading, [[key of the label, address]]]. Their words are in text.js, `frame`. */
 export const COLUMNS = [
-  ['product', [['app', '/app'], ['demo', '/live'], ['check', '/#check'], ['plans', '/#plans']]],
+  ['product', [['app', '/app'], ['create', '/app#/new'], ['demo', '/live'], ['check', '/#check'], ['plans', '/#plans']]],
   ['security', [['how', '/#how'], ['proof', '/#proof'], ['model', MODEL], ['qa', file('docs/QA_REPORT.md')]]],
   ['chain', [['contract', on(live.core)], ['handler', on(live.handler)], ['source', SOURCE], ['safe', on(SAMPLE)], ['theft', TX + theft]]],
   ['code', [['repo', REPO], ['solidity', file('contracts/v2/Countersign.sol')], ['run', `${REPO}#run-it`], ['issue', `${REPO}/issues`]]],

@@ -1,0 +1,115 @@
+{
+ "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
+ "read": 79979894,
+ "safes": {
+  "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 3
+   },
+   "regular": 1,
+   "exits": 0,
+   "left": "",
+   "tx": "0x0ed3ad48d6ba7338c522fb3ac4fc4fb014a62a51aefa24da8683c281975b315a",
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D"
+  },
+  "0x6aE18D19bAEFa3C1e7C30911f9bae9c00ceBA7aB": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x20244af94c58ea35bda7e1f54635d85265ce533f36dc3e544d0a214e0383fad4",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0x7211b9d2C77946B54652125b2EBb7c08A2f6119f": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xd305c2c34e8d7739679a655bb3a1956be1d0dc4cd574d53810815c08ecf82716",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0xf0e5b805F546060249EFf4f648d0CE6fedcb6bCb": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xb2482b587a08900a49f9ed812851f4e011c82ac8d8bcdcbc61b788c6b17130e3",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0xD07c30662bfe3417C566710E2bb37C27Fe00732c": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x62cec49a648cc0b85f4cbda8fc8533c88db14dab4c3fd714bc2dd5ede9ccffd5",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0x35962782CC4Fa9afD18eb917557ca0C0B694Df76": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xfd18bc7349335b394a7192cd3964ecab7df45fd2fbc576cd9d9eb399eaf9616c",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0xeE6185aC671674e9d27dF259B0E15F3f7E45eb69": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x61243c13ec196875b00111ce5cf9e9d852c4a4d67abb86dc4d566b7d1931a09e",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0x5bb60C49d2D0fd37E47E05E2103590e3F4372884": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x7627358b881350abeb8cdc7f6f27c1e5e0a08483fc604da8b9da8d9a484557c0",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0xD14b515DeDcdeC679e7c2732FB98d99dFd37781B": {
+   "protected": "2026-12-31",
+   "approvals": {},
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x67d5496fc3163e3750cf023c108856ae7760e11e6bbf62658a88057d33681515",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  },
+  "0x469FE08Fa86fD9F1f0C4698220C935654d7830Ad": {
+   "protected": "2026-12-31",
+   "approvals": {
+    "2026-12-31": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x44f34a8fe48acfdb177ff82c62883df2cd67b65bc140820a3ba11cae9e0098f3",
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3"
+  }
+ },
+ "at": "2026-12-31T20:29Z"
+}

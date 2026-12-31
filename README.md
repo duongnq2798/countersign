@@ -2,9 +2,9 @@
 
 # Countersign
 
-**A post-quantum approval for the Safe multisig your team already uses on X Layer.**
+**Post-quantum approval for a team's shared money on X Layer. Create a protected Safe in one transaction, or add it to the Safe you already have.**
 
-Whoever collects enough owner keys, by theft today or with a quantum computer later, takes the whole treasury. With Countersign on, a Safe also needs a post-quantum signature over that exact transaction. X Layer's precompiles verify it on-chain. The Safe, its address, its owners and its funds stay where they are.
+Whoever collects enough owner keys, by theft today or with a quantum computer later, takes the whole treasury. With Countersign on, a payment also needs a post-quantum signature over that exact transaction, unless it fits a budget or payroll that was approved that way before. X Layer's precompiles verify it on-chain. A Safe you already have keeps its address, its owners and its funds.
 
 | Key | Scheme | Where it lives | Used for |
 |---|---|---|---|
@@ -21,6 +21,8 @@ No admin, no upgrade switch, no charge beyond X Layer's own network fee. If ever
 
 **Steal it yourself, on mainnet.** [This page](https://countersignpq.com/live) gives you a new Safe with money in it and both of its owner keys. You try to rob it, X Layer refuses, then you approve a payment with a post-quantum signature. It takes about half a minute, every step is a transaction you can open, and we pay the fees.
 
+**Make your own.** [Create a protected Safe](https://countersignpq.com/app#/new): choose the owners, write down a paper key, sign once, send one transaction. The Safe is protected from its first block, so there is no moment when owner keys alone could empty it. X Layer's fee is about 0.00002 OKB. This one needs a wallet.
+
 **See a Safe with a history.** [Open our own test Safe in the app](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history). Its history shows a theft that X Layer refused although it had enough owner signatures, then payments approved with ML-DSA-65 and with SLH-DSA. Every line links to its transaction.
 
 **Check it.** Node.js 20.19 or newer, no key, nothing is sent, under a minute:
@@ -30,18 +32,30 @@ npm ci
 npm run verify
 ```
 
-It proves that the live contracts come from this source, that X Layer's post-quantum verifiers answer correctly, that the transactions below did what we say, and that a Safe keeps working after an owner takes OKX's upgrade.
+It proves that the live contracts come from this source, that X Layer's post-quantum verifiers answer correctly, that the transactions below did what we say, and that a Safe keeps working after an owner takes OKX's upgrade. `npm run ledger` counts everyone who has ever used the live contract, straight from its events.
 
 | Criterion | What to look at |
 |---|---|
-| Commercial use | Teams keep their Safe, address and signers, so there is nothing to migrate. [Planned prices](https://countersignpq.com/#plans): 0 USDT for one Safe, 49 USDT a month for a team that wants alerts and payroll history, from 299 USDT a month for a treasury with many Safes. One Safe works today; the other two are planned |
-| Users and on-chain activity | The activity above is our own test Safe. We count no users until people outside the team protect a Safe of their own, and will list only those who agree |
+| Commercial use | [Who it is for and how it earns](#who-it-is-for). A team with a Safe has nothing to migrate; a team without one starts protected |
+| Users and on-chain activity | `npm run ledger` sorts every Safe on the live contract into three groups: protected by accounts that are not ours, made by the public demo, and ours. Demo runs and our own tests are never called users |
 | Post-quantum integration | Both X Layer precompiles, OKX's own SDK, unchanged, for every signature, OKX post-quantum accounts as approvers, and owners who took OKX's upgrade. The last two are tested in simulation, not yet with a released OKX Wallet |
-| Completeness | Live contracts with verified source, app, and the tests under [Run it](#run-it) |
+| Completeness | Live contracts with verified source, one app from the first owner to the last payment, and the tests under [Run it](#run-it) |
 
-### Four fair questions
+## Who it is for
 
-**OKX Wallet is getting a post-quantum upgrade. Why is this needed?** The upgrade protects one account. It does not change what a Safe accepts from its other owners. It also has a side effect: once an account turns its ordinary key off, X Layer refuses that key's signatures, and the Safe versions we tested (1.3.0, 1.4.1 and 1.5.0) can no longer count that owner's signature. A 2-of-3 Safe with two such owners cannot collect enough ordinary signatures. Countersign's app notices such owners and lets them approve on-chain instead. [The test](test/upgraded-owner.mjs) uses a real account that made the switch.
+**Teams that hold money together:** token projects and their treasuries, funds, and companies that pay people and suppliers from a Safe. They already ask two or three people to sign. What they lack is a lock that does not fall with those same keys.
+
+**How it earns.** The protection itself costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams pay for the work around it: 49 USDT a month, planned, for alerts, several approvers and payroll history; for many Safes, terms agreed with each team. If a team stops paying, its Safe stays protected and can still leave. [Plans](https://countersignpq.com/#plans).
+
+**Why X Layer.** The approval is an ML-DSA-65 signature of 3,309 bytes. X Layer checks it in a built-in contract, so an approved payment costs about 0.000004 OKB in fees.
+
+**Next.** An independent audit before we suggest it for large amounts, then alerts, then several approvers in the app.
+
+**Team.** One developer. Updates at [@countersign_pq](https://x.com/countersign_pq).
+
+## Four fair questions
+
+**OKX Wallet is getting a post-quantum upgrade. Why is this needed?** The upgrade protects one account. It does not change what a Safe accepts from its other owners. Teams move one owner at a time, and until the last one has moved, the Safe is as weak as its ordinary keys. Countersign puts a post-quantum signature on the shared money from the first day. The upgrade also has a side effect: once an account turns its ordinary key off, X Layer refuses that key's signatures, and the Safe versions we tested (1.3.0, 1.4.1 and 1.5.0) can no longer count that owner's signature. A 2-of-3 Safe with two such owners cannot collect enough ordinary signatures. Countersign's app notices such owners and lets them approve on-chain instead. [The test](test/upgraded-owner.mjs) uses a real account that made the switch.
 
 **Why a guard, and not a new wallet?** A guard is part of the Safe itself. It is asked about every transaction the owners sign, whichever site or script sends it, so stolen owner keys cannot go around our app. The [security model](docs/SECURITY.md) covers modules and allowances that were set up earlier.
 
@@ -80,11 +94,14 @@ The same test Safe first ran [version 1](deployments/196.json) and [moved to ver
 
 ## What it does
 
+- **A new Safe, protected from its first block.** Safe 1.5.0, up to 10 owners, opened with one signature and one transaction. The address is known, and shown, before anything is sent. [The test](test/create.mjs) opens such Safes in simulation and then tries to rob them.
 - **One step.** Approve and pay in the same transaction.
+- **Any ERC-20 token, and OKB.** Known tokens by name. Any other token is marked, and one that borrows a known name is shown by its address only.
 - **Teams.** 1 to 8 approval keys with a threshold, plus one paper key. Yes needs the threshold, no needs one key. The contract does this today; the app sets up one approval key.
 - **Regular payments.** Approve a supplier budget or an exact payroll list once. The owners can then repeat it each day, week or month without the phone.
 - **An exit you can object to.** Owners alone can leave only after a public wait. An approved payment cancels a pending exit, and one post-quantum key can object to it. Someone has to notice it.
 - **Hidden modules blocked** on Safe 1.5.0, and off-chain Safe messages that need both kinds of signature.
+- **The state of every owner.** The app and [Check a Safe](https://countersignpq.com/#check) read from X Layer who turned the ordinary key off and who holds OKX's post-quantum SBT. Both are shown, neither is a condition.
 - **A phone app.** The full journey passes on a private copy of X Layer. It has not been tried on a real phone or with a real wallet app yet.
 - **No wallet needed to approve.** The device keeps a little OKB for fees, in a key with no power over the Safe.
 - **Owners who took OKX's upgrade** can approve on-chain from the app, and an OKX post-quantum account can be the approver. Both pass in simulation against the live Safe and OKX contracts. No released OKX Wallet has been tried.
@@ -100,10 +117,13 @@ Needs Node.js 20.19 or newer.
 ```sh
 npm ci
 npm run verify           # this page's claims against mainnet, under a minute
+npm run ledger           # who uses the live contract, counted from its events
 npm run dev              # the site, the demo and the app (Next.js), http://localhost:5173
 npm run build && npm start  # the version that is deployed, http://localhost:4173
 npm test                 # version 1: attack tests on Safe 1.4.1
 npm run test:v2          # version 2: attacks, rules, exits, app and fees
+npm run test:create      # opens protected Safes from nothing, and attacks them
+npm run test:service     # the app when Safe's service is slow, busy or down
 npm run test:v2:mutants  # breaks one defence at a time; the tests must notice
 ```
 

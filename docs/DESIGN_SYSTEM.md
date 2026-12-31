@@ -9,7 +9,7 @@ A payment is a paper order that hangs on its Safe by a perforation.
 - **Paid:** the order tears off and leaves with the money.
 - **Refused:** it pulls, gets stamped and stays where it is.
 
-So the headline, "Steal both keys. The money stays put.", and the picture say the same thing, without colour, sound or reading. The same paper returns for the real transactions, for the explanation, and at the end for the visitor's own Safe.
+So the headline, "Steal both keys. The money stays put.", and the picture say the same thing, without colour, sound or reading. The same paper is the payment order in the app ([Order.jsx](../src/console/Order.jsx)): every owner signs a line, and the last line is the countersignature. It also returns for the real transactions, for the explanation, and at the end for the visitor's own Safe.
 
 ## The protective lines
 

@@ -9,6 +9,9 @@ import { mlDsaVerify } from './pqc.js';
 
 export const EOA_POLICY = '0x97cfa1f04861fec1d3093caae908261fbe4e61ae';
 export const eoaPolicyAbi = parseAbi(['function isEoaSignDisabled(address) view returns (bool)']);
+/** OKX's soulbound token for accounts with a post-quantum key. Read only: whether someone has it, never a condition for anything. */
+export const PQ_SBT = '0xb6cfcef7bfa347e9976d2a22eec6b8e48002db04';
+export const pqSbtAbi = parseAbi(['function hasClaimed(address) view returns (bool)']);
 /** ERC-1967: where a proxy keeps the address of its code. */
 export const IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 /** The code OKX's own factory gives its accounts today. Tried last, for an account that does not name its code. */

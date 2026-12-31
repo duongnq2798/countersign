@@ -4,12 +4,13 @@ import { concat, createPublicClient, encodeFunctionData, getAddress, http, kecca
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
 import { execCall, readExec } from '../core/countersign.js';
-import { MULTISENDS, describe, isControl, isStop } from '../core/decode.js';
+import { MULTISENDS, describe, isControl, isStop, tokenCalls } from '../core/decode.js';
+import { TOKENS, unlistedToken } from '../core/tokens.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
 import { readPayments } from '../core/payments.js';
 import { WORDS, fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
-import { BadInput, approvedSignature, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash, settle } from '../core/safe-tx.js';
+import { BadInput, approvedSignature, join, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash, settle } from '../core/safe-tx.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
 
 let bad = 0, n = 0;
@@ -95,8 +96,28 @@ r = d({ to: SAFE, data: enc('swapOwner', [A, SAFE, B]) }); is('an owner swap nam
 r = describe({ ...plainTx({ to: USDT0, data: pay, nonce: 1n }), safeTxGas: 1n }, { safe: SAFE }); is('a payment that may fail in silence is blocked, but still listed', r.blocked === 'gas' && r.actions[0].kind === 'send');
 is('an unknown call stays unknown when it also sets safeTxGas', describe({ ...plainTx({ to: B, data: pay, nonce: 1n }), safeTxGas: 1n }, { safe: SAFE }).blocked === 'unknown');
 
+// --- signatures that arrive late
+{ const lo = { owner: '0x1111111111111111111111111111111111111111', signature: '0xaa' }, hi = { owner: '0x9999999999999999999999999999999999999999', signature: '0xbb' };
+  is('a late signature of a lower address still goes first, as a Safe demands', packSignatures(join([hi], [lo]), 2) === '0xaabb' && packSignatures([hi, lo], 2) === '0xaabb'); is('and each owner counts once', join([hi, lo], [hi]).length === 2); }
+
+// --- tokens that are not on the list
+const pepe = unlistedToken(B, 'PEPE', 18, 1000n), held = new Map([[B, pepe]]), dt = (x) => describe(plainTx({ nonce: 1n, ...x }), { safe: SAFE, tokens: held });
+r = dt({ to: B, data: pay }); is('a token the chain describes can be paid, and is marked as not on the list', !r.blocked && r.actions[0].kind === 'send' && r.actions[0].token.symbol === 'PEPE' && r.actions[0].token.unlisted === true && r.actions[0].token.address === B);
+is('a payment in such a token still may not carry extra bytes or OKB', dt({ to: B, data: pay + '00' }).blocked === 'unknown' && dt({ to: B, data: pay, value: 1n }).blocked === 'unknown');
+is('names that imitate a listed token or OKB are not repeated', ['USDT0', 'USDTO', 'usdt0', '0KB', 'OKB', 'U5DT0', 'WOKB', 'wokb', 'xBTC', 'USDT0.', 'U$DT0', 'U$DC', 'aXlrUSDC', 'stOKB', 'О\u200dKB', '\u202eBKO', 'A B', '', 'WAYTOOLONGNAME', null].every((s) => unlistedToken(B, s, 18, 1n).symbol.startsWith('token 0x')) && ['PEPE', 'BRK.Bx', 'USD+'].every((s) => unlistedToken(B, s, 6, 1n).symbol === s));
+is('a contract that does not answer like a token stays unknown', unlistedToken(B, 'X', null, 1n) === null && unlistedToken(B, 'X', 6, null) === null && unlistedToken(B, 'X', 77, 1n) === null && unlistedToken(USDT0, 'FAKE', 1, 1n).symbol === 'USDT0');
+is('the app looks up exactly the tokens it does not know', tokenCalls(plainTx({ to: B, data: pay, nonce: 1n })).join() === B && !tokenCalls(plainTx({ to: USDT0, data: pay, nonce: 1n })).length && !tokenCalls(plainTx({ to: B, data: '0x12345678', nonce: 1n })).length && tokenCalls(plainTx({ to: MULTISENDS[0], operation: 1, data: enc('multiSend', [concat([part(USDT0, pay), part(B, pay), part(B, pay), part(A, '0x', 3n)])]), nonce: 1n })).join() === B);
+{ const { symbol, decimals } = (() => { const t = parseAbi(['function symbol() view returns (string)', 'function decimals() view returns (uint8)']); return { symbol: (a) => pub.readContract({ address: a, abi: t, functionName: 'symbol' }), decimals: (a) => pub.readContract({ address: a, abi: t, functionName: 'decimals' }) }; })();
+  const all = await Promise.all(Object.entries(TOKENS).map(async ([a, x]) => (await decimals(a)) === x.decimals && (await symbol(a)).replace('₮', 'T') === x.symbol)); is('every listed token answers on X Layer with the name and decimals we show', all.length === 9 && all.every(Boolean)); }
+
 // --- regular payments: stopping one
 const CORE = getAddress(pad('0xc0de', { size: 20 })), see = (call) => describe(plainTx({ nonce: 1n, ...call }), { safe: SAFE, extra: C.namer(CORE, A, (x) => describe({ ...x, gasPrice: 0n }, { safe: SAFE })) }).actions[0];
+{ // the setup calls count as setup only on the Safe itself
+  const on = (to, name, arg) => describe(plainTx({ to, data: C.safeCall(name, [arg]), nonce: 1n }), { safe: SAFE, extra: C.namer(CORE, A) });
+  is('setup calls on the Safe itself are named', on(SAFE, 'setGuard', CORE).actions[0].kind === 'install' && on(SAFE, 'setFallbackHandler', A).actions[0].kind === 'install' && on(SAFE, 'setModuleGuard', CORE).actions[0].kind === 'install' && on(SAFE, 'setModuleGuard', zeroAddress).actions[0].kind === 'removeModuleGuard');
+  is('the same calls to a stranger are unknown and block the transaction', [['setGuard', CORE], ['setFallbackHandler', A], ['setModuleGuard', CORE], ['setModuleGuard', zeroAddress]].every(([n, x]) => on(B, n, x).blocked === 'unknown'));
+  const mixed = describe(plainTx({ ...C.batch([{ to: USDT0, data: pay }, { to: B, data: C.safeCall('setFallbackHandler', [A]) }]), nonce: 1n }), { safe: SAFE, extra: C.namer(CORE, A) }); is('one such call hidden behind a payment blocks the whole batch', mixed.blocked === 'unknown' && mixed.actions[1].to === B);
+}
 const payroll = C.batch([{ to: USDT0, data: pay }, { to: B, value: 3n }]), budget = see({ to: CORE, data: C.encode('setPayee', [USDT0, A, 9n, 1, 30000]) }), order = see({ to: CORE, data: C.encode('setOrder', [payroll.to, 0n, payroll.data, 1, 1n, 2, 30000]) });
 is('a budget and a standing list are not a stop, and are readable without safeTxGas', !isStop(budget) && !isStop(order) && order.inner.blocked === null && order.inner.actions.length === 2);
 const noBudget = see(C.stopCall(CORE, budget, [9n, 0n, 1, 30000, 1])), noOrder = see(C.stopCall(CORE, order, [1n, 0n, 1, 30000, 2]));

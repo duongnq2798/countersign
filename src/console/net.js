@@ -6,13 +6,19 @@ import { NetworkError } from '../chain.js';
 import * as C from '../../core/countersign.js';
 import { purseBalance, sendFromPurse } from './purse.js';
 import { forget, unlisted } from './unlisted.js';
-import { EOA_POLICY, IMPLEMENTATION_SLOT, eoaPolicyAbi } from '../../core/okx.js';
+import { EOA_POLICY, IMPLEMENTATION_SLOT, PQ_SBT, eoaPolicyAbi, pqSbtAbi } from '../../core/okx.js';
+import { TOKENS, unlistedToken } from '../../core/tokens.js';
+import { describe, tokenCalls } from '../../core/decode.js';
+import { askAgainFor, serviceFetch } from './service.js';
+import { SAMPLE } from './sample.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, nextFree, pending } from '../../core/safe-service.js';
-import { ownerSignatures, safeTxHash, settle } from '../../core/safe-tx.js';
+import { join, ownerSignatures, safeTxHash, settle } from '../../core/safe-tx.js';
 
 // Only a development build can be pointed at the private test chain.
 const devUrl = process.env.NODE_ENV === 'development' ? new URLSearchParams(location.search).get('dev') : null;
-export const net = { rpc: 'https://rpc.xlayer.tech', service: SERVICE, ...live, dev: null };
+/** Two public nodes run by OKX. When one is silent or overloaded, the next try goes to the other. A signed transaction is the same bytes on both, so it can never be paid twice. */
+export const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'];
+export const net = { nodes: NODES, service: SERVICE, ...live, dev: null };
 export const USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', EXPLORER = 'https://www.oklink.com/x-layer/';
 
 export class Reverted extends Error { constructor(name) { super(name); this.reason = name; } }
@@ -21,7 +27,7 @@ export async function rpc(method, params = []) {
   for (let i = 0; i < 4; i++) {
     let d;
     try {
-      const r = await fetch(net.rpc, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(20000) });
+      const r = await fetch(net.nodes[i % net.nodes.length], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(net.dev ? 20000 : 9000) });
       if (r.status !== 429 && r.status < 500) d = await r.json(); else last = `HTTP ${r.status}`;
     } catch (e) { last = e.message; }
     if (d && 'result' in d) return d.result;
@@ -38,7 +44,7 @@ const reason = (data) => { try { const e = decodeErrorResult({ abi: C.abi, data 
 
 export async function boot() {
   if (!devUrl) return;
-  net.rpc = devUrl; net.service = `${devUrl}/service`;
+  net.nodes = [devUrl]; net.service = `${devUrl}/service`;
   const d = await rpc('dev_info');
   Object.assign(net, { core: d.core, handler: d.handler, dev: d });
 }
@@ -60,23 +66,40 @@ export async function loadPolicy(address) {
   if (!policies.has(address)) { const p = C.readPolicy(net.core, address, await rpc('eth_getCode', [address, 'latest'])); if (!p) return null; policies.set(address, p); }
   return policies.get(address);
 }
+/** Tokens that are not on our list, as the chain describes them. Kept while the page is open. */
+export const book = new Map();
+const erc20 = parseAbi(['function decimals() view returns (uint8)', 'function symbol() view returns (string)', 'function totalSupply() view returns (uint256)', 'function supportsInterface(bytes4) view returns (bool)']);
+/** Asks the chain about tokens nobody has looked up yet. One that does not answer like a token stays unknown, and a payment in it stays blocked. */
+export async function learn(addresses) {
+  const ask = [...new Set(addresses.map((x) => getAddress(x)))].filter((x) => !TOKENS[x] && !book.has(x) && x !== zeroAddress).slice(0, 40);
+  if (!ask.length) return;
+  const r = await readMany(ask.flatMap((x) => [[erc20, x, 'decimals'], [erc20, x, 'symbol'], [erc20, x, 'totalSupply'], [erc20, x, 'supportsInterface', ['0x80ac58cd']]]));
+  // An NFT collection can have a transfer that looks the same, where the number names a piece and not an amount.
+  ask.forEach((x, i) => { const [decimals, symbol, supply, nft] = r.slice(4 * i, 4 * i + 4), tok = nft === true ? null : unlistedToken(x, symbol, decimals, supply); if (tok) book.set(x, tok); });
+}
+export const tokenAt = (a) => TOKENS[getAddress(a)] || book.get(getAddress(a)) || null;
+/** Tokens in payments, and in the regular payments a transaction would allow. */
+export const learnFrom = async (safe, items) => learn(items.filter((i) => i.tx).flatMap(({ tx }) => [...tokenCalls(tx), ...describe(tx, { safe, extra: C.namer(net.core, net.handler) }).actions.flatMap((a) => (a.kind === 'budget' ? [a.token] : a.kind === 'order' ? tokenCalls(a.call) : []))])).catch(() => {});
+
 /** Everything the screens show about a Safe. Null when the address is not a Safe. */
 export async function loadSafe(address) {
   const safe = getAddress(address), s = (fn, args) => [safeAbi, safe, fn, args], c = (fn, args = [safe]) => [C.abi, net.core, fn, args];
-  const [version, threshold, owners, nonce, modules, guard, handler, usdt, okb, time, state, escape, level, vetoed] = await readMany([
+  const known = [...Object.keys(TOKENS), ...book.keys()], [version, threshold, owners, nonce, modules, guard, handler, okb, time, state, escape, level, vetoed, ...sums] = await readMany([
     s('VERSION'), s('getThreshold'), s('getOwners'), s('nonce'), s('getModulesPaginated', ['0x0000000000000000000000000000000000000001', 20n]), s('getStorageAt', [GUARD, 1n]), s('getStorageAt', [HANDLER, 1n]),
-    [safeAbi, USDT0, 'balanceOf', [safe]], [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('vetoedAt')]);
+    [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('vetoedAt'), ...known.map((x) => [safeAbi, x, 'balanceOf', [safe]])]);
   if (!owners || threshold === null || nonce === null) return null;
   if (time === null || state === null || level === null || escape === null || vetoed === null) throw new NetworkError('incomplete answer');
   const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), [policy, upgraded] = await Promise.all([st.policy === zeroAddress ? null : loadPolicy(st.policy), switchedOff(owners)]), a = (w) => getAddress(`0x${w.slice(-40)}`);
   if (!policy && st.policy !== zeroAddress) throw new NetworkError('keys not readable yet');
   return {
-    address: safe, version, threshold: Number(threshold), owners: [...owners], upgraded, nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), usdt, okb, now, state: st, level: Number(level), generation: st.generation,
+    address: safe, version, threshold: Number(threshold), owners: [...owners], upgraded, nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), okb, usdt: sums[known.indexOf(USDT0)], holds: Object.fromEntries(known.map((x, i) => [x, sums[i]])), now, state: st, level: Number(level), generation: st.generation,
     on: Number(level) > 0, policy, exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, now),
   };
 }
 /** Of these accounts, those whose ordinary key was turned off (OKX's post-quantum upgrade). Read afresh each time: it can be undone. */
 export async function switchedOff(accounts) { const off = await readMany(accounts.map((o) => [eoaPolicyAbi, EOA_POLICY, 'isEoaSignDisabled', [o]])); return accounts.filter((_, i) => off[i] === true); }
+/** Of these accounts, those that hold OKX's post-quantum soulbound token. Shown, never required. */
+export async function sbtHolders(accounts) { const has = await readMany(accounts.map((o) => [pqSbtAbi, PQ_SBT, 'hasClaimed', [o]])); return accounts.filter((_, i) => has[i] === true); }
 /** Per hash, the owners who approved it on-chain with the Safe's own approveHash. */
 async function approvals(safe, hashes) {
   const out = hashes.map(() => []), asks = hashes.flatMap((h, i) => safe.owners.map((o) => [i, o, h]));
@@ -84,36 +107,65 @@ async function approvals(safe, hashes) {
   return out;
 }
 /** Counts signatures the way the Safe will: without switched-off keys, with approvals made on-chain. */
-export async function settleAll(safe, items) { if (!items.length) return items; const by = await approvals(safe, items.map((i) => i.hash)).catch(() => items.map(() => [])); return items.map((i, k) => ({ ...i, signatures: settle(i.signatures, safe.owners, by[k], safe.upgraded) })); }
+export async function settleAll(safe, items) { if (!items.length) return items; await learnFrom(safe.address, items); const by = await approvals(safe, items.map((i) => i.hash)).catch(() => items.map(() => [])); return items.map((i, k) => ({ ...i, signatures: settle(i.signatures, safe.owners, by[k], safe.upgraded) })); }
 /** Code addresses an OKX account's signature may name: the account's own, and that of the code an upgraded account points to. */
 export async function okxCode(account) {
   const code = await rpc('eth_getCode', [account, 'latest']), to = code.startsWith('0xef0100') ? `0x${code.slice(8, 48)}` : null, a = (w) => `0x${w.slice(-40)}`;
   return [a(await rpc('eth_getStorageAt', [account, IMPLEMENTATION_SLOT, 'latest'])), ...(to ? [to, a(await rpc('eth_getStorageAt', [to, IMPLEMENTATION_SLOT, 'latest']))] : [])];
 }
-const svcFetch = (url, o) => fetch(url.replace(SERVICE, net.service), o);
-export async function loadPending(safe) { const p = await pending(safe.address, safe.nonce, safe.owners, svcFetch); 
-  const here = new Set(p.items.map((i) => i.hash)), items = p.items.map((i) => ({ ...i, listed: true }));
-  forget(safe.address, (x) => here.has(x.safeTxHash) || BigInt(x.nonce) < safe.nonce);
-  for (const raw of unlisted(safe.address)) try { items.push({ ...(await checkRecord(safe.address, raw, safe.owners)), listed: false }); } catch { /* damaged storage */ }
-  return { ...p, items: await settleAll(safe, items.sort((a, b) => (a.tx.nonce < b.tx.nonce ? -1 : a.tx.nonce > b.tx.nonce ? 1 : 0))) };
+const svcFetch = (url, o) => serviceFetch(url.replace(SERVICE, net.service), o), freshFetch = (url, o) => svcFetch(url, { ...o, fresh: true });
+/** Adds signatures kept on this device to a payment. `local`: Safe's service does not have all of them, so only the page's own link carries them. */
+export function merge(item, own) { const signatures = join(item.signatures, own.signatures); return signatures.length > item.signatures.length ? { ...item, signatures, local: true } : item; }
+/** Payments waiting. `down` means Safe's service gave no list, and only what this device keeps is shown. */
+export async function loadPending(safe) {
+  let p, down = false;
+  try { p = await pending(safe.address, safe.nonce, safe.owners, svcFetch); } catch { down = true; p = { items: [], rejected: 0 }; }
+  const items = p.items.map((i) => ({ ...i, listed: true })), done = new Set();
+  for (const raw of unlisted(safe.address)) try {
+    const own = await checkRecord(safe.address, raw, safe.owners), i = items.findIndex((x) => x.hash === own.hash);
+    if (own.tx.nonce < safe.nonce) done.add(own.hash);
+    else if (i < 0) items.push({ ...own, listed: false, local: true });
+    else { items[i] = merge(items[i], own); if (!items[i].local) done.add(own.hash); }
+  } catch { /* damaged storage */ }
+  forget(safe.address, (x) => done.has(x.safeTxHash));
+  return { ...p, down, items: await settleAll(safe, items.sort((a, b) => (a.tx.nonce < b.tx.nonce ? -1 : a.tx.nonce > b.tx.nonce ? 1 : 0))) };
 }
 /** The number for a new proposal, read afresh, because the screen's own list can be 15 seconds old. */
 export async function nonceNow(safe) { const [nonce] = await readMany([[safeAbi, safe.address, 'nonce']]); if (nonce === null) throw new NetworkError('incomplete answer'); return nonce; }
-export async function freeNumber(safe) { const nonce = await nonceNow(safe); return nextFree(safe.address, nonce, safe.owners, svcFetch, unlisted(safe.address).map((x) => BigInt(x.nonce))); }
-export async function loadOne(safe, hash) {
-  const mine = unlisted(safe.address).find((x) => x.safeTxHash === hash.toLowerCase());
+export async function freeNumber(safe) { const nonce = await nonceNow(safe); return nextFree(safe.address, nonce, safe.owners, freshFetch, unlisted(safe.address).map((x) => BigInt(x.nonce))); }
+/** What this device, and the page's own link, know about one payment. Safe's service is not asked. */
+export async function ownOne(safe, hash, packed) {
+  let own = null;
+  for (const raw of [unlisted(safe.address).find((x) => x.safeTxHash === hash.toLowerCase()), packed]) if (raw) try { const r = await checkRecord(safe.address, raw, safe.owners); if (r.hash === hash.toLowerCase()) own = own ? merge(own, r) : r; } catch { /* a damaged link is the same as no link */ }
+  return own && { ...own, listed: false, local: true };
+}
+/** One payment: the service's record, with the signatures only we have added to it. */
+export async function loadOne(safe, hash, own, fresh = false) {
   let r = null;
-  try { r = await byHash(safe.address, hash, safe.owners, svcFetch); if (r) r = { ...r, listed: true }; } catch (e) { if (!mine) throw e; }
-  if (!r && mine) r = { ...(await checkRecord(safe.address, mine, safe.owners)), listed: false };
+  try { r = await byHash(safe.address, hash, safe.owners, fresh ? freshFetch : svcFetch); } catch (e) { if (!own) throw e; }
+  r = r ? { ...r, listed: true } : own;
+  if (r?.listed && own) r = merge(r, own);
   return r && (await settleAll(safe, [r]))[0];
 }
-export async function safesOf(owner) { const r = await svcFetch(`${SERVICE}/v1/owners/${getAddress(owner)}/safes/`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); return (await r.json()).safes.map((x) => getAddress(x)); }
+export async function safesOf(owner) { const r = await svcFetch(`${SERVICE}/v1/owners/${getAddress(owner)}/safes/`); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); return (await r.json()).safes.map((x) => getAddress(x)); }
 /** Executed transactions, newest first: the app finds standing rules in them and reads each from the chain. */
 export const ruleHistory = async (safe) => (await executed(safe)).results;
-/** The newest 100, and whether there are older ones. */
-export async function executed(safe) { const r = await svcFetch(`${SERVICE}/v2/safes/${safe.address}/multisig-transactions/?executed=true&ordering=-nonce&limit=100`, { signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); const d = await r.json(); return { results: d.results || [], more: !!d.next }; }
+/** The newest 100, and whether there are older ones. `behind`: X Layer already ran one that Safe's service does not list yet. */
+const lags = new Map();
+export async function executed(safe) {
+  const url = `${SERVICE}/v2/safes/${safe.address}/multisig-transactions/?executed=true&ordering=-nonce&limit=100`, saved = safe.address === SAMPLE ? (await import('./sample-history.json')).default : null;
+  // The example's list is also kept in this project, so that it opens even when Safe's service is busy. It is checked line by line like any other answer.
+  if (saved && BigInt(saved[0].nonce) === safe.nonce - 1n) return { results: saved, more: false, behind: false };
+  const r = await svcFetch(url).catch((e) => ({ ok: false, status: e.message }));
+  if (!r.ok) { if (saved) return { results: saved, more: false, behind: true }; throw new NetworkError(`HTTP ${r.status}`); }
+  const d = await r.json(), results = d.results || [];
+  const behind = safe.nonce > 0n && !(results[0] && BigInt(results[0].nonce) >= safe.nonce - 1n);
+  // Asked again soon, but only a few times for each number: the service gives every visitor a few thousand questions a month.
+  if (behind) { const k = `${safe.address}/${safe.nonce}`, n = lags.get(k) || 0; if (n < 8) { lags.set(k, n + 1); askAgainFor(url.replace(SERVICE, net.service)); } }
+  return { results, more: !!d.next, behind };
+}
 
-const post = async (path, body) => { const r = await svcFetch(SERVICE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }).catch((e) => { throw new ServiceDown(e.message); }); if (!r.ok) throw new ServiceDown(`HTTP ${r.status}`); };
+const post = async (path, body) => { const r = await svcFetch(SERVICE + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch((e) => { throw new ServiceDown(e.message); }); if (!r.ok) throw new ServiceDown(`HTTP ${r.status}`); };
 export const propose = (safe, tx, sender, signature) => post(`/v1/safes/${safe.address}/multisig-transactions/`, { ...Object.fromEntries(Object.entries(tx).map(([k, v]) => [k, typeof v === 'bigint' ? v.toString() : v])), safe: safe.address, contractTransactionHash: safeTxHash(safe.address, tx), sender, signature, origin: 'Countersign' });
 export const confirmTx = (hash, signature) => post(`/v1/multisig-transactions/${hash}/confirmations/`, { signature });
 
@@ -130,7 +182,12 @@ export async function deliver(to, data, wallet, onStage = () => {}) {
   await preflight(to, data);
   onStage('sending');
   let hash = await sendFromPurse(rpc, to, data);
-  if (!hash) { if (!wallet) throw new Error('needs wallet'); onStage('wallet'); hash = await wallet.send(to, data); }
+  if (!hash) {
+    if (!wallet) throw new Error('needs wallet');
+    // Said before the wallet opens: many wallets only answer "insufficient funds" in words of their own.
+    if (!net.dev) { const [gas, price, have] = await Promise.all([rpc('eth_estimateGas', [{ from: wallet.address, to, data }]), rpc('eth_gasPrice'), rpc('eth_getBalance', [wallet.address, 'latest'])].map((x) => x.then(BigInt, () => null))); if (gas && price && have !== null && have < gas * price) throw new Error('needs wallet'); }
+    onStage('wallet'); hash = await wallet.send(to, data);
+  }
   onStage('waiting');
   for (let i = 0; i < 60; i++) {
     const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
@@ -177,3 +234,4 @@ export async function readRefused(safe, tx, nonce) {
   const hash = safeTxHash(safe.address, x.tx), signatures = await ownerSignatures(hash, x.signatures, safe.owners), b = t.blockTimestamp || (await rpc('eth_getBlockByNumber', [t.blockNumber, false])).timestamp;
   return { hash, tx: x.tx, signatures, chain: tx, at: Number(BigInt(b)), refused: true, gas: Number(BigInt(r.gasUsed)), fee: BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0) };
 }
+export async function balanceIn(token, account) { const [n] = await readMany([[safeAbi, token, 'balanceOf', [account]]]); if (n === null) throw new NetworkError('incomplete answer'); return n; }

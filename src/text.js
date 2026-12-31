@@ -8,7 +8,7 @@ export const text = glue({
     what: 'Post-quantum approval for the Safe your team already uses.',
     heads: { product: 'Product', security: 'Security', chain: 'On X Layer', code: 'Open source', base: 'Built on' },
     links: {
-      app: 'Open app', demo: 'Live demo on mainnet', check: 'Check a Safe', plans: 'Plans',
+      app: 'Open app', create: 'Create a protected Safe', demo: 'Live demo on mainnet', check: 'Check a Safe', plans: 'Plans',
       how: 'How it works', proof: 'Proof on mainnet', model: 'Security model and audit status', qa: 'Test report',
       contract: 'Countersign contract', handler: 'Signature handler', source: 'Verified source', safe: 'Our test Safe', theft: 'The refused theft',
       repo: 'GitHub repository', solidity: 'Read the contract', run: 'Run the checks', issue: 'Report a problem',
@@ -16,7 +16,7 @@ export const text = glue({
     },
     licence: 'MIT License', privacy: 'No cookies. No trackers.',
   },
-  protect: 'Protect this Safe', model: 'Security model and audit status',
+  protect: 'Protect this Safe', create: 'Create a protected Safe', model: 'Security model and audit status',
   h1: ['Steal both keys.', 'The money', 'stays put.'],
   lead: 'A Safe is a shared wallet: a payment needs several keys. Countersign adds one post-quantum signature, built to resist quantum computers and checked by X Layer.',
   simShort: 'Live simulation. No wallet. Nothing is sent.', real: 'Now do it on mainnet', realNote: 'No wallet. We pay the fees.', isOff: 'Countersign off', isOn: 'Countersign on',
@@ -44,7 +44,7 @@ export const text = glue({
   held: {
     drain: 'Both owner signatures are real. The third line is empty, so X Layer refused the payment.',
     signed: 'You signed a transfer in the Safe’s name to skip its payment check. USDT0 asked the Safe. Without a countersignature, the Safe said no.',
-    guard: 'Owner keys can only announce an exit in public, then wait 7 to 30 days. Your phone or paper key can object.',
+    guard: 'Owner keys can only announce an exit in public, then wait 7 to 30 days. Your phone or paper key can object, and any payment you approve cancels it.',
   },
   toPay: 'Next: pay a supplier', again: 'Start over', busy: { steal: 'Signing with both keys…', on: 'Turning it on…', pay: 'Countersigning…', paper: 'Signing with the paper key…' },
   phone: { idle: 'Nothing to approve', req: 'Approve payment?', to: 'To', match: 'Signs only this exact payment', slide: 'Slide to approve', press: 'Approve this payment', tap: 'Tap again to approve', ok: 'Approved', lost: 'Phone lost', paper: 'Paper key', words: '24 words, kept offline' },
@@ -62,7 +62,7 @@ export const text = glue({
     switched: 'Some owners turned their ordinary key off', switchedD: (n, a, b, c) => `The Safe needs ${n} signatures. ${a} of its owners can sign as usual and ${b} must approve on-chain.${c ? ` ${c} ${plural(c, 'is a contract', 'are contracts')}, so check who controls ${plural(c, 'it', 'them')}.` : ''}`,
     mixed: 'Some owners are contracts', mixedD: (n, t) => `The Safe needs ${n} signatures, and ${t} of its owners ${plural(t, 'uses an ordinary wallet key', 'use ordinary wallet keys')}. The rest are contracts, so check who controls them.`,
     ready: 'Passes our basic checks', blocked: 'Cannot use Countersign yet',
-    upgraded: (n) => `${n} turned the ordinary key off. X Layer no longer accepts that key’s signature, so ${n === 1 ? 'this owner has' : 'these owners have'} to approve on-chain. The Countersign app can do that.`, rows: { upgraded: 'Post-quantum upgrade', version: 'Safe version', owners: 'Owners', modules: 'Modules', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' },
+    upgraded: (n) => `${n} turned the ordinary key off. X Layer no longer accepts that key’s signature, so ${n === 1 ? 'this owner has' : 'these owners have'} to approve on-chain. The Countersign app can do that.`, sbt: (n, m) => `${n} of ${m} ${plural(m, 'owner', 'owners')}`, noSafe: 'No Safe yet?', rows: { sbt: 'Hold OKX’s post-quantum SBT', upgraded: 'Post-quantum upgrade', version: 'Safe version', owners: 'Owners', modules: 'Modules', guard: 'Guard', usdt: 'USDT0', okb: 'OKB' }, tiny: 'under 0.000001',
     tested: 'tested in simulation', untested: 'this build is not tested', none: 'None', needs: (n, t) => `${n} of ${t} must sign`,
     why: {
       modules: 'This Safe has a module, an add-on that can move money without owner signatures or a countersignature. Remove it first.',
@@ -81,11 +81,12 @@ export const text = glue({
     },
     on: 'X Layer mainnet', date: 'Dec 31, 2026', fee: (n) => `Fee ${n} OKB`, see: 'See the transaction', real: 'Do it yourself on mainnet', open: 'Open this Safe in the app', source: 'Verified source', repo: 'GitHub',
     ask: {
-      h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now, with signatures it makes on the spot. We are not in between.', again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
+      h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now. We are not in between.', again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
       rows: {
         safe: ['Is our test Safe protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],
         ml: ['Does X Layer check an ML-DSA-65 signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],
         slh: ['Does X Layer check an SLH-DSA signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],
+        off: ['Can an upgraded account’s old key still sign?', 'No, refused', 'A signature this account really made with its old key, before it switched. X Layer no longer accepts it', 'See the switch'],
       }, no: 'No',
       earlier: {
         source: ['Is the live contract the code we publish?', 'Exact match', 'Compared by Sourcify, not by us', 'See the source'],
@@ -95,22 +96,23 @@ export const text = glue({
     self: ['Check it yourself: download the code and run', '. It needs no key and sends nothing.'],
   },
   how: {
+    up: ['Built for X Layer’s own upgrade', 'X Layer lets an account take a post-quantum key and turn its ordinary key off, one account at a time. A team moves slower than that. Countersign puts a post-quantum signature on the shared money today, while some owners have upgraded and others have not. It reads from X Layer who has switched, and those owners approve on-chain.', 'Check your owners'],
     h: 'One more signature, checked by the chain',
     paper: 'Paper key', words: '24 words', head: ['Key', 'Standard', 'Signature', 'Checked by X Layer at'],
     keys: [['Phone key', 'ML-DSA-65, NIST FIPS 204', '3,309 bytes', 'Built-in verifier 0x786C…0100'], ['Paper key', 'SLH-DSA-SHA2-128s, NIST FIPS 205', '7,856 bytes', 'Built-in verifier 0x786C…0101']],
     items: [
       ['Your Safe stays yours', 'Same address, same owners, same money. Owners sign the way they do now. Approve a payroll or a supplier budget once, and they pay it on time without asking again.'],
       ['The phone signs the exact payment', 'It uses ML-DSA-65, a NIST standard designed to resist quantum computers. X Layer checks that signature before any money moves. The lines on the order are drawn from this key, so every key has its own.'],
-      ['A lost phone is not the end', 'A paper key can approve. If every approval key is lost, the owners can still leave or set new keys after a public wait of 7 to 30 days.'],
+      ['A lost phone is not the end', 'A paper key can approve. If every approval key is lost, the owners can still leave or set new keys after a public wait of 7 to 30 days. While you hold a key, every payment you approve cancels a waiting exit and starts the 30 days again.'],
     ],
   },
   plans: {
     h: 'Protection costs 0\u00a0USDT.\nTeams pay for the work around it.', d: 'One Safe costs only X Layer’s network fee. If a team ever stops paying for a plan, its Safe stays protected and it can still leave.',
     now: 'Works today', soon: 'Coming next',
     items: [
-      ['One Safe', '0 USDT', '', 'For any team that holds money together.', ['Phone key and paper key', 'Payrolls and supplier budgets', 'Payment history', 'X Layer’s fee, about 0.000004 OKB per phone approval'], true],
+      ['One Safe', '0 USDT', '', 'For any team that holds money together.', ['A new Safe, or the one you have', 'Phone key and paper key', 'Payrolls and supplier budgets', 'Payment history', 'X Layer’s fee, about 0.000004 OKB per phone approval'], true],
       ['Team', '49 USDT', 'a month, planned', 'For a team that pays people from a Safe.', ['Alerts when a payment waits or someone announces an exit', 'Several approvers in the app', 'Payroll history to download']],
-      ['Treasury', 'From 299 USDT', 'a month, planned', 'For funds and companies with many Safes.', ['All Safes on one screen', 'Someone on watch around the clock', 'Help with setup and recovery drills']],
+      ['Treasury', 'Talk to us', '', 'For funds and companies with many Safes.', ['All Safes on one screen', 'Help with setup and recovery drills', 'Terms agreed with each team']],
     ],
   },
   foot: 'Built for the X Layer post-quantum hackathon.',

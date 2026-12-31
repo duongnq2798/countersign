@@ -74,6 +74,42 @@ The site, the app and the demo's server moved from Vite to Next.js 16. The scree
 
 Run again on the production build unless noted: the whole demo at 1920x1080, 1440x900, 1024x768 with reduced motion, 375x812 and 360x640; the app's tabs; old links, a damaged phone code, a missing page, and a stranger's site trying to frame the app. On the development server with the private chain: the mainnet page and the app's 22-step journey. Core 110/110, alerts 106/106, demo server 25/25, `npm run verify` 50/50.
 
+## 1 January 2027: creating a protected Safe, and two rounds of review
+
+New that day: a Safe that is protected from its first block, payment orders in the app that look like the one on the front page, any ERC-20 token, the state of every owner, a fourth live question, and `npm run ledger`.
+
+The new code was reviewed in two rounds, four reviews and then three: security, engineering, UX, and the view of a judge. The reviewers were AI models, and every finding went to a different model whose task was to refute it. What survived was fixed:
+
+| Found | Now |
+|---|---|
+| Two owners who made a payment within a minute could be given the same number | The number is always asked afresh |
+| When the last owner signed on another device a moment before the approval, the approval was only recorded | The payment runs at once |
+| The first repair of that put late signatures in the wrong order, so a Safe would refuse about half of them. The second round caught it | Signatures are ordered in one place. Tried with two browsers, in both orders |
+| A new Safe's address came from a server, and its random number lived only in the open page | The address is worked out on the device, and an unfinished Safe can be finished after a reload |
+| Somebody who created the empty Safe first could block the opening for good | The opening goes on without that step, to the same owners and the same protection |
+| Leaving the page while making keys lost them without a word | It asks first |
+| With Safe's service away, the app said "No payments waiting" | It says that it cannot know, and offers to try again |
+| After a failed read, the last screen could call a Safe protected that was not | Only X Layer's own answer leads to that screen |
+| A token called `USDT0.` or `U$DT0` kept that name | It is shown by its address, and every token off our list carries its address |
+| Signatures that arrived with a link were not passed on once the service was back | They are |
+| On a phone without a wallet, "Connect wallet" led nowhere | A link that opens the page in OKX Wallet, and one to copy. The first follows OKX's documentation and has not been tried on a phone |
+| Tiny amounts in alerts and in the Safe checker were shown as 0 | "under 0.00000001" |
+
+Run after the last fix:
+
+| Check | Result |
+|---|---|
+| The app on a private copy of X Layer, 25 steps in one go | 25/25 |
+| The same with an owner who took OKX's upgrade | 6/6 |
+| Creating Safes: 1 of 1, 2 of 2, 2 of 3 and 7 of 10, then robbing them | 40/40 |
+| Core, Safe's service, demo engine, fee wallet, alerts | 121/121, 17/17, 19/19, 9/9, 106/106 |
+| Contract on Safe 1.4.1 and 1.5.0: attacks, rules, timing, core match | 264/264, 471/471, 28/28, 26/26 on each |
+| Fees paid by others, upgraded owners | 22/22, 36/36 |
+| Live contracts: `npm run verify`, demo server | 50/50, 25/25 |
+| Production build: whole demo at 1440x900 and 375x812, keyboard only, a phone slowed six times, old links, a stranger's frame, the app's pages at 390 and 1100 px | Completed, no script errors, no sideways scrolling |
+
+The contracts did not change, so their 45 broken variants were not run again. **Creating a Safe was tried in simulation against the live contracts and on the private copy, not yet with a transaction on mainnet.**
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

@@ -20,7 +20,7 @@ const json = (d) => JSON.stringify({ ...d, types: { EIP712Domain: [d.domain.name
 
 export async function connect(w) {
   if (w.dev?.upgraded) return { name: w.name, address: w.dev.address, signTyped: (d) => rpc('dev_okxSign', [hashTypedData(d)]), send: (to, data) => rpc('eth_sendTransaction', [{ from: w.dev.address, to, data }]) };
-  if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: () => { throw new Error('test owners hold no OKB'); } }; }
+  if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: () => { throw new Error('needs wallet'); } }; }
   const ask = (method, params) => w.provider.request({ method, params });
   const [a] = await ask('eth_requestAccounts');
   if (!isAddress(a || '', { strict: false })) throw new Error('no account');

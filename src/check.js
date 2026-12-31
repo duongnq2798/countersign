@@ -2,7 +2,7 @@
 import { getAddress, toFunctionSelector } from 'viem';
 import live from './console/addresses.json' with { type: 'json' };
 import { NetworkError, USDT0, call, dec, enc, rpc } from './chain.js';
-import { EOA_POLICY } from '../core/okx.js';
+import { EOA_POLICY, PQ_SBT } from '../core/okx.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';
 const GUARD_SLOT = '0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8';
@@ -40,9 +40,11 @@ export async function checkSafe(address) {
   for (const o of owners) { codes.push(await rpc('eth_getCode', [o, 'latest'])); off.push(BigInt(await call(EOA_POLICY, disabled + o.slice(2).toLowerCase().padStart(64, '0'))) === 1n); }
   // EIP-7702 accounts (0xef0100…) are still controlled by their ordinary key, unless it was turned off in X Layer's EoaPolicy.
   const ordinary = codes.filter((c, i) => !off[i] && (c === '0x' || c.startsWith('0xef0100'))).length, upgraded = off.filter(Boolean).length;
+  // Only shown, so an unreadable answer leaves the line out instead of failing the check.
+  const claimed = toFunctionSelector('hasClaimed(address)'), sbt = await Promise.all(owners.map((o) => call(PQ_SBT, claimed + o.slice(2).toLowerCase().padStart(64, '0')).then((x) => BigInt(x) === 1n))).then((l) => l.filter(Boolean).length, () => null);
   const singleton = addr(slot0);
   return {
-    address, ours, isProtected, version, threshold, owners: [...owners], ordinary, upgraded, modules: [...modules], singleton,
+    address, ours, isProtected, version, threshold, owners: [...owners], ordinary, upgraded, sbt, modules: [...modules], singleton,
     tested: TESTED[singleton.toLowerCase()] === version, guard: BigInt(guard) === 0n ? null : addr(guard), usdt: BigInt(usdt), okb: BigInt(okb),
   };
 }

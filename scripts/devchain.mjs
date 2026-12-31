@@ -50,9 +50,9 @@ const overrides = {
 const step = ({ to, data = '0x', value = 0n }) => (BigInt(value) ? { to: VALVE, data: concat([pad(to), pad(toHex(BigInt(value))), data]) } : { to: getAddress(to), data });
 const steps = [{ to: FACTORY, data: create }], txs = new Map(), proposals = new Map();
 async function replay(extra) {
-  const now = clock(), all = [...steps, tick(now), ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides, { time: toHex(now) }]);
+  const now = clock(), before = steps.length, all = [...steps, tick(now), ...extra], out = await live('eth_call', [{ from: '0x1111111111111111111111111111111111111111', to: DRIVER, gas: '0x8f0d180', data: encodeFunctionData({ abi: c.Driver.abi, functionName: 'run', args: [all.map(({ to, data }) => ({ to, data }))] }) }, 'latest', overrides, { time: toHex(now) }]);
   const [r] = decodeAbiParameters([{ type: 'tuple[]', components: [{ name: 'ok', type: 'bool' }, { name: 'gas', type: 'uint256' }, { name: 'ret', type: 'bytes' }] }], out);
-  return r.slice(steps.length + 1);
+  return r.slice(before + 1); // others may have added steps meanwhile
 }
 const read = async (to, data, value) => { const [r] = await replay([step({ to, data, value })]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
 const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;bytes callData;bytes32 accountGasLimits;uint256 preVerificationGas;bytes32 gasFees;bytes paymasterAndData;bytes signature;}', 'function handleOps(Op[] ops,address beneficiary)', 'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)']);
@@ -72,6 +72,7 @@ const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
   dev_sent: async () => [...txs.keys()],
   dev_okxSign: async ([digest]) => okxSign(digest),
+  dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
@@ -85,20 +86,25 @@ const methods = {
   eth_getLogs: async ([q]) => (q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
 };
 // ---- Safe's transaction service, only the parts the app uses
+let serviceIs = 'up';
+const made = new Map(), asks = new Map(), known = (a) => (asks.get(a) || 0) > 3; // Safes the app created here, with their owners
 async function service(req, path, body) {
   let m;
   if (req.method === 'POST' && (m = path.match(/^\/v1\/safes\/(0x\w+)\/multisig-transactions\/$/))) {
     const tx = parseTx(body), hash = safeTxHash(m[1], tx);
+    // Safe's real service does not know a new Safe for a while. Here: until the app has asked for its payments three times.
+    if (getAddress(m[1]) !== SAFE && !known(getAddress(m[1]))) return [422, {}];
     if (hash !== body.contractTransactionHash || (okxKey && body.signature?.endsWith('01'))) return [422, {}]; // the harder case: an on-chain approval is not taken as a first signature
     proposals.set(hash, { ...body, safe: getAddress(m[1]), safeTxHash: hash, nonce: Number(body.nonce), isExecuted: false, confirmations: body.signature ? [{ owner: body.sender, signature: body.signature }] : [] });
     return [201, {}];
   }
   if (req.method === 'POST' && (m = path.match(/^\/v1\/multisig-transactions\/(0x\w+)\/confirmations\/$/))) { proposals.get(m[1])?.confirmations.push({ signature: body.signature }); return [201, {}]; }
   if ((m = path.match(/^\/v2\/multisig-transactions\/(0x\w+)\/$/))) return proposals.has(m[1]) ? [200, proposals.get(m[1])] : [404, {}];
-  if ((m = path.match(/^\/v1\/owners\/(0x\w+)\/safes\/$/))) return [200, { safes: owners.some((o) => o.address.toLowerCase() === m[1].toLowerCase()) ? [SAFE] : [] }];
+  if ((m = path.match(/^\/v1\/owners\/(0x\w+)\/safes\/$/))) return [200, { safes: [...(owners.some((o) => o.address.toLowerCase() === m[1].toLowerCase()) ? [SAFE] : []), ...[...made].filter(([, who]) => who.includes(m[1].toLowerCase())).map(([a]) => a)] }];
   if ((m = path.match(/^\/v2\/safes\/(0x\w+)\/multisig-transactions\/\?(.*)$/))) {
-    const q = new URLSearchParams(m[2]), now = BigInt(await read(SAFE, enc('nonce'))), done = q.get('executed') === 'true';
-    const results = [...proposals.values()].filter((p) => (BigInt(p.nonce) < now) === done && (!q.has('nonce__gte') || p.nonce >= Number(q.get('nonce__gte')))).map((p) => ({ ...p, isExecuted: done }));
+    { const a = getAddress(m[1]); if (a !== SAFE) { asks.set(a, (asks.get(a) || 0) + 1); if (!made.has(a)) try { made.set(a, decodeAbiParameters([{ type: 'address[]' }], await read(a, enc('getOwners')))[0].map((x) => x.toLowerCase())); } catch { /* not made yet */ } } }
+    const q = new URLSearchParams(m[2]), now = BigInt(await read(m[1], enc('nonce')).catch(() => 0n)), done = q.get('executed') === 'true';
+    const results = [...proposals.values()].filter((p) => p.safe === getAddress(m[1]) && (BigInt(p.nonce) < now) === done && (!q.has('nonce__gte') || p.nonce >= Number(q.get('nonce__gte')))).map((p) => ({ ...p, isExecuted: done }));
     return [200, { count: results.length, next: null, results }];
   }
   return [404, {}];
@@ -108,6 +114,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') return res.end();
   let raw = ''; for await (const x of req) raw += x;
   const big = (_, v) => (typeof v === 'bigint' ? toHex(v) : v), body = raw ? JSON.parse(raw) : null;
+  if (req.url.startsWith('/service') && serviceIs !== 'up' && (serviceIs !== 'deaf' || req.method === 'POST')) { if (serviceIs === 'silent') return; res.statusCode = 503; return res.end('{}'); }
   if (req.url.startsWith('/service')) { const [code, out] = await service(req, req.url.slice(8), body).catch((e) => [500, { error: e.message }]); res.statusCode = code; return res.end(JSON.stringify(out, big)); }
   try { res.end(JSON.stringify({ jsonrpc: '2.0', id: body.id, result: await (methods[body.method] ? methods[body.method](body.params || []) : live(body.method, body.params)) }, big)); } catch (e) { res.end(JSON.stringify({ jsonrpc: '2.0', id: body?.id, error: { code: e.code || -32000, message: e.message, data: e.data } })); }
 }).listen(PORT, '127.0.0.1', () => console.log(`private X Layer copy on http://127.0.0.1:${PORT}\nSafe ${SAFE}\nCountersign ${CORE}`));

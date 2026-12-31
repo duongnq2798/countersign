@@ -1,17 +1,19 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useInView, useMotionValue, useReducedMotion } from 'motion/react';
-import { getAddress, isAddress, pad, toFunctionSelector } from 'viem';
+import { getAddress, isAddress, pad, recoverAddress, slice, toFunctionSelector } from 'viem';
 import contracts from './contracts.json';
 import live from './console/addresses.json';
 import { PROOF, SAMPLE as PROTECTED } from './console/sample.js';
-import { EXPLORER, call, rpc, short } from './chain.js';
+import { CallError, EXPLORER, call, rpc, short } from './chain.js';
+import { EOA_POLICY } from '../core/okx.js';
+import { OLD_KEY } from './old-key.js';
 import { checkSafe } from './check.js';
 import { Field, Lines, useSheet, useWeave } from './guard.jsx';
 import lines from './sample-lines.json';
 import { FUNDS, createDemo } from './demo.js';
 import { Foot, Head } from './frame.jsx';
-import { MODEL, REPO, SOURCE, TX } from './links.js';
+import { MODEL, REPO, SOURCE, TX, X } from './links.js';
 import { Cross, SIGNS, inked, once } from './parts.jsx';
 import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, useMedia, workerPq } from './show.jsx';
 import { text } from './text.js';
@@ -161,11 +163,17 @@ function Ask({ t }) {
     setBusy(true); setA({}); setBlock(0); open.current?.stop(); const pq = open.current = workerPq(), put = (k) => (v) => open.current === pq && setA((x) => ({ ...x, [k]: v }));
     const one = (k, work) => work().then(put(k), (e) => { console.warn(e); put(k)('fail'); });
     const signature = (kind) => async () => { const s = await pq.sample(kind), [good, bad] = await Promise.all([call(s.to, s.good), call(s.to, s.bad)]); if (good === '0x' || bad === '0x') throw new Error('no verifier'); return BigInt(good) === 1n && BigInt(bad) === 0n; };
-    await Promise.all([rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', async () => BigInt(await call(live.core, toFunctionSelector('level(address)') + pad(PROTECTED).slice(2))) > 0n), one('ml', signature('ml')), one('slh', signature('slh'))]);
+    // Three facts together: the signature is genuine (worked out here), the account's ordinary key is listed as off, and X Layer's own signature check refuses it.
+    const off = async () => {
+      const h = slice(OLD_KEY.data, 0, 32), signature = `${slice(OLD_KEY.data, 64)}${OLD_KEY.data.slice(128, 130)}`;
+      const [who, listed, refused] = await Promise.all([recoverAddress({ hash: h, signature }), call(EOA_POLICY, toFunctionSelector('isEoaSignDisabled(address)') + pad(OLD_KEY.account).slice(2)), call(pad('0x1', { size: 20 }), OLD_KEY.data).then((x) => x === '0x', (e) => { if (e instanceof CallError) return true; throw e; })]);
+      return who === OLD_KEY.account && BigInt(listed) === 1n && refused;
+    };
+    await Promise.all([one('off', off), rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', async () => BigInt(await call(live.core, toFunctionSelector('level(address)') + pad(PROTECTED).slice(2))) > 0n), one('ml', signature('ml')), one('slh', signature('slh'))]);
     pq.stop(); if (open.current === pq) { open.current = null; setBusy(false); }
   }, []);
   useEffect(() => { if (seen) go(); return () => { open.current?.stop(); open.current = null; }; }, [seen, go]);
-  const links = { safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: SOURCE, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
+  const links = { off: TX + OLD_KEY.tx, safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: SOURCE, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
   return (
     <div className="asked" ref={box}>
       <div className="asked-top"><div><h3>{t.h}</h3><p>{t.d}</p></div><p className="fine">{block > 0 && t.at(block.toLocaleString('en-US'))} <button type="button" aria-disabled={busy} onClick={() => !busy && go()}>{busy ? t.wait : t.again}</button></p></div>
@@ -188,13 +196,14 @@ function How({ t: all }) {
           <div className="part-note"><h3>{h}</h3><p>{d}</p></div></div>)}
       </div>
       <table><thead><tr>{t.head.map((x) => <th key={x} scope="col">{x}</th>)}</tr></thead><tbody>{t.keys.map((r) => <tr key={r[0]}>{r.map((x, i) => (i ? <td key={i} data-l={t.head[i]}>{x}</td> : <th key={i} scope="row">{x}</th>))}</tr>)}</tbody></table>
+      <div className="up"><h3>{t.up[0]}</h3><p>{t.up[1]}</p><a className="quiet" href="#check">{t.up[2]}</a></div>
     </section>
   );
 }
 
 function Plans({ t: all }) {
   const t = all.plans;
-  return <section id="plans" className="band plans"><h2>{t.h}</h2><p className="sub">{t.d}</p><ul className="tariff">{t.items.map(([name, price, per, who, list, now]) => <li key={name}><div><h3>{name}</h3><span className={now ? 'tag-now' : 'tag-soon'}>{now ? t.now : t.soon}</span></div><div><p>{who}</p><ul>{list.map((x) => <li key={x}>{x}</li>)}</ul></div><strong>{price}{per && <small>{per}</small>}</strong></li>)}</ul></section>;
+  return <section id="plans" className="band plans"><h2>{t.h}</h2><p className="sub">{t.d}</p><ul className="tariff">{t.items.map(([name, price, per, who, list, now]) => <li key={name}><div><h3>{name}</h3><span className={now ? 'tag-now' : 'tag-soon'}>{now ? t.now : t.soon}</span></div><div><p>{who}</p><ul>{list.map((x) => <li key={x}>{x}</li>)}</ul></div><strong>{per || now ? price : <a href={X} target="_blank" rel="noreferrer">{price}</a>}{per && <small>{per}</small>}</strong></li>)}</ul></section>;
 }
 
 // ------------------------------------------------------------------ check
@@ -209,7 +218,7 @@ function Check({ t: all }) {
   }
   // On a small screen the answer is below the form, and a phone's keyboard would cover it.
   const bring = () => setTimeout(() => { const d = document.querySelector('.doc'); if (!d || innerWidth > 900) return; if (document.activeElement?.id === 'safe') d.focus({ preventScroll: true }); d.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); }, 120);
-  const amount = (v, d) => (Number(v) / 10 ** d).toLocaleString('en-US', { maximumFractionDigits: 4 });
+  const amount = (v, d) => { const n = Number(v) / 10 ** d; return n > 0 && n < 1e-6 ? t.tiny : n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 4 }); };
   const why = r && [r.modules.length && 'modules', r.guard && 'guard', !r.tested && 'version'].filter(Boolean);
   return (
     <section id="check" className="band check">
@@ -217,10 +226,10 @@ function Check({ t: all }) {
         <div className="ask-safe"><h2 data-clear>{t.h}</h2><p data-clear>{t.d}</p>
           <form data-clear onSubmit={(e) => { e.preventDefault(); go(value); }}><label htmlFor="safe">{t.label}</label><div className="written"><input id="safe" value={value} onChange={(e) => { setValue(e.target.value); turn.current++; setBusy(false); setR(null); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="off" spellCheck="false" aria-invalid={err === 'bad'} aria-describedby="safe-err" /><button className="go dark" aria-disabled={busy}>{busy ? t.busy : t.b}</button></div></form>
           <p id="safe-err" className="oops" role="alert" data-clear={err ? '' : undefined}>{err && t[err]}</p>
-          <p className="tries" data-clear>{[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} aria-disabled={busy} onClick={() => { if (!busy) { setValue(a); go(a); } }}>{label}</button>)}</p></div>
+          <p className="tries" data-clear>{[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} aria-disabled={busy} onClick={() => { if (!busy) { setValue(a); go(a); } }}>{label}</button>)}</p><p className="tries" data-clear>{t.noSafe} <a href="/app#/new">{all.create}</a></p></div>
         <div className="answer" aria-live="polite"><AnimatePresence mode="wait" initial={false}>{r ? <motion.div key={r.address} className="doc" tabIndex={-1} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
           <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? (r.usdt || r.okb ? t.risk : t.riskEmpty)(r.threshold) : r.upgraded ? t.switched : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : r.upgraded ? t.switchedD(r.threshold, r.ordinary, r.upgraded, r.owners.length - r.ordinary - r.upgraded) : t.mixedD(r.threshold, r.ordinary)}</p>
-          <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
+          <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}{r.sbt > 0 && <><dt>{t.rows.sbt}</dt><dd>{t.sbt(r.sbt, r.owners.length)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
           {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}</div>}
           <div className="doc-acts">{live.core && !r.ours && !why.length && <a className="go dark" href={`/app#/${r.address}/setup`}>{all.protect}</a>}<a href={MODEL} target="_blank" rel="noreferrer">{all.model}</a><a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)}</a></div>
         </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span data-clear>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span data-clear>{all.counter}</span></div></motion.div>}</AnimatePresence></div>

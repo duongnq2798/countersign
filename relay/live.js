@@ -11,19 +11,20 @@ import * as C from '../core/countersign.js';
 import * as L from '../core/live.js';
 import { safeTxHash } from '../core/safe-tx.js';
 
-const RPC = 'https://rpc.xlayer.tech', pause = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Two public nodes run by OKX, asked in turn when one is silent or overloaded. The same signed transaction may reach both: it has one number, so it runs once. */
+const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'], pause = (ms) => new Promise((r) => setTimeout(r, ms));
 export const LIMITS = { hour: 80, day: 400, visitor: 6, visitorAll: 40, gasPrice: 500_000_000n, reserve: 300_000_000_000_000n };
 const GAS = { open: 2_500_000n, steal: 250_000n, pay: 500_000n };
 /** A refusal the visitor should see. `why` is a word the page translates. */
 class No extends Error { constructor(why, status = 400) { super(why); this.why = why; this.status = status; } }
 class Reverted extends Error { constructor(data) { super('reverted'); this.data = data; } }
 
-const chainRpc = (url) => async (method, params = []) => {
+const chainRpc = (...urls) => async (method, params = []) => {
   let last;
   for (let i = 0; i < 4; i++) {
     let d;
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(8000) });
+      const r = await fetch(urls[i % urls.length], { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(6000) });
       if (r.ok) d = await r.json(); else last = `HTTP ${r.status}`;
     } catch (e) { last = e.message; }
     if (d && 'result' in d) return d.result;
@@ -42,7 +43,7 @@ const address = (v) => { const a = getAddress(hex(v, 20)); if (BigInt(a) < 0x100
 const safeAbi = parseAbi(['function nonce() view returns (uint256)']);
 
 /** @returns a function from Request to Response. Without a key it only says that the demo is off. */
-export function makeLive({ key, rpc = chainRpc(RPC), core = L.CORE, handler = L.HANDLER, limits = LIMITS, now = () => Date.now() }) {
+export function makeLive({ key, rpc = chainRpc(...NODES), core = L.CORE, handler = L.HANDLER, limits = LIMITS, now = () => Date.now() }) {
   const me = isHex(key) && size(key) === 32 ? privateKeyToAccount(key) : null, seen = new Map();
   const read = async (to, abi, functionName, args = []) => decodeFunctionResult({ abi, functionName, data: await rpc('eth_call', [{ to, data: encodeFunctionData({ abi, functionName, args }) }, 'latest']) });
 

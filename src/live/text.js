@@ -9,7 +9,7 @@ export const text = {
     rob: { t: 'Your Safe is live. Rob it.', d: 'It needs 2 of 2 owner signatures, and you have both. Pick a way.', b: 'Steal it' },
     held: { t: 'Refused by X Layer.' },
     pay: { t: 'Now be the owner', d: 'The same two keys signed a payment that gives the money back to our demo wallet. Slide on the phone to approve it.', b: '' },
-    paid: { t: 'Approved and paid, for real', d: 'The only thing the thief did not have was the phone’s post-quantum signature. X Layer checked it before any money moved.', b: 'Protect a real Safe' },
+    paid: { t: 'Approved and paid, for real', d: 'The only thing the thief did not have was the phone’s post-quantum signature. X Layer checked it before any money moved.', b: 'Create your own' },
     broken: { t: 'It went through. That should not happen.', d: 'You found a way past the protection. Please open an issue on GitHub with the transaction below.', b: 'Open GitHub' },
   },
   why: { drain: 'Both owner signatures are real and X Layer still said no. The transaction is on the chain as failed, and the money is where it was.', guard: 'The owner keys cannot switch Countersign off by themselves. All they can do is announce it in public and wait.' },
