@@ -56,8 +56,9 @@ export const text = glue({
     soon: 'After setup, app logins and off-chain orders signed by this Safe stop working in the usual way.', quiet: 'Safe’s own service does not list what this build of Safe does. Payments then travel by link, and the history here stays empty. The protection is the same.',
   },
   proof: {
-    h: 'It already happened on X Layer', d: 'Real mainnet transactions. The theft and the payments are from our own test Safe, with tiny amounts. Open any of them.',
+    h: 'It already happened on X Layer', d: 'Real mainnet transactions. Two are from someone else’s Safe. The rest are from our own test Safe, with tiny amounts. Open any of them.',
     theirs: (n) => [n > 1 ? `${n} Safes of other people are protected. This is the newest.` : 'Someone else created a protected Safe.', 'Protected', 'Not one of ours'],
+    theirsPaid: (paper) => ['Someone else approved a payment with a post-quantum key.', 'Paid', `${paper ? 'SLH-DSA' : 'ML-DSA-65'}, not one of ours`],
     items: {
       theft: ['Two valid owner keys tried to take our money.', 'Refused', 'No countersignature'],
       phone: ['A post-quantum key approved a payment.', 'Paid', 'ML-DSA-65'],

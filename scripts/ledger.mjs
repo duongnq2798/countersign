@@ -33,7 +33,7 @@ for (const l of logs) {
   let e; try { e = decodeEventLog({ abi: C.abi, topics: l.topics, data: l.data }); } catch { continue; }
   const s = (state.safes[e.args.safe] ??= { from: '', protected: '', approvals: {}, regular: 0, exits: 0, left: '' }), day = await dayOf(l.blockNumber);
   if (e.eventName === 'Protected') { s.left = ''; if (!s.protected) { Object.assign(s, { protected: day, tx: l.transactionHash }); } }
-  if (e.eventName === 'Countersigned') s.approvals[day] = (s.approvals[day] || 0) + 1;
+  if (e.eventName === 'Countersigned') { s.approvals[day] = (s.approvals[day] || 0) + 1; s.last = { day, tx: l.transactionHash, signers: String(e.args.signers) }; }
   if (e.eventName === 'RuleUsed') s.regular++;
   if (e.eventName === 'EscapeQueued') s.exits++;
   if (e.eventName === 'Left') s.left = day;

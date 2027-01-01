@@ -42,8 +42,8 @@ In a row, through [the page anyone can use](https://countersignpq.com/live), on 
 
 `npm run ledger` reads every Safe on the live contract and sorts it into three groups: protected by accounts that are not ours, made by the public demo, and ours. The list of our own accounts is at the top of [`scripts/ledger.mjs`](../scripts/ledger.mjs).
 
-| Safe | Created and protected | Money put in | Approved payments by 1 January 2027, 17:20 UTC |
+| Safe | Created and protected | Money put in | Approved payments by 1 January 2027, 17:45 UTC |
 |---|---|---|---|
-| [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | [1 January 2027, 16:59 UTC](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), in one transaction | [0.001 OKB, 1 January 2027, 17:15 UTC](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from the owner's wallet | 0 |
+| [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | [1 January 2027, 16:59 UTC](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), in one transaction | [0.001 OKB, 1 January 2027, 17:15 UTC](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from the owner's wallet | 1: [0.0005 OKB, 17:41 UTC, with ML-DSA-65](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306), back to the owner's own wallet |
 
 It belongs to a person we invited. None of our accounts owns it, made it or paid its fee. X Layer cannot prove who a person is, so that part is our word.

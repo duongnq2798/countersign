@@ -133,14 +133,15 @@ function Demo({ t }) {
 
 // ------------------------------------------------------------------ proof
 // Safes that somebody else protected, as counted from X Layer by scripts/ledger.mjs. The newest one is shown and asked about.
-const OUTSIDE = ledger.outside || [], NEWEST = OUTSIDE.at(-1), THEIRS = ledger.safes[NEWEST];
+const OUTSIDE = ledger.outside || [], NEWEST = OUTSIDE.at(-1), THEIRS = ledger.safes[NEWEST], PAID = OUTSIDE.map((a) => ledger.safes[a].last).filter((x) => x && x.signers.length < 4).sort((a, b) => (a.day < b.day ? -1 : 1)).at(-1);
 
 function Proof({ t: all }) {
   const t = all.proof;
   return (
     <section id="proof" className="band proof">
       <h2>{t.h}</h2><p className="sub">{t.d}</p>
-      <ul>{THEIRS && (([what, word, how]) => <Ticket whole {...{ what, word, how }} tx={THEIRS.tx} see={t.see} stub={[t.on, day(THEIRS.protected)]} />)(t.theirs(OUTSIDE.length))}{PROOF.map(([k, tx, fee]) => { const [what, word, how] = t.items[k]; return <Ticket key={k} no={k === 'theft'} {...{ what, word, how, tx, lines }} see={t.see} stub={[t.on, t.date, t.fee(fee)]} />; })}</ul>
+      <ul>{PAID && (([what, word, how]) => <Ticket {...{ what, word, how }} tx={PAID.tx} see={t.see} stub={[t.on, day(PAID.day)]} />)(t.theirsPaid(PAID.signers === '0'))}
+        {THEIRS && (([what, word, how]) => <Ticket whole {...{ what, word, how }} tx={THEIRS.tx} see={t.see} stub={[t.on, day(THEIRS.protected)]} />)(t.theirs(OUTSIDE.length))}{PROOF.map(([k, tx, fee]) => { const [what, word, how] = t.items[k]; return <Ticket key={k} no={k === 'theft'} {...{ what, word, how, tx, lines }} see={t.see} stub={[t.on, t.date, t.fee(fee)]} />; })}</ul>
       <Ask t={t.ask} />
       <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={SOURCE} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
