@@ -15,6 +15,7 @@ import { Create, First, Ready, Setup, TurnOn, Unfinished, Waiting } from './Crea
 import { drafts } from './drafts.js';
 import { EXPLORER, USDT0, executed, howAllowed, learn, learnFrom, loadOne, loadPending, loadSafe, net, ownOne, readMany, readRefused, ruleHistory, safesOf, sbtHolders, settleAll, tokenAt } from './net.js';
 import { Fund } from './Fund.jsx';
+import { Wallets } from './Wallets.jsx';
 import { CheckWords, Order, Slip, usable } from './Order.jsx';
 import { REFUSED, SAMPLE } from './sample.js';
 import { askAgain } from './service.js';
@@ -288,7 +289,7 @@ function SafePage({ t, path, wallet, onWallet, host }) {
 
 export default function App() {
   const t = text;
-  const [path, setPath] = useState(() => location.hash.slice(2).split('/').filter(Boolean)), [wallet, setWallet] = useState(null), [pick, setPick] = useState(null), [werr, setWerr] = useState(''), [host, setHost] = useState(null), [framed, setFramed] = useState(window.parent !== window ? 'asking' : ''), box = useRef(null), [leave, setLeave] = useState(''), ask = useRef(null), here = useRef(location.hash);
+  const [path, setPath] = useState(() => location.hash.slice(2).split('/').filter(Boolean)), [wallet, setWallet] = useState(null), [pick, setPick] = useState(null), [werr, setWerr] = useState(''), [trying, setTrying] = useState(''), turn = useRef(0), [host, setHost] = useState(null), [framed, setFramed] = useState(window.parent !== window ? 'asking' : ''), box = useRef(null), [leave, setLeave] = useState(''), ask = useRef(null), here = useRef(location.hash);
   useEffect(() => { const f = () => {
     if (hold.why && location.hash !== here.current) { const to = location.hash; window.history.replaceState(null, '', location.pathname + location.search + here.current); return setLeave(to || '#/'); }
     setLeave(''); here.current = location.hash; setPath(location.hash.slice(2).split('/').filter(Boolean)); window.scrollTo(0, 0); }; window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f); }, []);
@@ -296,13 +297,14 @@ export default function App() {
   useEffect(() => { atTitle(); }, [path]);
   useEffect(() => { if (leave) ask.current?.showModal(); else ask.current?.close(); }, [leave]);
   useEffect(() => { if (pick) box.current?.showModal(); else box.current?.close(); }, [pick]);
-  const choose = async (w) => { setWerr(''); try { setWallet(await connect(w)); setPick(null); } catch (e) { setWerr(say(t, e)); } }, onWallet = () => { setWerr(''); setPick(wallets()); };
+  // Only the wallet pressed last counts: a wallet whose window was closed may answer late or never.
+  const choose = async (w) => { if (trying === w.name) return; const n = ++turn.current, last = () => n === turn.current; setWerr(''); setTrying(w.name); try { const got = await connect(w); if (last()) { setWallet(got); setPick(null); } } catch (e) { if (last()) setWerr(say(t, e)); } finally { if (last()) setTrying(''); } }, onWallet = () => { setWerr(''); setPick(wallets()); };
   const valid = path[0] && isAddress(path[0], { strict: false });
   return <MotionConfig reducedMotion="user"><div className="app">
     <header><a className="logo" href="#/"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a><div className="right">{!host && <button type="button" className="who" onClick={onWallet}>{wallet ? short(wallet.address) : t.wallet}</button>}</div></header>
     <main>{framed === 'asking' ? <p className="load" aria-busy="true">…</p> : framed ? <section className="page"><h1>{t.framed}</h1><div className="acts"><a className="go" href={location.href} target="_blank" rel="noreferrer">{t.framedGo}</a></div></section> : !net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <Net at={path.join('/')} t={t}><SafePage key={path[0]} {...{ t, wallet, onWallet, host }} path={path} /></Net> : path[0] === 'new' ? <Create key={path[1] || ''} at={path[1]} {...{ t, wallet, onWallet }} /> : <Start {...{ t, wallet, onWallet }} />}</main>
     <footer><p>{t.footer}</p><nav aria-label={t.about}><a href="/" target={host || path[0] === 'new' || path[1] === 'setup' ? '_blank' : undefined} rel="noreferrer">{t.site}</a><a href={MODEL} target="_blank" rel="noreferrer">{t.model}</a><Icons /></nav></footer>
-    <dialog ref={box} onClose={() => setPick(null)}><h2>{t.wallet}</h2>{pick?.length ? pick.map((w) => <button type="button" key={w.name} onClick={() => choose(w)}>{w.icon && <img src={w.icon} alt="" width="28" height="28" />}{w.name}</button>) : <NoWallet t={t} />}{werr && <p className="oops" role="alert">{werr}</p>}<Btn quiet onClick={() => setPick(null)}>{t.cancel}</Btn></dialog>
+    <Wallets {...{ t, list: pick, wallet, trying, error: werr }} at={box} onPick={choose} onClose={() => { setPick(null); setTrying(''); }} />
     <dialog ref={ask} onClose={() => setLeave('')}><h2>{t.setup.leave.h}</h2><p>{t.setup.leave.d}</p><div className="acts"><Btn onClick={() => setLeave('')}>{t.setup.leave.stay}</Btn><Btn quiet onClick={() => { const to = leave; hold.why = ''; setLeave(''); location.hash = to.slice(1); }}>{t.setup.leave.go}</Btn></div></dialog>
   </div></MotionConfig>;
 }

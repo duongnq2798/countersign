@@ -6,7 +6,7 @@ import { net, rpc } from './net.js';
 
 const found = new Map();
 if (typeof window !== 'undefined') {
-  window.addEventListener('eip6963:announceProvider', (e) => found.set(e.detail.info.uuid, { name: e.detail.info.name, icon: /^data:image\//.test(e.detail.info.icon) ? e.detail.info.icon : null, provider: e.detail.provider }));
+  window.addEventListener('eip6963:announceProvider', (e) => { const { uuid, name, icon } = e.detail.info, at = String(icon || '').trim(); found.set(uuid, { name, icon: /^data:image\//i.test(at) ? at : null, provider: e.detail.provider }); }); // some wallets send the picture with a line break in front
   window.dispatchEvent(new Event('eip6963:requestProvider'));
 }
 export function wallets() {

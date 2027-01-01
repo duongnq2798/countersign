@@ -146,6 +146,10 @@ Before that, the payment form was mistaken for the place to put money in, and "0
 
 Run again: all 25 steps of the app, now with money put in from a wallet, and the core tests, 123/123.
 
+## 1 January 2027: the dialog that connects a wallet
+
+Made again with the paper of the payment order as its head. Tried at 926, 375 and 320 pixels with made-up wallets: a wallet that answers late after another was pressed is ignored, a closed request is named and can be tried again, a row says when it waits for the wallet, Escape and a press outside close it, and a browser without a wallet is told what to do. All 25 steps of the app passed again.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

@@ -54,6 +54,7 @@ The headline is one line and exactly as wide as the paper under it: its size is 
 - Paper has 6 px corners. Screen panels have 16 to 20 px. Buttons are pills.
 - The paper is the only gradient, with a paler version of it on the phone's screen, and it carries the only pattern. No shadows, no glow. One sheet has one gradient, also when it is torn or split into parts. The one cut-out is the perforation, because the order tears there.
 - The third line starts with an ✕, as on a paper form. It is the same mark as in the banner, and it stays empty until the countersignature.
+- The dialog that connects a wallet has a strip of the same paper as its head, and one list under it, parted by hairlines. On a phone it comes up from the bottom. A wallet without a picture gets its first letter.
 - No two neighbouring sections share a layout: a stage, a stack of slips, a close-up with notes, a rate list, a form.
 
 ## Evidence
