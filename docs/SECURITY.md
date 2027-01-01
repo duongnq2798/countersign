@@ -25,7 +25,7 @@ Together the two groups can do anything. Alone, each can only delay the other, a
 - **Countersign** is the Safe's guard and, on Safe 1.5.0, its module guard. It has no owner, no upgrade path and no pause.
 - **CountersignHandler** answers ERC-1271 questions. A signed message counts only with owners and an approver together. Without this, owner keys alone could move USDT0 by signature, without any Safe transaction.
 - **CountersignGasless** was built to submit through X Layer's zero-fee route. It has no authority: it can do only what a stranger could do directly. On 31 December 2026 X Layer's public nodes refused our zero-price transactions, although its whitelist contract allows them, so the app does not use it.
-- **The fee purse** is an ordinary key in the browser that holds a little OKB for fees, so a phone needs no wallet. It is stored unencrypted. Whoever steals it gets that OKB and no power over the Safe.
+- **The fee purse** is an ordinary key in the browser that holds a little OKB for fees, so a phone needs no wallet. It is stored unencrypted. Whoever steals it gets that OKB and no power over the Safe. When a phone makes the key for a new Safe, the computer fills such a purse and the code on its screen carries the purse's key to the phone. Whoever photographs that code can take 0.0002 OKB, or publish a key set of their own for that address. The seven check words show the difference before the Safe is created.
 - **The app** holds the phone key. The Safe service, links and the alert service are treated as untrusted: every hash and signature is recomputed on the device.
 
 ## What a phone signs
@@ -74,7 +74,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - **It sends three kinds of transaction and builds each one itself:** open a demo Safe, try to rob it, pay from it. It never forwards a call that a visitor made. The approved payment can only go back to the demo wallet.
 - **It never receives a private key.** Owner and approval keys are made in the visitor's page. When a visitor chooses to approve on their own phone, the QR code carries that run's approval key to it. The app never does that with a real key.
 - **It sends a theft whether or not it is about to succeed.** Only one with wrong owner signatures, or for a Safe that is not in a running demo, is turned away. The page reads the result from X Layer, not from our server.
-- **Losses are capped by the chain.** Before each step the server reads how many transactions its wallet sent in the last hour and day, and stops at 80 and 400. It also stops when the wallet runs low or fees jump. A limit per visitor is kept in memory only, so it is a courtesy, not a defence: someone determined can use up the hour's runs for everybody. The page then says so and points to the simulation.
+- **Losses are capped by the chain.** Before each step the server reads how many transactions its wallet sent in the last hour and day, and stops at 240 and 600. It also stops when the wallet runs low or fees jump. A limit per visitor is kept in memory only, so it is a courtesy, not a defence: someone determined can use up the hour's runs for everybody. The page then says so and points to the simulation.
 - It stores nothing about visitors and logs no addresses or requests. A count for each address stays in memory for about an hour. The hosting company sees them as it does for any site.
 
 ## Known limits

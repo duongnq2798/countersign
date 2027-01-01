@@ -29,6 +29,14 @@ A payment needs both kinds. The 24 words belong to this app only. They are not t
 4. Choose a passphrase of at least 12 characters. It locks the approval key on this device. Press **Finish**.
 5. Check everything, then press **Sign and create**. Your wallet signs once and sends one transaction. X Layer's fee is about 0.00002 OKB.
 
+**Better: keep the approval key on a phone.** On a computer, press **Make the key on a phone** in step 3 instead.
+
+1. Press **Send 0.0002 OKB**. It lets the phone pay X Layer's fees for about 50 approvals. The phone needs no wallet.
+2. Scan the code with the phone's camera. On the phone, write the 24 words on paper and choose the passphrase.
+3. Both screens now show seven words. Compare all seven. If they are the same, press **All seven are the same** on the computer, then **Sign and create**.
+
+The computer never sees the approval key. The code holds the new Safe's address and the key to that small amount for fees, and nothing that could move the Safe's money.
+
 **Do not close the page before step 4 is done:** until the key is locked, it exists only there. After that your progress is kept on this device, and you can finish later. The Safe's address is shown before it exists. Do not send money to it until it is created.
 
 ## Protect a Safe you already have
