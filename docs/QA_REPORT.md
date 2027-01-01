@@ -178,6 +178,24 @@ On Safe 1.5.0 such an owner can now sign with the post-quantum key and sends no 
 
 Run on this version: core 182/182, creating a Safe 44/44, Safe's service 17/17, alerts 106/106, search for phone keys 8/8, `npm run verify` 113/113, and the 27 steps of the app.
 
+## 1 January 2027: on the mainnet demo, the visitor's phone makes the approval key
+
+Until now the computer made the demo's approval key and could pass it to a phone in the code. That contradicted what the product is for. Now the code carries the two owner keys only, which are stolen in this story, and the phone makes the approval key itself. Everything below ran on a private copy of X Layer, with separate headless Chrome browsers for the computer and the phone. It has not been done with a real phone on mainnet yet.
+
+| Tried | Result |
+|---|---|
+| The whole story, three times | From the press on the phone to a protected Safe 5.0 to 5.2 seconds on the phone; the computer went on 0.1 to 0.7 seconds later. From the slide to "Paid" on the computer 1.5 to 2.2 seconds, 0.6 to 0.7 seconds after our server had answered the phone |
+| A phone on a slow line with a processor four times slower | Protected after 6.9 to 10.1 seconds |
+| The code scanned twice, two phones at the same moment | One holds the key. The other says that the key was already made |
+| The computer reloaded at the code, after the theft, and while it waits for the approval | It goes on where it was |
+| The phone reloaded with the key, and with a key whose Safe was not open yet | The same key is used |
+| The phone's tab closed before the approval | The computer offers a run on one page, and that run ends at "Paid" |
+| The payment approved before the computer asked for it | The order comes up and is stamped |
+| The code opened in the browser that shows it | Both pages say that the key is on the same device |
+| Our server refuses the phone, or cannot be reached | The phone says so and keeps its key for the next try. The computer calls nothing protected |
+| X Layer silent while the computer waits | It says so and keeps asking |
+| A damaged code, an older code with a key in it | The damaged one is named, the older one still works |
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

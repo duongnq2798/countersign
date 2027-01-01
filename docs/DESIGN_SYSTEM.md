@@ -75,7 +75,7 @@ One pair for every page of the site (`src/frame.jsx`, `src/frame.css`). All addr
 
 ## Buttons
 
-- One filled button per screen. It names what happens: "Steal 5,000 USDT0", not "Get started".
+- One filled button per screen. It names what happens: "Steal 5,000 USDT0", not "Get started". The one exception is the start of the mainnet demo on a computer, where two ways of equal standing are offered: the visitor's own phone, or this page.
 - It stays in one place through the demo. On a phone it sits directly under the order.
 - The next step's button appears in the same place, so a double click counts once.
 - It works from the first frame. A press before X Layer is connected is kept, not lost.

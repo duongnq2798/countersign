@@ -66,8 +66,9 @@ async function send({ from: sender, to, data = '0x', value }) {
   if (one.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; one = { to: getAddress(op.sender), data: op.callData }; }
   const [r] = await replay([one]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
   if (r.ok) steps.push(tick(clock()), one);
+  height = Math.max(height + 1, Number(await live('eth_blockNumber', []).catch(() => 0)));
   const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
-  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs, ret: r.ret });
+  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs, ret: r.ret });
   console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', one.data.slice(0, 10), 'to', one.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
   return hash;
 }
@@ -80,10 +81,12 @@ const methods = {
   dev_sign: async ([hash, n]) => { proposals.get(hash).confirmations.push({ signature: await privateKeyToAccount(owners[n - 1].key).sign({ hash }) }); return true; }, // an owner on another device
   dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
-  eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
+  eth_chainId: async () => '0xc4', eth_blockNumber: async () => toHex(height = Math.max(height, Number(await live('eth_blockNumber', [])))),
+  // With `true` it lists what was sent here at that height, so a page can find a transaction that failed and left no event.
+  eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', [p[0], false])), timestamp: toHex(clock()), ...(p[1] && { transactions: [...txs.values()].filter((x) => x.blockNumber === p[0]).map((x) => ({ hash: x.transactionHash, from: x.from, to: x.to, input: x.data })) }) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
   eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),
-  dev_fund: async ([a, n = toHex(2n * 10n ** 14n)]) => { funded.set(a.toLowerCase(), n); return true; }, eth_getTransactionCount: async () => '0x0',
+  dev_fund: async ([a, n = toHex(2n * 10n ** 14n)]) => { funded.set(a.toLowerCase(), n); return true; }, eth_getTransactionCount: async ([a, at]) => toHex([...txs.values()].filter((x) => x.from?.toLowerCase() === a.toLowerCase() && (!/^0x/.test(at) || Number(x.blockNumber) <= Number(at))).length),
   eth_getBalance: async ([a]) => funded.has(a.toLowerCase()) ? funded.get(a.toLowerCase()) : toHex(BigInt(await read('0xcA11bde05977b3631167028862bE2a173976CA11', encodeFunctionData({ abi: parseAbi(['function getEthBalance(address)']), args: [a] })))),
   eth_estimateGas: async ([t]) => { const [r] = await replay([step(t)]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
   eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },

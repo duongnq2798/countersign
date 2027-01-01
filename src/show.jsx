@@ -79,7 +79,7 @@ export function Order({ t, demo, order, on: turned, made = true, funds, pen, mon
         <p className="o-title"><b data-clear>{change ? t.changeOrder : t.order}</b><span data-clear className={on ? 'is-on' : ''}>{!made ? t.noSafe : on ? t.isOn : t.isOff}</span></p>
         <div className="o-main">
           <div data-clear><small>{change ? t.target : t.payTo}</small><strong>{name}</strong><span className="mono">{address || '…'}</span></div>
-          <div className="o-amt" data-clear><small>{change ? t.action : t.amount}</small>{order.label ? <strong className="o-label">{order.label}</strong> : <strong className="big"><M value={order.amount} /> <i>{unit}</i></strong>}</div>
+          <div className="o-amt" data-clear><small>{change ? t.action : t.amount}</small>{order.label ? <strong className="o-label">{order.label}</strong> : <><strong className="big"><M value={order.amount} /> <i>{unit}</i></strong>{t.stake && <small className="stake">{t.stake}</small>}</>}</div>
         </div>
         <div className="o-lines">
           {[1, 2].map((i) => <div key={i} className="o-line"><div className="ink">{order.signed && <Sign key={order.id} i={i - 1} after={(i - 1) * 0.38} />}</div><span data-clear>{t.key(i)}<Valid when={order.signed && order.stamp && order.attack !== 'signed'} t={t} /></span></div>)}

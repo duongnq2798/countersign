@@ -68,7 +68,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 
 | | What happens | You need |
 |---|---|---|
-| [**Rob a Safe on mainnet**](https://countersignpq.com/live) | You get a new Safe with money in it and both of its owner keys. Try to take the money. Then approve a payment. Half a minute, every step a real transaction, and we pay the fees | Nothing |
+| [**Rob a Safe on mainnet**](https://countersignpq.com/live) | You get a new Safe with money in it and both of its owner keys. Try to take the money. Then approve a payment. Half a minute, every step a real transaction, and we pay the fees. Your own phone can be the lock: scan a code, and the phone makes the approval key | Nothing |
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00002 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |

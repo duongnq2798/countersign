@@ -34,7 +34,7 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 | `npm run test:create` | Opens protected Safes and attacks them | Internet |
 | `npm run test:service` | The app when Safe's service is slow, busy or down | |
 | `npm run test:app` | The demo in the browser, and the fee purse | Internet |
-| `npm run test:live` | The demo server and everything it refuses | Internet |
+| `npm run test:live` | The demo, on one page and with a phone that makes the key, and everything its server refuses. Uses four ports from 8551 up, or from `PORT` | Internet |
 | `npm run test:alerts` | The alert service | |
 | `npm run test:v2:mutants` | Removes one defence at a time and expects the tests to fail | Internet, long |
 | `npm run test:words` | No text in the app is written over by another | |

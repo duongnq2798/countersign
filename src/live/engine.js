@@ -1,6 +1,8 @@
 // The mainnet demo, seen from the visitor's browser. All keys are made and used here. The relay gets public keys and
 // signatures, pays the fee and answers with a transaction hash; everything shown afterwards is read from X Layer itself.
-import { bytesToHex, concat, encodeEventTopics, getAddress, hexToBytes, pad, size, slice, toHex } from 'viem';
+// Two ways to run it. makeRun: one page makes every key. makeFar with openLock: the computer shows a code with the two stolen
+// owner keys, and the phone that scans it makes the approval key. Those two never talk to each other; each of them watches X Layer.
+import { bytesToHex, concat, decodeFunctionResult, encodeEventTopics, getAddress, hexToBytes, keccak256, pad, size, slice, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../../core/countersign.js';
 import * as L from '../../core/live.js';
@@ -34,23 +36,52 @@ const balance = async (rpc, a, block = 'latest') => BigInt(await rpc('eth_getBal
 /** Safe's own counter: 1 after setup, 2 once the approved payment has run. */
 export const count = async (rpc, safe) => BigInt(await rpc('eth_call', [{ to: safe, data: '0xaffed0e0' }, 'latest']));
 
+/** The contract's own record of a Safe. Null when no keys protect it. */
+const standing = async (rpc, core, safe) => {
+  const [policy, generation] = decodeFunctionResult({ abi: C.abi, functionName: 'state', data: await rpc('eth_call', [{ to: core, data: C.encode('state', [safe]) }, 'latest']) });
+  return policy !== zeroAddress && generation === 0 ? policy : null;
+};
+const inOrder = (keys) => keys.map((key) => ({ key, account: privateKeyToAccount(key) })).sort((a, b) => (BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1));
+/** What the relay needs to create and protect a Safe. Public keys and signatures only. */
+async function openRequest({ pq, core, handler, owners, salt, safe, pub, policy }) {
+  const digest = C.enrollDigest(core, policy);
+  return {
+    do: 'open', safe, owners: owners.map((o) => o.account.address), salt, phone: pub.ml, paper: pub.slh, phoneProof: await pq.signMl(digest), paperProof: await pq.signSlh(digest),
+    signatures: await signAll(owners, safeTxHash(safe, L.installTx(core, handler, safe, policy.address))),
+  };
+}
+/** What both stories share once the Safe is there: robbing it with two real owner keys, and seeing that it has paid. */
+const robbery = ({ rpc, ask, core, owners, safe, thief, payer }) => ({
+  safe, thief, payer, owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
+  /** Sends a real transaction with two real owner signatures. `reason` is read by running it again at that same block. */
+  async steal(kind) {
+    const tx = L.theftTx(kind, { safe, thief }), signatures = await signAll(owners, safeTxHash(safe, tx)), sent = await ask({ do: 'steal', kind, safe, thief, signatures });
+    const r = await outcome(rpc, sent.tx), again = [{ from: payer, to: safe, data: C.execCall(tx, signatures) }, r.block];
+    const reason = r.ok ? '' : await rpc('eth_call', again).then(() => '', (e) => e.reason || '');
+    return { ...r, kind, reason, left: await balance(rpc, safe, r.block) };
+  },
+  /** Null until the payment has run, whoever approved it. */
+  async approved() {
+    if ((await count(rpc, safe)) < 2n) return null;
+    const hash = await found(rpc, core, 'Countersigned', safe);
+    if (hash) { const r = await outcome(rpc, hash); return { ...r, left: await balance(rpc, safe, r.block) }; }
+    return { tx: null, ok: true, left: await balance(rpc, safe) };
+  },
+});
+
 /**
  * @param rpc (method, params) => result; a refused call throws an error with `reason`
  * @param ask (body) => the relay's answer; throws an error whose message is the relay's word for it
  * @param pq { create(seeds), signMl(digest), signSlh(digest) }
  */
 export async function makeRun({ rpc, ask, pq, core, handler, payer }) {
-  const owners = [generatePrivateKey(), generatePrivateKey()].map((key) => ({ key, account: privateKeyToAccount(key) })).sort((a, b) => (BigInt(a.account.address) < BigInt(b.account.address) ? -1 : 1));
-  const thief = privateKeyToAccount(generatePrivateKey()).address, seed = random(32), salt = bytesToHex(random(32)), names = owners.map((o) => o.account.address);
-  const [pub, made] = await Promise.all([pq.create({ ml: seed, slh: random(48) }), rpc('eth_call', [L.createCall(names, salt), 'latest'])]);
-  const safe = getAddress(`0x${made.slice(-40)}`), policy = L.policyFor(core, safe, pub.ml, pub.slh), digest = C.enrollDigest(core, policy);
-  const request = {
-    do: 'open', safe, owners: names, salt, phone: pub.ml, paper: pub.slh, phoneProof: await pq.signMl(digest), paperProof: await pq.signSlh(digest),
-    signatures: await signAll(owners, safeTxHash(safe, L.installTx(core, handler, safe, policy.address))),
-  };
+  const owners = inOrder([generatePrivateKey(), generatePrivateKey()]);
+  const thief = privateKeyToAccount(generatePrivateKey()).address, salt = bytesToHex(random(32)), names = owners.map((o) => o.account.address);
+  const [pub, made] = await Promise.all([pq.create({ ml: random(32), slh: random(48) }), rpc('eth_call', [L.createCall(names, salt), 'latest'])]);
+  const safe = getAddress(`0x${made.slice(-40)}`), policy = L.policyFor(core, safe, pub.ml, pub.slh), request = await openRequest({ pq, core, handler, owners, salt, safe, pub, policy });
   const payment = L.paymentTx(payer), paymentSignatures = await signAll(owners, safeTxHash(safe, payment));
   return {
-    safe, thief, payer, key: pub.ml, policy: policy.address, owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
+    ...robbery({ rpc, ask, core, owners, safe, thief, payer }), key: pub.ml, policy: policy.address,
     /** Creates and protects the Safe, all in one transaction. Asking twice cannot make two. */
     async open() {
       const { tx } = await ask(request), hash = tx || (await found(rpc, core, 'Protected', safe));
@@ -60,23 +91,7 @@ export async function makeRun({ rpc, ask, pq, core, handler, payer }) {
       if (!r.ok) throw new Error('net');
       return { ...r, left: await balance(rpc, safe, r.block) };
     },
-    /** Sends a real transaction with two real owner signatures. `reason` is read by running it again at that same block. */
-    async steal(kind) {
-      const tx = L.theftTx(kind, { safe, thief }), signatures = await signAll(owners, safeTxHash(safe, tx)), sent = await ask({ do: 'steal', kind, safe, thief, signatures });
-      const r = await outcome(rpc, sent.tx), again = [{ from: payer, to: safe, data: C.execCall(tx, signatures) }, r.block];
-      const reason = r.ok ? '' : await rpc('eth_call', again).then(() => '', (e) => e.reason || '');
-      return { ...r, kind, reason, left: await balance(rpc, safe, r.block) };
-    },
     approve: () => approve({ rpc, ask, core, safe, payer, policy, sign: pq.signMl, signatures: paymentSignatures }),
-    /** What a real phone needs to approve this one payment. The demo's approval key goes with it: in the app it never leaves the phone. */
-    ticket: () => toTicket({ safe, payer, paper: pub.slh, seed: bytesToHex(seed), signatures: paymentSignatures }),
-    /** Null until the payment has run, whoever approved it. */
-    async approved() {
-      if ((await count(rpc, safe)) < 2n) return null;
-      const hash = await found(rpc, core, 'Countersigned', safe);
-      if (hash) { const r = await outcome(rpc, hash); return { ...r, left: await balance(rpc, safe, r.block) }; }
-      return { tx: null, ok: true, left: await balance(rpc, safe) };
-    },
   };
 }
 
@@ -89,9 +104,95 @@ async function approve({ rpc, ask, core, safe, payer, policy, sign, signatures }
   return { ...r, ms, bytes: size(signature), left: await balance(rpc, safe, r.block) };
 }
 
-// ------------------------------------------------------------------------------------------------- the visitor's own phone
 const b64 = { to: (h) => btoa(String.fromCharCode(...hexToBytes(h))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', ''), from: (s) => bytesToHex(Uint8Array.from(atob(s.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0))) };
-const toTicket = (x) => b64.to(concat([x.safe, x.payer, x.paper, x.seed, x.signatures]));
+
+// ------------------------------------------------------------------------------- the visitor's own phone makes the approval key
+/** The code on the computer's screen: 32 random bytes, and who pays. Both sides make the same owner keys, salt and Safe from it. No approval key is in it, because none exists yet. */
+export const newCode = (payer) => b64.to(concat([bytesToHex(random(32)), payer]));
+export function readCode(s) {
+  try {
+    const h = b64.from(s), root = slice(h, 0, 32), make = (i) => keccak256(concat([root, toHex(i, { size: 1 })]));
+    if (size(h) !== 52) return null;
+    const owners = inOrder([make(1), make(2)]), salt = make(3);
+    return { payer: getAddress(slice(h, 32)), owners, salt, safe: L.safeAddress(owners.map((o) => o.account.address), salt), thief: privateKeyToAccount(make(4)).address };
+  } catch { return null; }
+}
+
+/** The computer's side: it holds the two stolen owner keys and waits for X Layer to say that the Safe is protected. */
+export function makeFar({ rpc, ask, core, code }) {
+  const it = readCode(code), { safe } = it;
+  return {
+    ...robbery({ rpc, ask, core, ...it }), code,
+    /** Null until the Safe is protected. Then what the page needs to draw it; `key` is the phone's public key, read from X Layer. */
+    async ready() {
+      const policy = await standing(rpc, core, safe);
+      if (!policy) return null;
+      const [bytes, left, used] = await Promise.all([rpc('eth_getCode', [policy, 'latest']), balance(rpc, safe), count(rpc, safe)]), keys = C.readPolicy(core, policy, bytes);
+      // A machine that is a moment behind may not have the keys yet. Then nothing is said, and the next question tells.
+      return keys && { key: keys.phones[0].publicKey, policy, left, paid: used > 1n };
+    },
+    /** One question, asked often: true once the payment has run. */
+    paid: async () => (await count(rpc, safe)) > 1n,
+    left: () => balance(rpc, safe),
+    /** The transaction that opened the Safe, for the list. Null when it is too long ago to find. */
+    async opening() { const hash = await found(rpc, core, 'Protected', safe); return hash && outcome(rpc, hash); },
+  };
+}
+
+/**
+ * The phone's side. It gets the two owner keys from the code, because in this story they are stolen. The approval key it makes itself.
+ * @param seeds { ml, slh } as hex, made on this phone. They go to the worker that signs and nowhere else.
+ */
+export function openLock({ rpc, ask, pq, core, handler, code }) {
+  const it = readCode(code), { safe, payer, owners, salt } = it; let made = null, request = null;
+  return {
+    safe, payer, amount: L.LOAN,
+    async use(seeds) { const pub = await pq.create({ ml: hexToBytes(seeds.ml), slh: hexToBytes(seeds.slh) }); made = { pub, policy: L.policyFor(core, safe, pub.ml, pub.slh) }; request = null; },
+    /** What X Layer says: 'none' while no key protects the Safe, 'mine', 'other' when another phone was there first, 'paid'. */
+    async look() {
+      const policy = await standing(rpc, core, safe);
+      if (!policy) return 'none';
+      if ((await count(rpc, safe)) > 1n) return 'paid';
+      return made && policy === made.policy.address ? 'mine' : 'other';
+    },
+    async open() {
+      request ||= await openRequest({ pq, core, handler, owners, salt, safe, ...made });
+      const { tx } = await ask(request), r = tx && (await outcome(rpc, tx));
+      if (r && !r.ok) throw new Error('net');
+      return r || null;
+    },
+    async approve() { return approve({ rpc, ask, core, safe, payer, policy: made.policy, sign: pq.signMl, signatures: await signAll(owners, safeTxHash(safe, L.paymentTx(payer))) }); },
+    thefts: (from) => thefts({ rpc, safe, payer, from }),
+  };
+}
+export const newSeeds = () => ({ ml: bytesToHex(random(32)), slh: bytesToHex(random(48)) });
+
+/**
+ * Finds a refused theft of this Safe. A failed transaction leaves no event, so this watches how many transactions the demo wallet
+ * has sent, and looks into the block where that number changed. Each question names its block: a machine that is behind gives an error, not an old number.
+ * @param from the block the Safe was opened in  @returns a function to call again and again; it gives the hash, or null
+ */
+export function thefts({ rpc, safe, payer, from }) {
+  let seen = null;
+  const sent = async (block) => Number(BigInt(await rpc('eth_getTransactionCount', [payer, toHex(block)])));
+  return async () => {
+    const head = BigInt(await rpc('eth_blockNumber')); if (!seen) { const at = from ? BigInt(from) : head > 300n ? head - 300n : 0n; seen = { at, n: await sent(at) }; }
+    if (head <= seen.at) return null;
+    const n = await sent(head);
+    for (let k = n; k > seen.n && k > n - 6; k--) {
+      let lo = seen.at, hi = head; // the count reaches k in the block `hi` and not yet in `lo`
+      while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if ((await sent(mid)) >= k) hi = mid; else lo = mid; }
+      const block = await rpc('eth_getBlockByNumber', [toHex(hi), true]), tx = block?.transactions?.find((x) => x.from.toLowerCase() === payer.toLowerCase() && x.to?.toLowerCase() === safe.toLowerCase());
+      if (!block) throw new Error('no block yet');
+      if (tx && !(await outcome(rpc, tx.hash)).ok) return tx.hash;
+    }
+    seen = { at: head > 3n ? head - 3n : 0n, n }; // a few blocks of overlap, in case the two answers came from different machines
+    return null;
+  };
+}
+
+// ------------------------------------------------------------------------------------------------- older codes
+// They carried the demo's approval key. Nothing makes them any more; one that is still around opens as before.
 export function readTicket(s) {
   try {
     const h = b64.from(s);

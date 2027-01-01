@@ -112,7 +112,7 @@ X Layer's public nodes answer `eth_getLogs` for 100 blocks at a time. [`scripts/
 
 ## The demo server
 
-`/api/live` belongs to the [demo on mainnet](https://countersignpq.com/live) and pays its fees. It is not a relay for other applications: it builds every call itself and takes only keys and signatures. Requests and answers are JSON, without authentication.
+`/api/live` belongs to the [demo on mainnet](https://countersignpq.com/live) and pays its fees. It is not a relay for other applications: it builds every call itself and takes only public keys and signatures. When a visitor's phone makes the approval key, the phone sends `open` and `pay` and the computer sends `steal`; the requests are the same. Requests and answers are JSON, without authentication.
 
 **`GET /api/live`** says whether the demo can run now.
 
