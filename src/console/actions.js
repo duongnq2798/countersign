@@ -117,7 +117,7 @@ export async function publishOkx(safe, words, paperPublic, wallet, onStage) {
 }
 /** Creates the key set on this device and publishes it. `words` never leave the device; only two public keys and two proofs do. */
 export async function publishKeys(safe, keys, wallet, onStage) {
-  onStage('signing');
+  if (keys.key.kind !== 'passkey') onStage('signing');
   const { policy, enroll } = await proveKeys(safe.address, keys);
   await deliver(net.core, enroll, wallet, onStage);
   return policy;

@@ -30,7 +30,7 @@ const ios = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalo
  * onKeys({ words, paper, key, phrase }) runs when both exist. `other` is one more way to finish, shown under the last step.
  */
 function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
-  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [ask, setAsk] = useState(null), [miss, setMiss] = useState(0), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), made = useRef(null), asked = useRef(false), tapped = useRef(0);
+  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [ask, setAsk] = useState(null), [miss, setMiss] = useState(0), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), [failed, setFailed] = useState(false), made = useRef(null), asked = useRef(false), tapped = useRef(0);
   const words = useMemo(() => paper?.words.split(' ') || [], [paper]);
   useEffect(() => { canPasskey().then((x) => { setPass(x); setByPhrase(!x); }); if (!asked.current) { asked.current = true; task.run(() => job('paperNew')).then((p) => (p ? setPaper(p) : onStep?.(0))); } }, []);
   useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [step]);
@@ -45,8 +45,17 @@ function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
     if (ask.part + 1 < ASKS) setAsk(question(words, ask.part + 1)); else setStep(3);
   };
   const finish = (kind) => task.run(async (st) => {
-    if (made.current?.kind !== kind) made.current = await createKey(address, kind === 'passkey' ? { kind, name: `Countersign ${short(address)}` } : { kind, phrase });
-    await onKeys({ words: paper.words, paper: paper.publicKey, key: made.current, phrase }, st);
+    try {
+      if (kind === 'passkey') st('device');
+      if (made.current?.kind !== kind) made.current = await createKey(address, kind === 'passkey' ? { kind, name: `Countersign ${short(address)}` } : { kind, phrase }, st);
+      // The browser asks a second time. That shows that the key opens again, before any Safe depends on it.
+      if (kind === 'passkey') st('again');
+      await onKeys({ words: paper.words, paper: paper.publicKey, key: made.current, phrase }, st);
+    } catch (e) {
+      // Nobody may be stuck here with 24 words already written: the passphrase, which works in every browser, comes forward.
+      if (['no passkey', 'no unlock', 'no prf'].includes(e.message)) { setFailed(true); if (e.message === 'no prf') { setPass(false); setByPhrase(true); } }
+      throw e;
+    }
   });
   return <><Steps names={names} at={at + step - 1} />
     {step === 1 && (words.length ? <><h1>{t.setup.write}</h1><p className="lead">{t.setup.writeD}</p><ol className="words" translate="no">{words.map((w, i) => <li key={i}>{w}</li>)}</ol><div className="acts"><Btn onClick={check}>{t.setup.wrote}</Btn></div></> : <p className="load" aria-busy="true">…</p>)}
@@ -54,7 +63,7 @@ function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
       <div className="nth" aria-live="polite">{miss > 0 && <p className="oops">{t.setup.wrong(miss)}</p>}<p><b>{t.setup.which(ask.at + 1)}</b> <span>{t.setup.count(ask.part + 1, ASKS)}</span></p></div>
       <div className="pool" translate="no">{ask.options.map((w, i) => <button type="button" key={i} onClick={() => answer(w)}>{w}</button>)}</div>
       <div className="acts"><Btn quiet onClick={() => setStep(1)}>{t.setup.again}</Btn></div></>}
-    {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}</p>{byPhrase ? <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type="password" value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" minLength={12} /><p className="fine">{t.setup.phraseD}</p><div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => setByPhrase(false)}>{t.setup.pass}</Btn>}</div></form> : <div className="acts"><Btn busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn><Btn quiet busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn></div>}{other?.(paper)}</>}
+    {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}{!byPhrase && ` ${t.setup.twice}`}</p>{byPhrase ? <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type="password" value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" minLength={12} /><p className="fine">{t.setup.phraseD}</p><div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => setByPhrase(false)}>{t.setup.pass}</Btn>}</div></form> : <div className="acts">{failed ? <><Btn busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn><Btn second busy={task.busy} onClick={() => finish('passkey')}>{t.setup.passAgain}</Btn></> : <><Btn busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn><Btn second busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn></>}</div>}{other?.(paper)}</>}
     <Status t={t} task={task} /></>;
 }
 
@@ -125,7 +134,7 @@ export function Create({ t, wallet, onWallet, at }) {
   const task = useTask(t), [plan, setPlan] = useState(null), names = t.create.steps, draft = useMemo(() => (at ? draftOf(at) : null), [at]), waiting = useMemo(() => (at ? [] : drafts()), [at]);
   if (draft) return <Opening {...{ t, wallet, onWallet, draft }} />;
   if (!plan) return <section className="page setup"><Steps names={names} at={0} /><Unfinished t={t} list={waiting} />{coarse() && !wallet && !window.ethereum && <div className="note"><NoWallet t={t} /></div>}<Owners {...{ t, wallet, onWallet }} onDone={(owners, threshold) => setPlan(A.planSafe(owners, threshold))} /></section>;
-  return <section className="page setup"><KeyMaker {...{ t, task, names }} at={1} address={plan.safe} onStep={() => setPlan(null)} onKeys={async (k, st) => { st('signing'); keepDraft({ ...plan, ...await A.proveKeys(plan.safe, k) }); onward('new', plan.safe); }} /></section>;
+  return <section className="page setup"><KeyMaker {...{ t, task, names }} at={1} address={plan.safe} onStep={() => setPlan(null)} onKeys={async (k, st) => { if (k.key.kind !== 'passkey') st('signing'); keepDraft({ ...plan, ...await A.proveKeys(plan.safe, k) }); onward('new', plan.safe); }} /></section>;
 }
 /** New Safes whose keys exist and that still have to be created. */
 export function Unfinished({ t, list }) {

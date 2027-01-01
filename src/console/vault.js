@@ -19,25 +19,37 @@ export const keyFor = (safe, policy) => (policy ? readVault(safe).find((k) => po
 
 const aad = (safe, publicKey) => stringToBytes(`Countersign/2|196|${net.core}|${safe}|${publicKey}`);
 async function aes(secret) { const base = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveKey']); return crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: new Uint8Array(32), info: stringToBytes('Countersign/2/wrap') }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']); }
-export const canPasskey = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch { return false; } };
+export const canPasskey = async () => { try { return !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() && (await PublicKeyCredential.getClientCapabilities?.().catch(() => null))?.['extension:prf'] !== false; } catch { return false; } };
+/** The browser's "not allowed" means a closed window, a check that failed, or no answer. It never says which, so neither do we. */
+const device = (what, ask) => ask.catch((e) => { throw Object.assign(new Error(what), { cause: e }); });
 
-async function prf(credentialId) {
-  const got = await navigator.credentials.get({ publicKey: { challenge: random(32), userVerification: 'required', allowCredentials: [{ type: 'public-key', id: un64(credentialId) }], extensions: { prf: { eval: { first: PRF_SALT } } } } });
+async function prf({ credentialId, transports }) {
+  const got = await device('no unlock', navigator.credentials.get({ publicKey: { challenge: random(32), userVerification: 'required', allowCredentials: [{ type: 'public-key', id: un64(credentialId), ...(transports?.length && { transports }) }], extensions: { prf: { eval: { first: PRF_SALT } } } } }));
   const r = got?.getClientExtensionResults().prf?.results?.first;
   if (!r) throw new Error('no prf');
   return new Uint8Array(r);
 }
 const stretch = (phrase, salt) => argon2id(stringToBytes(phrase.normalize('NFKC')), salt, { t: 3, m: 65536, p: 1, dkLen: 32 });
 
-/** @param lock { kind: 'passkey', name } | { kind: 'phrase', phrase }. Throws 'no prf' when this device's passkeys cannot hold a key. */
-export async function createKey(safe, lock) {
+// Some devices make the passkey first and give its secret only when asked again. If that second window is closed, the passkey exists
+// already: the next try asks for its secret and does not make another one.
+const half = new Map();
+/** @param lock { kind: 'passkey', name } | { kind: 'phrase', phrase }. Throws 'no prf' when this device's passkeys cannot hold a key, 'no passkey' when none was made. */
+export async function createKey(safe, lock, onStage = () => {}) {
   const rec = { kind: lock.kind, createdAt: Date.now() };
   let secret;
   if (lock.kind === 'passkey') {
-    const cred = await navigator.credentials.create({ publicKey: { rp: { name: 'Countersign' }, user: { id: random(16), name: lock.name, displayName: lock.name }, challenge: random(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, extensions: { prf: { eval: { first: PRF_SALT } } } } });
-    rec.credentialId = b64(cred.rawId);
-    const first = cred.getClientExtensionResults().prf?.results?.first;
-    secret = first ? new Uint8Array(first) : await prf(rec.credentialId);
+    let first;
+    if (!half.has(safe)) {
+      // This device's own check, not a phone or a USB key: the approval key is stored here and nowhere else.
+      const cred = await device('no passkey', navigator.credentials.create({ publicKey: { rp: { name: 'Countersign' }, user: { id: random(16), name: lock.name, displayName: lock.name }, challenge: random(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], hints: ['client-device'], authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' }, extensions: { prf: { eval: { first: PRF_SALT } } } } }));
+      const got = cred.getClientExtensionResults().prf;
+      if (got?.enabled === false) throw new Error('no prf');
+      first = got?.results?.first; half.set(safe, { credentialId: b64(cred.rawId), transports: cred.response.getTransports?.() || [] });
+    }
+    Object.assign(rec, half.get(safe));
+    if (!first) onStage('again');
+    try { secret = first ? new Uint8Array(first) : await prf(rec); } catch (e) { if (e.message === 'no prf') half.delete(safe); throw e; }
   } else { const salt = random(16); rec.salt = b64(salt); secret = stretch(lock.phrase, salt); }
   const seed = random(32), iv = random(12);
   rec.publicKey = await job('phonePublic', { seed });
@@ -45,12 +57,12 @@ export async function createKey(safe, lock) {
   seed.fill(0); secret.fill(0);
   localStorage.setItem(slot(safe), JSON.stringify({ keys: [...readVault(safe), rec] }));
   if (readVault(safe).at(-1)?.publicKey !== rec.publicKey) throw new Error('storage');
-  navigator.storage?.persist?.().catch(() => {});
+  half.delete(safe); navigator.storage?.persist?.().catch(() => {});
   return rec;
 }
 /** Asks for the fingerprint or passphrase, signs one digest, forgets the seed. Throws 'wrong phrase' when it does not open. */
 export async function signWith(safe, rec, digest, phrase) {
-  const secret = rec.kind === 'passkey' ? await prf(rec.credentialId) : stretch(phrase || '', un64(rec.salt));
+  const secret = rec.kind === 'passkey' ? await prf(rec) : stretch(phrase || '', un64(rec.salt));
   let seed;
   try { seed = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: un64(rec.iv), additionalData: aad(safe, rec.publicKey) }, await aes(secret), un64(rec.box))); } catch { throw new Error('wrong phrase'); } finally { secret.fill(0); }
   try { return await job('phoneSign', { seed, digest }); } finally { seed.fill(0); }

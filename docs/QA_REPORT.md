@@ -122,6 +122,14 @@ The same pictures showed that "Use fingerprint or face" was cut off on phones. B
 
 Run again: all 25 steps of the app, one of which starts with a wrong answer; the 6 steps of an owner with OKX's upgrade; the new check at 320, 375 and 1280 px; and the app's other pages at 320 and 375 px, where no button is cut off.
 
+## 1 January 2027: when the browser refuses a passkey
+
+On one Windows computer the browser refused to make the passkey, and the app answered "You closed the request", which did not help. Windows had no record of the request, so it ended inside the browser. Why it ended there is not known.
+
+Changed: the app asks for this device's own check and not for a phone or a USB key; it says before it starts that the browser asks twice, and why; each refusal has its own message; after a refusal the passphrase becomes the main way on, with the 24 words kept; and a passkey that was made but not opened is used again instead of making a second one.
+
+Tried with a simulated fingerprint reader: success, a refused check and a new try, a second window that is closed, and a device whose passkeys cannot hold a key. Not tried with a real fingerprint reader.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |
