@@ -172,6 +172,12 @@ All 18 replayed cases pass, with two or three separate browsers. The same round 
 
 The checker on the front page had turned away 392 of the 2,412 Safes we found on X Layer, 16%, because they run another official build of the same three versions. Those five builds have now passed the attack and rule suites too, 264/264 and 471/471 each, and the checker accepts them.
 
+## 1 January 2027: owners who took OKX's post-quantum upgrade
+
+On Safe 1.5.0 such an owner can now sign with the post-quantum key and sends no transaction. Simulated against the live contracts, 96/96: accounts from OKX's factory, and the code of a real upgraded account with a test key added for the simulation. Altered, expired and misplaced signatures are refused. In a browser, on a private copy of X Layer, all eight steps with an upgraded owner passed on Safe 1.5.0, and all six on 1.4.1. No released OKX Wallet has been tried, and neither has the limit that Safe's service is reported to put on long signatures. On-chain approval is always offered as the other way.
+
+Run on this version: core 182/182, creating a Safe 44/44, Safe's service 17/17, alerts 106/106, search for phone keys 8/8, `npm run verify` 113/113, and the 27 steps of the app.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |
