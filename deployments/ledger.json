@@ -1,6 +1,6 @@
 {
  "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
- "read": 80044745,
+ "read": 80050149,
  "safes": {
   "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
    "protected": "2026-12-31",
@@ -138,7 +138,16 @@
    "exits": 0,
    "left": "",
    "tx": "0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53"
+  },
+  "0xab5e6E8C81933D42671529aa79A6F9d41632cD01": {
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3",
+   "protected": "2027-01-01",
+   "approvals": {},
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x9fb1d0157ead0380c7553e18d74850f78a0e77f7d68449ec0f49e897f0310211"
   }
  },
- "at": "2027-01-01T14:30Z"
+ "at": "2027-01-01T16:00Z"
 }

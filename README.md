@@ -78,7 +78,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 
 | Criterion | What to look at |
 |---|---|
-| **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). Safe's own factories had made 2,417 Safes on X Layer by 1 January 2027, 184 of them in the 30 days before. In a random sample of 120, 45% need two or more signatures |
+| **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). On 1 January 2027, 148 shared Safes that are not ours had moved something on X Layer in the 30 days before, and about 41 held $1,000 or more. Teams already pay Safe from 189 euros a month for tools around the same wallet |
 | **Users and activity** | `npm run ledger` counts from the chain and keeps other teams' Safes, demo runs and our own apart. The newest count is in [Live on X Layer mainnet](#live-on-x-layer-mainnet) |
 | **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
 | **Complete and usable** | [Create a Safe](https://countersignpq.com/app#/new) and pay from it, or [rob one](https://countersignpq.com/live) in half a minute without a wallet. [What was tested](docs/QA_REPORT.md) |
@@ -103,7 +103,13 @@ The contract also supports up to 8 approval keys with a threshold. The app sets 
 
 **Teams that hold money together:** token projects and their treasuries, funds, and companies that pay people and suppliers from a Safe.
 
-**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, several approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans).
+**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, several approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans). Nobody has paid yet.
+
+**Do teams pay for this kind of thing?** Yes: [Safe Pro](https://safe.global/pricing) starts at 189 euros a month for two Safes.
+
+**How many are there on X Layer?** Safe's own factories had made 2,406 Safes by 1 January 2027. 1,119 of them need two or more signatures, 148 of those moved something in the 30 days before (ours and the demo's left out), and about 41 held $1,000 or more in OKB and the chain's most traded tokens. That is a small market today, and every team in it already has the wallet we add to.
+
+**What when Safe builds its own?** Safe [plans a post-quantum co-signer](https://safe.global/pq) for its wallet in March 2027; X Layer is not on that page. Countersign works on X Layer now. A team that later prefers Safe's can take Countersign off with one approved transaction and keep its address.
 
 **Why X Layer.** The signature is 3,309 bytes long. X Layer checks it in a contract that is built into the chain, which is why an approved payment costs so little.
 
