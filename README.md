@@ -79,7 +79,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | Criterion | What to look at |
 |---|---|
 | **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). On 1 January 2027, 148 shared Safes that are not ours had moved something on X Layer in the 30 days before, and about 41 held $1,000 or more. Teams already pay Safe from 189 euros a month for tools around the same wallet |
-| **Users and activity** | `npm run ledger` counts from the chain and keeps other teams' Safes, demo runs and our own apart. The newest count is in [Live on X Layer mainnet](#live-on-x-layer-mainnet) |
+| **Users and activity** | [The first protected Safe that is not ours](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), made on 1 January 2027 by a person who paid the fee themselves. [All counts](#live-on-x-layer-mainnet): `npm run ledger` reads them from the chain and keeps other people's Safes, demo runs and our own apart |
 | **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
 | **Complete and usable** | [Create a Safe](https://countersignpq.com/app#/new) and pay from it, or [rob one](https://countersignpq.com/live) in half a minute without a wallet. [What was tested](docs/QA_REPORT.md) |
 
@@ -150,7 +150,15 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | Countersign | [`0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e`](https://www.oklink.com/x-layer/address/0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e) |
 | Its handler for signed messages | [`0x580751f25640C985474ee3162886DD9979C93562`](https://www.oklink.com/x-layer/address/0x580751f25640C985474ee3162886DD9979C93562) |
 
-From our own test Safes:
+**From someone else:**
+
+| | When | Fee, OKB |
+|---|---|---|
+| [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), with their own money. The Safe is [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | 1 January 2027, 16:59 UTC | 0.00002781 |
+
+We invited this person. None of our accounts owns the Safe, made it or paid its fee. They have not made a payment from it yet. [What we said about it that day](https://x.com/countersign_pq/status/2139046360842485869).
+
+**From our own test Safes:**
 
 | | Fee, OKB |
 |---|---|
@@ -158,10 +166,12 @@ From our own test Safes:
 | [Approved with ML-DSA-65 and **paid**](https://www.oklink.com/x-layer/tx/0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630) | 0.00000335 |
 | [Approved with the paper key and **paid**](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2) | 0.00000697 |
 | [A new Safe, **protected from its first block**](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad) | 0.00002284 |
+| [A real phone makes its key and **publishes the public half**](https://www.oklink.com/x-layer/tx/0x82680f0c11b979d7c4f06687b7d646696909e2ba2a9046ccdde6c738549de0a7) | 0.00001810 |
+| [25 seconds later the owner's wallet **creates the Safe** with that key](https://www.oklink.com/x-layer/tx/0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53) | 0.00000814 |
 
 The explorer says it too: on both approved payments it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
-[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 1 January 2027, at 17:03 UTC, the contract protected 15 Safes: [the first one that is not ours](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), 10 opened in the public demo and 4 of our own, with 12 post-quantum approvals by the demo and us. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
+[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 1 January 2027, at 17:03 UTC, the contract protected 15 Safes: 1 that is not ours, 10 opened in the public demo and 4 of our own, with 12 post-quantum approvals by the demo and us. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
 
 ## Technology
 
