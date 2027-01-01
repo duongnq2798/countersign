@@ -170,7 +170,7 @@ A new Safe can now get its key from a phone: the computer shows a code, the phon
 
 All 18 replayed cases pass, with two or three separate browsers. The same round made Countersign explain 17 common requests to contracts that a Safe runs, such as a new owner or new code. Each is shown as a request with a warning, never as a promise of what the contract will do.
 
-The checker on the front page had turned away 1,123 of the 2,412 Safes we found on X Layer, 47%, because they run another official build of the same three versions. Those five builds have now passed the attack and rule suites too, 264/264 and 471/471 each, and the checker accepts them.
+The checker on the front page had turned away 392 of the 2,412 Safes we found on X Layer, 16%, because they run another official build of the same three versions. Those five builds have now passed the attack and rule suites too, 264/264 and 471/471 each, and the checker accepts them.
 
 ## What was run on 31 December, before Next.js
 
