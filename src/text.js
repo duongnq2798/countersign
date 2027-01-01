@@ -83,7 +83,7 @@ export const text = glue({
     },
     on: 'X Layer mainnet', date: 'Dec 31, 2026', fee: (n) => `Fee ${n} OKB`, see: 'See the transaction', real: 'Do it yourself on mainnet', open: 'Open this Safe in the app', source: 'Verified source', repo: 'GitHub',
     ask: {
-      h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now. We are not in between.', again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
+      h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now. We are not in between.', holds: (n) => `. It holds ${n} OKB`, again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
       rows: {
         theirs: ['Is the newest Safe that isn’t ours protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],
         safe: ['Is our test Safe protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],

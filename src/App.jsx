@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useInView, useMotionValue, useReducedMotion } from 'motion/react';
-import { getAddress, isAddress, pad, recoverAddress, slice, toFunctionSelector } from 'viem';
+import { formatEther, getAddress, isAddress, pad, recoverAddress, slice, toFunctionSelector } from 'viem';
 import contracts from './contracts.json';
 import live from './console/addresses.json';
 import { PROOF, SAMPLE as PROTECTED } from './console/sample.js';
@@ -175,7 +175,7 @@ function Ask({ t }) {
       const [who, listed, refused] = await Promise.all([recoverAddress({ hash: h, signature }), call(EOA_POLICY, toFunctionSelector('isEoaSignDisabled(address)') + pad(OLD_KEY.account).slice(2)), call(pad('0x1', { size: 20 }), OLD_KEY.data).then((x) => x === '0x', (e) => { if (e instanceof CallError) return true; throw e; })]);
       return who === OLD_KEY.account && BigInt(listed) === 1n && refused;
     };
-    await Promise.all([one('off', off), rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', guarded(PROTECTED)), ...(NEWEST ? [one('theirs', guarded(NEWEST))] : []), one('ml', signature('ml')), one('slh', signature('slh'))]);
+    await Promise.all([one('off', off), rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', guarded(PROTECTED)), ...(NEWEST ? [one('theirs', guarded(NEWEST)), one('held', async () => formatEther(BigInt(await rpc('eth_getBalance', [NEWEST, 'latest']))))] : []), one('ml', signature('ml')), one('slh', signature('slh'))]);
     pq.stop(); if (open.current === pq) { open.current = null; setBusy(false); }
   }, []);
   useEffect(() => { if (seen) go(); return () => { open.current?.stop(); open.current = null; }; }, [seen, go]);
@@ -184,7 +184,7 @@ function Ask({ t }) {
     <div className="asked" ref={box}>
       <div className="asked-top"><div><h3>{t.h}</h3><p>{t.d}</p></div><p className="fine">{block > 0 && t.at(block.toLocaleString('en-US'))} <button type="button" aria-disabled={busy} onClick={() => !busy && go()}>{busy ? t.wait : t.again}</button></p></div>
       <ul aria-live="polite">{Object.entries(t.rows).filter(([k]) => k !== 'theirs' || NEWEST).map(([k, [q, yes, how, see]]) => { const v = a[k], word = v === undefined ? t.wait : v === 'fail' ? '' : v ? yes : t.no; return (
-        <li key={k} aria-atomic="true" className={v === true ? '' : 'open'}><span>{q}</span><strong>{word}</strong><em>{v === 'fail' ? t.fail : v === true ? how : ''}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>); })}</ul>
+        <li key={k} aria-atomic="true" className={v === true ? '' : 'open'}><span>{q}</span><strong>{word}</strong><em>{v === 'fail' ? t.fail : v === true ? how + (k === 'theirs' && Number(a.held) > 0 ? t.holds(a.held) : '') : ''}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>); })}</ul>
       <h4>{t.before}</h4>
       <ul className="before">{Object.entries(t.earlier).map(([k, [q, found, how, see]]) => <li key={k}><span>{q}</span><strong>{found}</strong><em>{how}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>)}</ul>
     </div>

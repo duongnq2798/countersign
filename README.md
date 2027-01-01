@@ -155,8 +155,9 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | | When | Fee, OKB |
 |---|---|---|
 | [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), with their own money. The Safe is [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | 1 January 2027, 16:59 UTC | 0.00002781 |
+| [They **put 0.001 OKB in**](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from their own wallet | 1 January 2027, 17:15 UTC | paid by them |
 
-We invited this person. None of our accounts owns the Safe, made it or paid its fee. They have not made a payment from it yet. [What we said about it that day](https://x.com/countersign_pq/status/2139046360842485869).
+We invited this person. None of our accounts owns the Safe, made it or paid its fee. They have put money in, and have not made a payment from it yet. [What we said about it that day](https://x.com/countersign_pq/status/2139046360842485869).
 
 **From our own test Safes:**
 
