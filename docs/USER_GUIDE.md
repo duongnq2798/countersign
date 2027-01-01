@@ -37,7 +37,11 @@ A payment needs both kinds. The 24 words belong to this app only. They are not t
 
 The computer never sees the approval key. The code holds the new Safe's address and the key to that small amount for fees, and nothing that could move the Safe's money.
 
-**Do not close the page before step 4 is done:** until the key is locked, it exists only there. After that your progress is kept on this device, and you can finish later. The Safe's address is shown before it exists. Do not send money to it until it is created.
+Keep the phone's page open until it says **The Safe is protected**. If it says that the Safe uses another key, do not put money in.
+
+On iPhone, Safari can delete a page's keys after 7 days without a visit. The phone's page offers **Copy link** for this: add the page to your Home Screen, open it from there and paste the link under **I have a Safe**.
+
+**Do not close a page before its key is locked with the passphrase:** until then the key exists only there. After that your progress is kept on that device, and you can finish later. The Safe's address is shown before it exists. Do not send money to it until it is created.
 
 ## Protect a Safe you already have
 

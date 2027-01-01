@@ -14,26 +14,19 @@ export function purse() {
 export const newPurse = () => { const key = generatePrivateKey(); return { key, address: privateKeyToAccount(key).address }; };
 export const purseAddress = (key) => privateKeyToAccount(key).address;
 const waiting = () => { try { return JSON.parse(localStorage.getItem(NEXT)).filter(isKey); } catch { return []; } };
-/** Takes over such a key. A purse that is in use here stays in use; the new one follows when it is empty. */
+/** Keeps such a key to pay with. Somebody else may know it, so it never becomes this device's own purse, and nobody is asked to fill it. */
 export function takePurse(key) {
-  if (!isKey(key)) return;
-  const mine = localStorage.getItem(SLOT);
-  if (!isKey(mine)) localStorage.setItem(SLOT, key); else if (mine !== key && !waiting().includes(key)) localStorage.setItem(NEXT, JSON.stringify([...waiting(), key]));
+  if (isKey(key) && key !== localStorage.getItem(SLOT) && !waiting().includes(key)) localStorage.setItem(NEXT, JSON.stringify([...waiting(), key]));
 }
-/** The next purse takes the place of one that cannot pay. That one goes to the end of the line and not away: a server that is behind may have called a full purse empty. */
-function turnOver() { const [key, ...rest] = waiting(); localStorage.setItem(NEXT, JSON.stringify([...rest, localStorage.getItem(SLOT)])); localStorage.setItem(SLOT, key); }
 export const purseBalance = async (rpc) => BigInt(await rpc('eth_getBalance', [purse().address, 'latest']));
 
-/** Pays for one call. Returns the hash, or null when no purse here holds enough. */
+/** Pays for one call: from this device's own purse, or else from one that came with a code. Returns the hash, or null when none holds enough. */
 export async function sendFromPurse(rpc, to, data) {
-  for (let left = waiting().length; ; left--) {
-    const sent = await payFrom(rpc, to, data);
-    if (sent || left <= 0) return sent;
-    turnOver();
-  }
+  for (const me of [purse(), ...waiting().map((k) => privateKeyToAccount(k))]) { const sent = await payFrom(me, rpc, to, data); if (sent) return sent; }
+  return null;
 }
-async function payFrom(rpc, to, data) {
-  const me = purse(), have = await purseBalance(rpc);
+async function payFrom(me, rpc, to, data) {
+  const have = BigInt(await rpc('eth_getBalance', [me.address, 'latest']));
   if (!have) return null;
   const [est, now] = await Promise.all([rpc('eth_estimateGas', [{ from: me.address, to, data }]), rpc('eth_gasPrice')]), gas = (BigInt(est) * 5n) / 4n, gasPrice = (BigInt(now) * 5n) / 4n;
   if (have < gas * gasPrice) return null;

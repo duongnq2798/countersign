@@ -5,14 +5,14 @@ import { MAX_OWNERS, ownersProblem } from '../../core/create.js';
 import { short } from '../chain.js';
 import { Field } from '../guard.jsx';
 import * as A from './actions.js';
-import { draftOf, drafts, dropDraft, keepDraft } from './drafts.js';
+import { draftOf, drafts, dropDraft, keepDraft, keepMade, madeHere } from './drafts.js';
 import { TOKENS } from '../../core/tokens.js';
 import { keysPublished, loadPolicy, loadSafe, switchedOff } from './net.js';
 import { takePurse } from './purse.js';
 import { Fund } from './Fund.jsx';
 import { CheckWords } from './Order.jsx';
-import { Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
-import { canPasskey, createKey, job } from './vault.js';
+import { Btn, CopyBtn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
+import { canPasskey, createKey, job, keyFor } from './vault.js';
 
 const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
 /** One question about the paper: which word has this number? One from each third of the list, with five other words from the same paper. */
@@ -26,6 +26,8 @@ export const Steps = ({ names, at }) => <ol className="steps">{names.map((s, i) 
 /** On to the next page, with nothing left to lose on this one. */
 const onward = (...to) => { hold.why = ''; go(...to); };
 const ios = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
+/** The app on the Home Screen opens at its start and shares nothing with Safari, so the link has to be carried over. */
+const OnIos = ({ t }) => ios() && <div className="note strong"><p>{t.setup.ios}</p><div className="acts"><CopyBtn second t={t} value={location.href} label={t.copy} /></div></div>;
 
 /**
  * Paper key, check, and the key on this device, for the Safe at `address`. Nothing is sent from here.
@@ -79,7 +81,7 @@ export function Setup({ t, safe, wallet }) {
   const [okx, setOkx] = useState(false);
   useEffect(() => { let on = true; setOkx(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOkx(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
   if (safe.modules.length && safe.version !== '1.5.0') return <section className="page"><h1>{t.setup.h}</h1><p className="note strong">{t.state.modules}</p></section>;
-  if (!begun) return <section className="page setup"><Steps names={t.setup.steps} at={0} /><h1>{safe.on ? t.setup.hChange : t.setup.h}</h1><p className="lead">{t.setup.intro}</p>{ios() && <p className="note strong">{t.setup.ios}</p>}<div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div>{!coarse() && <Hand t={t} url={link(safe.address, 'setup')} note={t.setup.onPhone} />}</section>;
+  if (!begun) return <section className="page setup"><Steps names={t.setup.steps} at={0} /><h1>{safe.on ? t.setup.hChange : t.setup.h}</h1><p className="lead">{t.setup.intro}</p><OnIos t={t} /><div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div>{!coarse() && <Hand t={t} url={link(safe.address, 'setup')} note={t.setup.onPhone} />}</section>;
   return <section className="page setup"><KeyMaker {...{ t, task }} address={safe.address} names={t.setup.steps} at={0} onStep={() => setBegun(false)}
     onKeys={async (k, st) => { onward(safe.address, 'on', await A.publishKeys(safe, k, wallet, st)); }}
     other={(paper) => okx && <div className="aside"><h2>{t.up.key}</h2><p>{t.up.keyD}</p>{safe.owners.includes(wallet.address) && <p className="note">{t.up.keyOwner}</p>}<div className="acts"><Btn quiet busy={task.busy} onClick={() => task.run(async (st) => { onward(safe.address, 'on', await A.publishOkx(safe, paper.words, paper.publicKey, wallet, st)); }, 'owner')}>{t.up.keyGo}</Btn></div></div>} /></section>;
@@ -126,36 +128,63 @@ function Owners({ t, wallet, onWallet, onDone, busy }) {
  */
 function ByPhone({ t, wallet, onWallet, draft, found, onKeys }) {
   const task = useTask(t), [paid, setPaid] = useState(draft.phone.paid), [policy, setPolicy] = useState(found || ''), [slow, setSlow] = useState(false), [no, setNo] = useState(false);
+  const keep = (phone) => { const d = draftOf(draft.safe); if (d) keepDraft({ ...d, phone: { ...d.phone, ...phone } }); }, filled = () => { keep({ paid: true }); setPaid(true); };
   useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [paid, policy, no]);
+  useEffect(() => { let on = true; if (!paid) A.phonePaid(draft).then((yes) => on && yes && filled(), () => {}); return () => { on = false; }; }, [paid]);
   useEffect(() => {
     if (!paid || policy) return;
-    let on = true, from = draft.phone.from, next;
+    let on = true, from = draft.phone.from, kept = from, next;
     const look = async () => {
-      if (!document.hidden) try { const r = await keysPublished(draft.safe, from); if (!on) return; setSlow(false); if (r.policy && await loadPolicy(r.policy)) return on && setPolicy(r.policy); if (!r.policy) from = r.from; } catch { if (on) setSlow(true); }
+      if (!document.hidden) try { const p = await keysPublished(draft.safe, from, (at) => { if (!on) throw new Error('left'); from = at; if (at - kept > 400) { kept = at; keep({ from: at }); } }); if (!on) return; setSlow(false); if (p && await loadPolicy(p)) return on && setPolicy(p); } catch { if (on) setSlow(true); }
       if (on) next = setTimeout(look, 3000);
     };
     look();
     return () => { on = false; clearTimeout(next); };
   }, [paid, policy, draft.safe]);
-  const pay = () => task.run(async (st) => { await A.payPhone(draft, wallet, st); keepDraft({ ...draft, phone: { ...draft.phone, paid: true } }); setPaid(true); }, 'checking'), again = () => { dropDraft(draft.safe); go('new'); };
+  const pay = () => task.run(async (st) => { await A.payPhone(draft, wallet, st); filled(); }, 'checking');
+  // The same owners and the same fees, at another address. What the phone made for this one is of no use there.
+  const again = () => task.run(async () => { const d = await A.planForPhone(A.planSafe(draft.owners, draft.threshold), draft.phone.key); keepDraft(d); dropDraft(draft.safe); go('new', d.safe); }, 'checking');
+  const discard = () => { if (paid) try { takePurse(draft.phone.key); } catch { /* dust */ } dropDraft(draft.safe); go('new'); };
   return <section className="page setup"><Steps names={t.byPhone.steps} at={policy ? 2 : 1} />
-    {no ? <><h1>{t.byPhone.no}</h1><p className="lead">{t.byPhone.noD}</p><div className="acts"><Btn onClick={again}>{t.byPhone.noGo}</Btn><Btn quiet onClick={() => setNo(false)}>{t.back}</Btn></div></>
-      : policy ? <><h1>{t.byPhone.same}</h1><p className="lead">{t.byPhone.sameD}</p><CheckWords policy={policy} /><div className="acts"><Btn onClick={() => onKeys(policy)}>{t.byPhone.yes}</Btn><Btn quiet onClick={() => setNo(true)}>{t.byPhone.no}</Btn></div></>
-        : !paid ? <><h1>{t.byPhone.pay}</h1><p className="lead">{t.byPhone.payD}</p><div className="acts"><Btn busy={task.busy} onClick={wallet ? pay : onWallet}>{wallet ? t.byPhone.payGo : t.wallet}</Btn></div><Status t={t} task={task} /></>
-          : <><h1>{t.byPhone.scan}</h1><p className="lead">{t.byPhone.scanD}</p><Hand t={t} url={link('phone', draft.safe, draft.phone.key)} note={t.byPhone.note} /><div className="status" aria-live="polite"><p className="work"><i />{slow ? t.byPhone.slow : t.byPhone.wait}</p></div></>}
+    {no ? <><h1>{t.byPhone.no}</h1><p className="lead">{t.byPhone.noD}</p><div className="acts"><Btn busy={task.busy} onClick={again}>{t.byPhone.noGo}</Btn><Btn quiet onClick={() => setNo(false)}>{t.back}</Btn></div><Status t={t} task={task} /></>
+      : policy ? <><h1>{t.byPhone.same}</h1><p className="lead">{t.byPhone.sameD}</p><CheckWords policy={policy} /><p className="note">{t.byPhone.noWords}</p><div className="acts"><Btn onClick={() => onKeys(policy)}>{t.byPhone.yes}</Btn><Btn quiet onClick={() => setNo(true)}>{t.byPhone.no}</Btn></div></>
+        : !paid ? <><h1>{t.byPhone.pay}</h1><p className="lead">{t.byPhone.payD}</p><div className="acts"><Btn busy={task.busy} onClick={wallet ? pay : onWallet}>{wallet ? t.byPhone.payGo : t.wallet}</Btn><Btn quiet busy={task.busy} onClick={discard}>{t.byPhone.drop}</Btn></div><Status t={t} task={task} /></>
+          : <><h1>{t.byPhone.scan}</h1><p className="lead">{t.byPhone.scanD}</p><Hand t={t} url={link('phone', draft.safe, draft.phone.key)} note={t.byPhone.note} /><div className="status" aria-live="polite"><p className="work"><i />{slow ? t.byPhone.slow : t.byPhone.wait}</p></div><div className="acts"><Btn quiet onClick={discard}>{t.byPhone.drop}</Btn></div></>}
   </section>;
 }
-/** On the phone: the keys for a Safe that a computer is about to create. */
-export function PhoneKey({ t, safe, a1, a2 }) {
-  const [begun, setBegun] = useState(false), [on, setOn] = useState(false), task = useTask(t), policy = a1 === 'done' ? a2 : '';
-  useEffect(() => { if (/^0x[0-9a-f]{64}$/i.test(a1)) try { takePurse(a1); } catch { /* a private window; making the key says so */ } }, [a1]);
-  useEffect(() => { if (!policy || on) return; const look = () => !document.hidden && loadSafe(safe).then((s) => s?.on && s.policy.address === policy && setOn(true), () => {}), i = setInterval(look, 4000); look(); return () => clearInterval(i); }, [policy, on, safe]);
-  if (!policy && !/^0x[0-9a-f]{64}$/i.test(a1 || '')) return <section className="page"><h1>{t.phone.bad}</h1></section>;
-  if (on) return <section className="page setup"><h1>{t.phone.done}</h1><p className="lead">{t.phone.doneD}</p><div className="acts"><Btn onClick={() => go(safe)}>{t.ready.go}</Btn></div></section>;
-  if (policy) return <section className="page setup"><Steps names={t.phone.steps} at={3} /><h1>{t.phone.ready}</h1><p className="lead">{t.phone.readyD}</p><CheckWords policy={policy} /><div className="status" aria-live="polite"><p className="work"><i />{t.phone.wait}</p></div>
-    <details className="again"><summary>{t.phone.stuck}</summary><Hand t={t} url={link('new', safe, policy)} note={t.phone.stuckD} /></details></section>;
-  if (!begun) return <section className="page setup"><Steps names={t.phone.steps} at={0} /><h1>{t.phone.h}</h1><p className="lead">{t.phone.d}</p>{ios() && <p className="note strong">{t.setup.ios}</p>}<div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div></section>;
-  return <section className="page setup"><KeyMaker {...{ t, task }} address={safe} names={t.phone.steps} at={0} onStep={() => setBegun(false)} onKeys={async (k, st) => { onward('phone', safe, 'done', await A.publishKeys({ address: safe }, k, null, st)); }} /></section>;
+/**
+ * On the phone: the keys for a Safe that a computer is about to create. The phone goes by what it made itself and by what X Layer says,
+ * never by the link: it is the one that can tell when the computer put other keys in.
+ */
+export function PhoneKey({ t, wallet, safe, a1 }) {
+  const [begun, setBegun] = useState(false), [here, setHere] = useState(() => !draftOf(safe)), [mine, setMine] = useState(() => madeHere(safe)), [is, setIs] = useState(''), task = useTask(t), tried = useRef(false), code = /^0x[0-9a-f]{64}$/i.test(a1 || '');
+  useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [mine, is, here, begun]);
+  useEffect(() => {
+    if (is || (begun && !mine)) return;
+    const look = () => !document.hidden && loadSafe(safe).then((s) => s?.on && setIs(s.policy.address === mine?.policy || keyFor(safe, s.policy) ? 'mine' : 'other'), () => {}), i = setInterval(look, 4000);
+    look(); return () => clearInterval(i);
+  }, [is, begun, mine, safe]);
+  // Once it was right, a later change of keys is the team's own, and no reason for an alarm.
+  useEffect(() => { if (is === 'mine' && mine && !mine.seen) try { keepMade(safe, { ...mine, seen: true }); } catch { /* only the wording of an old link */ } }, [is, mine, safe]);
+  const alarm = mine && !mine.seen, publish = () => task.run(async (st) => { await A.publishMade(mine, wallet, st); const m = { ...mine, sent: true }; keepMade(safe, m); setMine(m); }, 'checking');
+  useEffect(() => { if (mine && !mine.sent && !is && !tried.current) { tried.current = true; publish(); } }, [mine, is]);
+  const make = () => { try { takePurse(a1); } catch { /* a private window; making the key says so */ } setBegun(true); };
+  if (is === 'mine') return <section className="page setup"><h1>{t.phone.done}</h1><p className="lead">{t.phone.doneD}</p><div className="acts"><Btn onClick={() => go(safe)}>{t.ready.go}</Btn></div></section>;
+  if (is) return <section className="page setup"><h1>{alarm ? t.phone.other : t.phone.exists}</h1><p className={alarm ? 'note strong' : 'lead'}>{alarm ? t.phone.otherD : t.phone.existsD}</p><div className="acts"><Btn second={!!alarm} onClick={() => go(safe)}>{t.ready.go}</Btn></div></section>;
+  if (mine && !mine.sent) return <section className="page setup"><Steps names={t.phone.steps} at={2} /><h1>{t.phone.publish}</h1><p className="lead">{t.phone.publishD}</p><div className="acts"><Btn busy={task.busy} onClick={publish}>{t.phone.publishGo}</Btn></div><Status t={t} task={task} /></section>;
+  if (mine) return <section className="page setup"><Steps names={t.phone.steps} at={3} /><h1>{t.phone.ready}</h1><p className="lead">{t.phone.readyD}</p><CheckWords policy={mine.policy} /><div className="status" aria-live="polite"><p className="work"><i />{t.phone.wait}</p></div>
+    <details className="again"><summary>{t.phone.stuck}</summary><Hand t={t} url={link('new', safe, mine.policy)} note={t.phone.stuckD} /></details></section>;
+  if (!code) return <section className="page"><h1>{t.phone.bad}</h1></section>;
+  if (!here) return <section className="page setup"><h1>{t.phone.here}</h1><p className="lead">{t.phone.hereD}</p><Hand t={t} url={link('phone', safe, a1)} note={t.byPhone.note} /><div className="acts"><Btn quiet onClick={() => setHere(true)}>{t.phone.hereGo}</Btn></div></section>;
+  if (!begun) return <section className="page setup"><Steps names={t.phone.steps} at={0} /><h1>{t.phone.h}</h1><p className="lead">{t.phone.d}</p><OnIos t={t} /><div className="acts"><Btn onClick={make}>{t.setup.begin}</Btn></div></section>;
+  // The page with the words leaves the history too: going back to it would only make another key.
+  return <section className="page setup"><KeyMaker {...{ t, task }} address={safe} names={t.phone.steps} at={0} onStep={() => setBegun(false)} onKeys={async (k, st) => { if (k.key.kind !== 'passkey') st('signing'); const m = { ...await A.proveKeys(safe, k), sent: false }; keepMade(safe, m); hold.why = ''; location.replace(`#/phone/${safe}/done`); setMine(m); }} /></section>;
+}
+/** A link to an unfinished Safe, in a browser that did not begin it, or after it was created. */
+function NotHere({ t, at }) {
+  const [known, setKnown] = useState(false);
+  useEffect(() => { let on = true; if (!isAddress(at, { strict: false })) return setKnown(true); const safe = getAddress(at.toLowerCase()); loadSafe(safe).then((s) => on && (s ? location.replace(`#/${safe}`) : setKnown(true)), () => on && setKnown(true)); return () => { on = false; }; }, [at]);
+  return known ? <section className="page"><h1>{t.create.elsewhere}</h1><p className="lead">{t.create.elsewhereD}</p><div className="acts"><Btn onClick={() => go('new')}>{t.start.makeGo}</Btn></div></section> : <p className="load" aria-busy="true">…</p>;
 }
 /** Everything is ready: one signature and one transaction. This screen can be closed and opened again. */
 function Opening({ t, wallet, onWallet, draft }) {
@@ -176,6 +205,7 @@ export function Create({ t, wallet, onWallet, at, found }) {
   const task = useTask(t), [plan, setPlan] = useState(null), names = t.create.steps, [kept, setKept] = useState(0), draft = useMemo(() => (at ? draftOf(at) : null), [at, kept]), waiting = useMemo(() => (at ? [] : drafts()), [at]);
   if (draft && !draft.policy) return <ByPhone {...{ t, wallet, onWallet, draft }} found={isAddress(found || '') ? getAddress(found) : ''} onKeys={(policy) => { keepDraft({ ...draft, policy }); setKept(kept + 1); }} />;
   if (draft) return <Opening {...{ t, wallet, onWallet, draft }} />;
+  if (at) return <NotHere {...{ t, at }} />;
   if (!plan) return <section className="page setup"><Steps names={names} at={0} /><Unfinished t={t} list={waiting} />{coarse() && !wallet && !window.ethereum && <div className="note"><NoWallet t={t} /></div>}<Owners {...{ t, wallet, onWallet }} busy={task.busy} onDone={(owners, threshold, phone) => { const p = A.planSafe(owners, threshold); if (!phone) return setPlan(p); task.run(async () => { const d = await A.planForPhone(p); keepDraft(d); go('new', d.safe); }, 'checking'); }} /><Status t={t} task={task} /></section>;
   return <section className="page setup"><KeyMaker {...{ t, task, names }} at={1} address={plan.safe} onStep={() => setPlan(null)} onKeys={async (k, st) => { if (k.key.kind !== 'passkey') st('signing'); keepDraft({ ...plan, ...await A.proveKeys(plan.safe, k) }); onward('new', plan.safe); }} /></section>;
 }

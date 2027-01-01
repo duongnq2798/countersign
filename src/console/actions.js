@@ -6,7 +6,7 @@ import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
 import { toProofPart } from '../../core/okx.js';
 import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, blockNow, loadOne, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, blockNow, loadOne, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
 import { remember } from './unlisted.js';
 import { newPurse, purseAddress } from './purse.js';
 import { job, signWith } from './vault.js';
@@ -136,6 +136,11 @@ export async function publishKeys(safe, keys, wallet, onStage) {
   await deliver(net.core, enroll, wallet, onStage);
   return policy;
 }
+/** The same for keys that were made and proven before. Nothing is paid when they are on X Layer already. */
+export async function publishMade({ policy, enroll }, wallet, onStage) {
+  onStage('checking');
+  if (!await loadPolicy(policy)) await deliver(net.core, enroll, wallet, onStage);
+}
 /** Both keys sign that they belong to this Safe. What comes back holds no secret, so the words can be forgotten at once. */
 export async function proveKeys(safe, { words, paper, key, phrase }) {
   const policy = C.makePolicy(net.core, { safe, threshold: 1, phones: [{ publicKey: key.publicKey }], paper }), digest = C.enrollDigest(net.core, policy);
@@ -149,12 +154,14 @@ export function planSafe(owners, threshold) {
 }
 /** What the computer gives a phone that makes the keys: 0.0002 OKB, for publishing them and for about 50 approvals. */
 export const PHONE_FEES = 200_000_000_000_000n;
-/** A plan whose keys a phone will make. The phone's fee purse is a new key with no say over anything. */
-export const planForPhone = async (plan) => ({ ...plan, policy: '', enroll: '0x', phone: { key: newPurse().key, from: await blockNow(), paid: false } });
-export async function payPhone({ phone }, wallet, onStage) {
-  const to = purseAddress(phone.key), holds = async () => BigInt(await rpc('eth_getBalance', [to, 'latest']));
+/** A plan whose keys a phone will make. The phone's fee purse is a key with no say over anything: a new one, or that of a plan given up. */
+export const planForPhone = async (plan, key = newPurse().key) => ({ ...plan, policy: '', enroll: '0x', phone: { key, from: await blockNow(), paid: false } });
+/** It may hold them already: after an answer that was lost, or from a plan given up. Publishing costs far less than half. */
+export const phonePaid = async ({ phone }) => BigInt(await rpc('eth_getBalance', [purseAddress(phone.key), 'latest'])) >= PHONE_FEES / 2n;
+export async function payPhone(draft, wallet, onStage) {
+  const to = purseAddress(draft.phone.key);
   onStage('checking');
-  if (await holds() >= PHONE_FEES) return true; // sent already, and the answer was lost
+  if (await phonePaid(draft)) return true;
   const have = BigInt(await rpc('eth_getBalance', [wallet.address, 'latest']));
   if (have <= PHONE_FEES) throw new Error('wallet short');
   onStage('wallet');

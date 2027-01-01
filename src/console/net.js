@@ -67,14 +67,19 @@ export async function loadPolicy(address) {
   return policies.get(address);
 }
 export const blockNow = async () => Number(BigInt(await rpc('eth_blockNumber')));
-/** The newest key set published for this Safe since block `from`, and where to go on looking. Anyone can publish one, so the person compares the check words. */
-export async function keysPublished(safe, from) {
+/**
+ * The newest key set published for this Safe since block `from`. Anyone can publish one, so the person compares the check words.
+ * @param onEmpty called with the block to go on from, so that a long search is not done twice
+ */
+export async function keysPublished(safe, from, onEmpty = () => {}) {
   const head = await blockNow(), topics = encodeEventTopics({ abi: C.abi, eventName: 'Enrolled', args: { safe } });
-  for (let at = from; at <= head; at += 100) { // X Layer's nodes answer for 100 blocks at a time
-    const logs = await rpc('eth_getLogs', [{ address: net.core, topics, fromBlock: toHex(at), toBlock: toHex(Math.min(at + 99, head)) }]);
-    if (logs.length) return { policy: getAddress(`0x${logs.at(-1).topics[2].slice(-40)}`), from };
+  let last;
+  for (let at = from; at <= head; at += 500) { // X Layer's nodes answer for 100 blocks at a time, and make one each second
+    const parts = await Promise.all([0, 100, 200, 300, 400].filter((k) => at + k <= head).map((k) => rpc('eth_getLogs', [{ address: net.core, topics, fromBlock: toHex(at + k), toBlock: toHex(Math.min(at + k + 99, head)) }])));
+    last = parts.flat().at(-1) || last;
+    if (!last) onEmpty(Math.max(from, Math.min(at + 500, head - 20))); // the other node may be a few blocks behind
   }
-  return { policy: '', from: Math.max(from, head - 20) }; // the other node may be a few blocks behind
+  return last ? getAddress(`0x${last.topics[2].slice(-40)}`) : '';
 }
 /** Tokens that are not on our list, as the chain describes them. Kept while the page is open. */
 export const book = new Map();
