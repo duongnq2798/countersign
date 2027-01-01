@@ -1,6 +1,6 @@
 // Tests the shared core: hashing, owner signatures, decoding of hostile payloads, paper key. Uses our live test Safe (read-only).
 import fs from 'node:fs';
-import { concat, createPublicClient, encodeFunctionData, getAddress, http, keccak256, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
+import { concat, createPublicClient, encodeFunctionData, getAddress, hashTypedData, http, keccak256, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
 import { execCall, readExec } from '../core/countersign.js';
@@ -10,7 +10,8 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
 import { readPayments } from '../core/payments.js';
 import { WORDS, fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
-import { BadInput, approvedSignature, join, ownerSignatures, packSignatures, parseTx, plainTx, safeTxHash, settle } from '../core/safe-tx.js';
+import { BadInput, approvedSignature, contractClaims, contractSignature, join, ownerSignatures, packSignatures, parseTx, plainTx, readContract, safeTxHash, settle, unpackSignatures } from '../core/safe-tx.js';
+import { OKX_CODE, expired, readAnswer, saysOkx, toOwnerSignature } from '../core/okx.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
 
 let bad = 0, n = 0;
@@ -99,6 +100,32 @@ is('an unknown call stays unknown when it also sets safeTxGas', describe({ ...pl
 // --- signatures that arrive late
 { const lo = { owner: '0x1111111111111111111111111111111111111111', signature: '0xaa' }, hi = { owner: '0x9999999999999999999999999999999999999999', signature: '0xbb' };
   is('a late signature of a lower address still goes first, as a Safe demands', packSignatures(join([hi], [lo]), 2) === '0xaabb' && packSignatures([hi, lo], 2) === '0xaabb'); is('and each owner counts once', join([hi, lo], [hi]).length === 2); }
+
+// --- signatures that an owner's own account checks (ERC-1271)
+{
+  const w = (n) => pad(toHex(n)), C1 = '0x3333333333333333333333333333333333333333', C2 = '0x4444444444444444444444444444444444444444', d1 = `0x${'a1'.repeat(70)}`, d2 = `0x${'b2'.repeat(5)}`, s1 = contractSignature(C1, d1), s2 = contractSignature(C2, d2), k1 = { owner: C1, signature: s1 }, k2 = { owner: C2, signature: s2 }, me = { owner: acc.address, signature: es }, o = [C2, acc.address, C1];
+  is('alone it has the form that Safe\'s service keeps', s1 === concat([pad(C1), w(65), '0x00', w(70), d1]) && readContract(s1).owner === C1 && readContract(s1.toUpperCase().replace('0X', '0x')).data === d1 && readContract(contractSignature(C1, '0x')).data === '0x');
+  is('any other form is refused', [`${s1}00`, s1.slice(0, -2), concat([pad(C1), w(66), '0x00', w(70), d1]), concat([pad(C1), w(65), '0x01', w(70), d1]), concat([pad(C1), w(65), '0x00', w(69), d1]), concat([pad(C1), w(65), '0x00', w(2n ** 255n), d1]), concat([pad('0x01', { size: 12 }), C1, w(65), '0x00', w(70), d1]), contractSignature(C1, `0x${'00'.repeat(16385)}`), es, approvedSignature(C1), '0x', `${s1}0`, 'hello', null, undefined, 7].every((x) => readContract(x) === null));
+  const claims = contractClaims([{ signature: s1 }, { signature: s1 }, { signature: contractSignature(B, d1) }, { signature: es }, null, {}], o);
+  is('only current owners can claim one, each once', claims.length === 1 && claims[0].owner === C1);
+  is('a claim is never taken for a checked signature', (await ownerSignatures(h, [{ signature: s1 }], o)).length === 0 && settle([k1, me], o).map((x) => x.owner).join() === acc.address);
+  is('it counts once the chain has confirmed it, also for a switched-off owner, and not for a stranger', settle([me], o, [], [C1], [k1]).length === 2 && settle([], o, [], [], [{ signature: contractSignature(B, d1) }]).length === 0 && settle([], o, [], [], [{ owner: C1, signature: s2 }]).map((x) => x.owner).join() === C2);
+  is('an on-chain approval or an ordinary signature goes before it', settle([], o, [C1], [C1], [k1])[0].signature === approvedSignature(C1) && settle([{ owner: C1, signature: es }], o, [], [], [k1])[0].signature === es);
+  const mine = { owner: '0x3535353535353535353535353535353535353535', signature: es }, all3 = packSignatures([k2, mine, k1], 3);
+  is('first 65 bytes for each owner by address, then the data, with the right places', all3 === concat([pad(C1), w(195), '0x00', es, pad(C2), w(195 + 32 + 70), '0x00', w(70), d1, w(5), d2]));
+  is('cut at the threshold, the places fit what is left, and long ones go first', packSignatures([k2, k1], 1) === s1 && packSignatures([k2, mine, k1], 1) === es && packSignatures([k2, mine, k1], 2) === concat([pad(C1), w(130), '0x00', es, w(70), d1]));
+  const sent = plainTx({ to: A, value: 3n, nonce: 9n }), again = (blob) => readExec(execCall(sent, blob), 9n).signatures.map((x) => x.signature);
+  is('a sent payment gives each of them back', again(all3).join() === [s1, es, s2].join() && unpackSignatures(packSignatures([k1, { owner: C2, signature: approvedSignature(C2) }], 2)).join() === [s1, approvedSignature(C2)].join() && again('0x').length === 0);
+  is('damaged ones are left out, and data is never read as a signature', again(concat([pad(C1), w(64), '0x00', es])).length === 0 && again(concat([pad(C1), w(2n ** 255n), '0x00', es])).length === 0 && again(concat([es, pad(C1), w(130), '0x00', w(66), es])).join() === es && again(concat([pad(C1), w(65), '0x00', w(65), es])).join() === contractSignature(C1, es) && again(es + '00'.repeat(30)).join() === es);
+  for (let i = 0; i < 300; i++) { const x = toHex(crypto.getRandomValues(new Uint8Array(i * 2 + 1))); try { again(x); readContract(x); } catch (e) { is(`random bytes ${x}`, false, e.message); } } is('random bytes never stop the reader', true);
+  const ok = mlDsaKey(new Uint8Array(32).fill(5)), answer = (until, to = h, code = OKX_CODE) => concat([keccak256(ok.publicKey), toHex(until, { size: 6 }), ok.publicKey, ok.sign(hashTypedData(C.okxTypedData(C1, to, until, getAddress(code))))]), good = answer(0), claim = (u) => readContract(contractSignature(C1, answer(u)));
+  is('an OKX account\'s answer becomes its owner signature', readContract(toOwnerSignature(C1, h, good, []))?.data === good && readAnswer(good).validUntil === 0 && size(contractSignature(C1, good)) === 5396);
+  is('not for another hash, another account or other code', toOwnerSignature(C1, keccak256(h), good, []) === null && toOwnerSignature(C2, h, good, []) === null && toOwnerSignature(C1, h, answer(0, h, B), []) === null && toOwnerSignature(C1, h, answer(0, h, B), [B]) !== null && [es, '0x', 'no', null, { a: 1 }].every((x) => toOwnerSignature(C1, h, x, []) === null));
+  is('one past its time is known, and 0 means no end', expired(claim(1000), 1000) && !expired(claim(1000), 999) && !expired(claim(0), 2e9) && !expired(readContract(s1), 2e9));
+  is('only the full answer of that very account is taken for OKX\'s', saysOkx(C1, ['0x0f', 'XLayerPQCWallet', '1.0.0', 196n, C1]) && !saysOkx(C1, ['0x0f', 'XLayerPQCWallet', '1.0.0', 196n, C2]) && !saysOkx(C1, ['0x0f', 'XLayerPQCWallet', '1.0.0', 1n, C1]) && !saysOkx(C1, ['0x0f', 'Safe', '1.0.0', 196n, C1]) && !saysOkx(C1, null));
+  const rec = { ...Object.fromEntries(Object.entries(odd).map(([k, v]) => [k, typeof v === 'bigint' ? String(v) : v])), safe: SAFE, safeTxHash: h, confirmations: [{ owner: acc.address, signature: s1 }, { signature: esSafe }] }, back = await checkRecord(SAFE, rec, o);
+  is('a record keeps what is proven apart from what is only claimed', back.signatures.length === 1 && back.signatures[0].owner === acc.address && back.claims.length === 1 && back.claims[0].owner === C1);
+}
 
 // --- tokens that are not on the list
 const pepe = unlistedToken(B, 'PEPE', 18, 1000n), held = new Map([[B, pepe]]), dt = (x) => describe(plainTx({ nonce: 1n, ...x }), { safe: SAFE, tokens: held });

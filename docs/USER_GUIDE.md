@@ -46,7 +46,7 @@ A new Safe shows **Put money in** on its page. Later you find it under **New pay
 
 1. Press **New payment** and choose the currency.
 2. Write one payee on each line: address, comma, amount. You can paste rows from a spreadsheet.
-3. Press **Sign as an owner**. If other owners have to sign, send them the link.
+3. Press **Sign as an owner**. If other owners have to sign, send them the link. An owner who took OKX's post-quantum upgrade signs with the new key on Safe 1.5.0, or presses **Approve on-chain as an owner**. On older versions only the second way works. It costs X Layer's fee.
 4. Read what the payment does. Then **slide to approve** and give your passphrase.
 
 "Paid" appears when X Layer has carried it out. **History** shows every payment and how it was approved.

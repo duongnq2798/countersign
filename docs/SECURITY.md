@@ -60,12 +60,18 @@ Together the two groups can do anything. Alone, each can only delay the other, a
 
 ## Owners who took OKX's post-quantum upgrade
 
-An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy contract (`0x97cfa1f04861fec1d3093caae908261fbe4e61ae`), and from then on `ecrecover` fails for signatures of that key. Safe 1.3.0, 1.4.1 and 1.5.0 check owners with `ecrecover`, so such an owner cannot sign for the Safe any more. The Safe's `approveHash`, called from the owner's own account, still counts.
+An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy contract (`0x97cfa1f04861fec1d3093caae908261fbe4e61ae`), and from then on `ecrecover` fails for signatures of that key. Safe 1.3.0, 1.4.1 and 1.5.0 check owners with `ecrecover`, so such an owner cannot sign for the Safe with that key any more. The same is true of an owner that is an OKX post-quantum account from the start, or any other contract. The Safe's `approveHash`, called from the owner's own account, still counts.
+
+On Safe 1.5.0 there is a second way. The Safe can ask an owner's account whether a signature is right (ERC-1271, `isValidSignature(bytes32,bytes)`), and OKX's accounts answer for their ML-DSA-65 key. So the owner signs off-chain and sends no transaction. Safe 1.3.0 and 1.4.1 ask in an older form that these accounts do not answer, so there `approveHash` is the only way.
 
 - The app asks EoaPolicy about every owner each time it loads the Safe. It leaves out signatures that X Layer would refuse, and counts approvals recorded in the Safe.
+- A signature that an account has to confirm is never believed from a link or from Safe's service. Its owner must be a current owner and every byte must be in its place. Then the app asks that account on X Layer, with a read, about this exact transaction. Without a yes it does not count. A yes is used again for five minutes at most, and the app asks once more just before it sends.
+- Such a signature can carry a last moment. After it, neither the app nor OKX's account accepts it. It also stops counting when the account no longer confirms it.
+- It is 5,396 bytes long. Safe's service is [reported](https://github.com/safe-global/safe-transaction-service/issues/3152) to take at most 5,000 bytes for a signature added to a listed payment. We have not tried it. When the service refuses, the page's own link carries the signature, and the app offers the on-chain approval as well.
+- The app recognises an OKX account by its code and by what it says about itself. That only decides what the owner is asked for. An owner that is another contract is asked to approve on-chain.
 - An on-chain approval cannot be withdrawn. It stays valid for that exact transaction until its number is used.
 - An OKX post-quantum account can be the approver. If the same account is also an owner, whoever controls it holds two of the keys that are needed. Prefer an account that is not an owner.
-- The contract behaviour was simulated against the live contracts, with a real account that made the switch as owner and a new OKX account as approver. The app's screens were tested on a private copy of X Layer with a stand-in for EoaPolicy. No released OKX Wallet has been tried.
+- The contract behaviour was simulated against the live contracts, with a real account that made the switch as owner and a new OKX account as approver. Signing off-chain on Safe 1.5.0 was simulated with accounts made by OKX's factory. It was also simulated with the real account and its live code. Nobody here has that account's key, so the simulation added a test key to it. The app's screens were tested on a private copy of X Layer with a stand-in for EoaPolicy and OKX's account code. No released OKX Wallet has been tried.
 
 ## The mainnet demo and the wallet that pays for it
 
@@ -107,4 +113,4 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `test/ui/journey.js` | The real screens, on a private copy of X Layer |
 | `test/live.mjs` | The mainnet demo: a whole visit, a visit finished on a phone, everything its server refuses to pay for, and its limits |
-| `test/upgraded-owner.mjs` | A Safe with an owner who turned the ordinary key off, and an OKX account as approver, on Safe 1.3.0, 1.4.1 and 1.5.0 |
+| `test/upgraded-owner.mjs` | A Safe with an owner who turned the ordinary key off, and an OKX account as approver, on Safe 1.3.0, 1.4.1 and 1.5.0. On 1.5.0 also owners who sign with a post-quantum key, and attacks on those signatures |

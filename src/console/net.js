@@ -6,13 +6,13 @@ import { NetworkError } from '../chain.js';
 import * as C from '../../core/countersign.js';
 import { purseBalance, sendFromPurse } from './purse.js';
 import { forget, unlisted } from './unlisted.js';
-import { EOA_POLICY, IMPLEMENTATION_SLOT, PQ_SBT, eoaPolicyAbi, pqSbtAbi } from '../../core/okx.js';
+import { EOA_POLICY, IMPLEMENTATION_SLOT, PQ_SBT, domainAbi, eoaPolicyAbi, expired, pqSbtAbi, saysOkx } from '../../core/okx.js';
 import { TOKENS, unlistedToken } from '../../core/tokens.js';
 import { describe, tokenCalls } from '../../core/decode.js';
 import { askAgainFor, serviceFetch } from './service.js';
 import { SAMPLE } from './sample.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, nextFree, pending } from '../../core/safe-service.js';
-import { join, ownerSignatures, safeTxHash, settle } from '../../core/safe-tx.js';
+import { join, ownerSignatures, readContract, safeTxHash, settle } from '../../core/safe-tx.js';
 
 // Only a development build can be pointed at the private test chain.
 const devUrl = process.env.NODE_ENV === 'development' ? new URLSearchParams(location.search).get('dev') : null;
@@ -89,15 +89,33 @@ export async function loadSafe(address) {
     [mc, MULTICALL, 'getEthBalance', [safe]], [mc, MULTICALL, 'getCurrentBlockTimestamp'], c('state'), c('escapes'), c('level'), c('vetoedAt'), ...known.map((x) => [safeAbi, x, 'balanceOf', [safe]])]);
   if (!owners || threshold === null || nonce === null) return null;
   if (time === null || state === null || level === null || escape === null || vetoed === null) throw new NetworkError('incomplete answer');
-  const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), [policy, upgraded] = await Promise.all([st.policy === zeroAddress ? null : loadPolicy(st.policy), switchedOff(owners)]), a = (w) => getAddress(`0x${w.slice(-40)}`);
+  const st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) }, now = Number(time), [policy, kinds] = await Promise.all([st.policy === zeroAddress ? null : loadPolicy(st.policy), ownerKinds(owners)]), a = (w) => getAddress(`0x${w.slice(-40)}`);
   if (!policy && st.policy !== zeroAddress) throw new NetworkError('keys not readable yet');
   return {
-    address: safe, version, threshold: Number(threshold), owners: [...owners], upgraded, nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), okb, usdt: sums[known.indexOf(USDT0)], holds: Object.fromEntries(known.map((x, i) => [x, sums[i]])), now, state: st, level: Number(level), generation: st.generation,
+    address: safe, version, threshold: Number(threshold), owners: [...owners], kinds, upgraded: owners.filter((o) => kinds[o] === 'off'), nonce, modules: [...(modules?.[0] || [])], guard: a(guard), handler: a(handler), okb, usdt: sums[known.indexOf(USDT0)], holds: Object.fromEntries(known.map((x, i) => [x, sums[i]])), now, state: st, level: Number(level), generation: st.generation,
     on: Number(level) > 0, policy, exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, now),
   };
 }
 /** Of these accounts, those whose ordinary key was turned off (OKX's post-quantum upgrade). Read afresh each time: it can be undone. */
 export async function switchedOff(accounts) { const off = await readMany(accounts.map((o) => [eoaPolicyAbi, EOA_POLICY, 'isEoaSignDisabled', [o]])); return accounts.filter((_, i) => off[i] === true); }
+/**
+ * 'okx' or 'contract' when a contract is at this address, else null. An ordinary account that only points to code (EIP-7702) still
+ * signs with its own key. Each address is asked about alone, so that no owner's contract can spoil the answer about another.
+ */
+const codes = new Map();
+async function contractKind(a) {
+  const was = codes.get(a);
+  if (was && (was.kind || Date.now() - was.at < 300_000)) return was.kind;
+  try {
+    const code = await rpc('eth_getCode', [a, 'latest']), kind = code === '0x' || code.startsWith('0xef0100') ? null : saysOkx(a, (await readMany([[domainAbi, a, 'eip712Domain']]))[0]) ? 'okx' : 'contract';
+    codes.set(a, { kind, at: Date.now() }); return kind;
+  } catch { return null; }
+}
+/** Owners whose ordinary signature cannot count: 'off' turned that key off, 'okx' is an OKX post-quantum account, 'contract' any other contract. All others are left out. */
+async function ownerKinds(owners) {
+  const [off, code] = await Promise.all([switchedOff(owners), Promise.all(owners.map(contractKind))]);
+  return Object.fromEntries(owners.map((o, i) => [o, off.includes(o) ? 'off' : code[i]]).filter(([, k]) => k));
+}
 /** Of these accounts, those that hold OKX's post-quantum soulbound token. Shown, never required. */
 export async function sbtHolders(accounts) { const has = await readMany(accounts.map((o) => [pqSbtAbi, PQ_SBT, 'hasClaimed', [o]])); return accounts.filter((_, i) => has[i] === true); }
 /** Per hash, the owners who approved it on-chain with the Safe's own approveHash. */
@@ -106,8 +124,30 @@ async function approvals(safe, hashes) {
   for (let k = 0; k < asks.length; k += 250) (await readMany(asks.slice(k, k + 250).map(([, o, h]) => [safeAbi, safe.address, 'approvedHashes', [o, h]]))).forEach((v, j) => { if (v) out[asks[k + j][0]].push(asks[k + j][1]); });
   return out;
 }
-/** Counts signatures the way the Safe will: without switched-off keys, with approvals made on-chain. */
-export async function settleAll(safe, items) { if (!items.length) return items; await learnFrom(safe.address, items); const by = await approvals(safe, items.map((i) => i.hash)).catch(() => items.map(() => [])); return items.map((i, k) => ({ ...i, signatures: settle(i.signatures, safe.owners, by[k], safe.upgraded) })); }
+/**
+ * Per item, the contract signatures that the owner's own account confirms for this hash, asked with a read. One that X Layer did not
+ * answer for does not count. A yes is used again for five minutes, but never for sending: such a signature can expire or be undone.
+ */
+const MAGIC = `0x1626ba7e${'0'.repeat(56)}`, signed1271 = parseAbi(['function isValidSignature(bytes32,bytes) view returns (bytes32)']), yes = new Map();
+export async function confirmed(safe, items, fresh) {
+  const out = items.map(() => []);
+  if (safe.version !== '1.5.0') return out; // older Safes ask in a form these accounts do not answer
+  const asks = [];
+  items.forEach((i, k) => (i.claims || []).forEach((c) => { if (!safe.owners.includes(c.owner) || expired(c, safe.now)) return; const id = i.hash + c.signature; if (!fresh && Date.now() - yes.get(id) < 300_000) out[k].push(c); else asks.push([k, i.hash, c, id]); }));
+  // One request for each owner, ten signatures at most, so that no owner's contract can spoil the answer about another.
+  for (const o of new Set(asks.map((x) => x[2].owner))) for (let own = asks.filter((x) => x[2].owner === o); own.length;) {
+    const some = own.splice(0, 10), said = await readMany(some.map(([, h, c]) => [signed1271, c.owner, 'isValidSignature', [h, c.data]])).catch(() => []);
+    some.forEach(([k, , c, id], j) => { if (said[j] === MAGIC) { yes.set(id, Date.now()); out[k].push(c); } else yes.delete(id); });
+  }
+  return out;
+}
+/** Counts signatures the way the Safe will: without switched-off keys, with approvals made on-chain and signatures an owner's account confirms. `fresh`: about to be sent. */
+export async function settleAll(safe, items, fresh) {
+  if (!items.length) return items;
+  await learnFrom(safe.address, items);
+  const by = await approvals(safe, items.map((i) => i.hash)).catch(() => items.map(() => [])), own = await confirmed(safe, items, fresh);
+  return items.map((i, k) => { const signatures = settle(i.signatures, safe.owners, by[k], safe.upgraded, own[k]), local = i.local || !!i.ours?.some((c) => signatures.some((s) => s.signature === c.signature)); return { ...i, signatures, ...(local && { local }) }; });
+}
 /** Code addresses an OKX account's signature may name: the account's own, and that of the code an upgraded account points to. */
 export async function okxCode(account) {
   const code = await rpc('eth_getCode', [account, 'latest']), to = code.startsWith('0xef0100') ? `0x${code.slice(8, 48)}` : null, a = (w) => `0x${w.slice(-40)}`;
@@ -115,20 +155,27 @@ export async function okxCode(account) {
 }
 const svcFetch = (url, o) => serviceFetch(url.replace(SERVICE, net.service), o), freshFetch = (url, o) => svcFetch(url, { ...o, fresh: true });
 /** Adds signatures kept on this device to a payment. `local`: Safe's service does not have all of them, so only the page's own link carries them. */
-export function merge(item, own) { const signatures = join(item.signatures, own.signatures); return signatures.length > item.signatures.length ? { ...item, signatures, local: true } : item; }
+export function merge(item, own) {
+  const signatures = join(item.signatures, own.signatures.filter((s) => !readContract(s.signature))), ours = own.claims.filter((c) => !item.claims.some((x) => x.signature === c.signature)), local = signatures.length > item.signatures.length;
+  // Whether a contract signature of ours counts, and so whether the link must carry it, is known after settleAll.
+  return local || ours.length ? { ...item, signatures, claims: [...item.claims, ...ours], ours: [...(item.ours || []), ...ours], ...(local && { local }) } : item;
+}
 /** Payments waiting. `down` means Safe's service gave no list, and only what this device keeps is shown. */
 export async function loadPending(safe) {
   let p, down = false;
   try { p = await pending(safe.address, safe.nonce, safe.owners, svcFetch); } catch { down = true; p = { items: [], rejected: 0 }; }
-  const items = p.items.map((i) => ({ ...i, listed: true })), done = new Set();
+  const items = p.items.map((i) => ({ ...i, listed: true })), done = new Set(), kept = new Set();
   for (const raw of unlisted(safe.address)) try {
     const own = await checkRecord(safe.address, raw, safe.owners), i = items.findIndex((x) => x.hash === own.hash);
     if (own.tx.nonce < safe.nonce) done.add(own.hash);
     else if (i < 0) items.push({ ...own, listed: false, local: true });
-    else { items[i] = merge(items[i], own); if (!items[i].local) done.add(own.hash); }
+    else { items[i] = merge(items[i], own); kept.add(own.hash); }
   } catch { /* damaged storage */ }
+  const all = await settleAll(safe, items.sort((a, b) => (a.tx.nonce < b.tx.nonce ? -1 : a.tx.nonce > b.tx.nonce ? 1 : 0)));
+  // Kept here only as long as it adds something. A contract signature that is not confirmed now may be later, so it stays too.
+  for (const i of all) if (kept.has(i.hash) && !i.local && !i.ours?.some((c) => !i.signatures.some((s) => s.owner === c.owner))) done.add(i.hash);
   forget(safe.address, (x) => done.has(x.safeTxHash));
-  return { ...p, down, items: await settleAll(safe, items.sort((a, b) => (a.tx.nonce < b.tx.nonce ? -1 : a.tx.nonce > b.tx.nonce ? 1 : 0))) };
+  return { ...p, down, items: all };
 }
 /** The number for a new proposal, read afresh, because the screen's own list can be 15 seconds old. */
 export async function nonceNow(safe) { const [nonce] = await readMany([[safeAbi, safe.address, 'nonce']]); if (nonce === null) throw new NetworkError('incomplete answer'); return nonce; }

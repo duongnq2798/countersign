@@ -82,7 +82,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Plain words** | Each payment is decoded on your device. What cannot be fully explained cannot be approved | You see what a payment does, even if Safe's service or a link says something else |
 | **More than payments** | Signed messages need both kinds of key. On Safe 1.5.0 modules are blocked too | These are two other ways to move money out of a Safe |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
-| **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature, so the app lets them approve on-chain. Tested in simulation against the live contracts | A Safe keeps working while its owners move |
+| **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
 | **A history you can check** | How each payment was allowed, read from its receipt | No need to trust our records |
 
 The contract also supports up to 8 approval keys with a threshold. The app sets up one.

@@ -1,6 +1,6 @@
 // Everything the apps, the watcher and the scripts need to talk to Countersign version 2. Pure code: no network, no storage.
 import { concat, decodeFunctionData, encodeAbiParameters, encodeFunctionData, getAddress, getContractAddress, hashTypedData, hexToBigInt, keccak256, pad, parseAbi, size, slice, toHex, zeroAddress, zeroHash } from 'viem';
-import { CHAIN_ID, parseTx } from './safe-tx.js';
+import { CHAIN_ID, parseTx, unpackSignatures } from './safe-tx.js';
 
 export const ACTION = { enroll: 0, transaction: 1, transactions: 2, message: 3, refuse: 4, veto: 5 };
 export const PERIODS = ['day', 'week', 'month'];
@@ -93,13 +93,13 @@ export const vetoSubject = (state) => pad(toHex(Math.max(state.lastJoint, state.
 
 // ------------------------------------------------------------------------------------------------------------ Safe calls
 export const execCall = (tx, signatures) => safeCall('execTransaction', [tx.to, tx.value, tx.data, tx.operation, tx.safeTxGas, tx.baseGas, tx.gasPrice, tx.gasToken, tx.refundReceiver, signatures]);
-/** Reads an execTransaction call back: the transaction (its number is not in the call) and the 65-byte signatures. Null when it is something else. */
+/** Reads an execTransaction call back: the transaction (its number is not in the call) and its signatures, each on its own. Null when it is something else. */
 export function readExec(data, nonce) {
   try {
     const d = decodeFunctionData({ abi: safeAbi, data });
     if (d.functionName !== 'execTransaction') return null;
     const [to, value, body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, s] = d.args;
-    return { tx: parseTx({ to, value, data: body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, nonce }), signatures: Array.from({ length: Math.floor(size(s) / 65) }, (_, i) => ({ signature: slice(s, i * 65, i * 65 + 65) })) };
+    return { tx: parseTx({ to, value, data: body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, nonce }), signatures: unpackSignatures(s).map((signature) => ({ signature })) };
   } catch { return null; }
 }
 export const batch = (calls) => (calls.length === 1 ? { to: calls[0].to, value: calls[0].value || 0n, data: calls[0].data || '0x', operation: calls[0].operation || 0 } : {

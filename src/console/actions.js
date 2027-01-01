@@ -4,9 +4,9 @@ import * as C from '../../core/countersign.js';
 import * as N from '../../core/create.js';
 import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
-import { toProofPart } from '../../core/okx.js';
-import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
+import { readAnswer, toOwnerSignature, toProofPart } from '../../core/okx.js';
+import { approvedSignature, contractClaims, ownerSignatures, packSignatures, plainTx, readContract, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
 import { remember } from './unlisted.js';
 import { job, signWith } from './vault.js';
 
@@ -35,6 +35,8 @@ async function prove(safe, action, subject, signer, days = 7) {
   if (signer.key.kind === 'okx') return C.makeProof(safe.policy, validUntil, 'phones', [await askOkx(signer.key.wallet, typed)]);
   return C.makeProof(safe.policy, validUntil, 'phones', [{ publicKey: signer.key.publicKey, signature: await signWith(safe.address, signer.key, digest, signer.phrase) }]);
 }
+/** A signature confirmed by an owner's account can expire or be undone, so those are asked about once more just before sending. */
+const again = async (safe, item) => (item.claims?.length ? (await settleAll(safe, [item], true))[0] : item);
 /** Approves one transaction. It also runs at once when the owners have signed and it is next in line; otherwise the approval is recorded. */
 export async function approve(safe, item, signer, wallet, onStage) {
   onStage('signing');
@@ -45,6 +47,7 @@ export async function approve(safe, item, signer, wallet, onStage) {
   const proof = await prove(safe, 'transaction', item.hash, signer), next = await turn();
   // The last owner may have signed a moment ago, on another device.
   if (next && !enough(safe, item)) item = await loadOne(safe, item.hash, item, true).catch(() => null) || item;
+  if (next) item = await again(safe, item);
   const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
   return { ...(await deliver(net.core, data, wallet, onStage)), ran: now };
@@ -53,7 +56,7 @@ export async function approve(safe, item, signer, wallet, onStage) {
 export async function refuse(safe, hash, signer, wallet, onStage) { onStage('signing'); return deliver(net.core, C.encode('refuse', [safe.address, hash, await prove(safe, 'refuse', hash, signer)]), wallet, onStage); }
 export async function veto(safe, signer, wallet, onStage) { onStage('signing'); return deliver(net.core, C.encode('veto', [safe.address, await prove(safe, 'veto', C.vetoSubject(safe.state), signer, 1)]), wallet, onStage); }
 /** Runs a transaction that needs no new approval: already approved, inside a rule, or turning protection on. */
-export const run = (safe, item, wallet, onStage) => deliver(safe.address, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold)), wallet, onStage);
+export async function run(safe, item, wallet, onStage) { onStage('checking'); item = await again(safe, item); if (!enough(safe, item)) throw new Error('signature gone'); return deliver(safe.address, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold)), wallet, onStage); }
 /** true, false when X Layer would refuse it now, null when that is not known. */
 export const canRunNow = async (safe, item) => (enough(safe, item) && isNext(safe, item) ? preflight(safe.address, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))).then(() => true, (e) => (e instanceof Reverted ? false : null)) : null);
 /** Does the Safe hold less than this pays out? Money coming in within the same transaction is not guessed at. */
@@ -64,28 +67,40 @@ export function poor(safe, { actions }) {
   return [...sum].some(([token, n]) => { const have = token ? safe.holds[token] : safe.okb; return typeof have === 'bigint' && n > have; });
 }
 
+/** How this owner agrees: 'sign' with an ordinary key; 'account' signs too, and their account checks it, which only Safe 1.5.0 asks for; 'chain' approves on-chain. */
+export const wayOf = (safe, owner) => { const k = safe.kinds[owner]; return !k ? 'sign' : k !== 'contract' && safe.version === '1.5.0' ? 'account' : 'chain'; };
+/** One owner signature over typed data, proven before it is used. 'use chain' means: this wallet cannot do it, but the owner can still approve on-chain. */
+async function ownerSays(safe, typed, wallet) {
+  const hash = hashTypedData(typed), way = wayOf(safe, wallet.address), closed = (e) => e?.code === 4001;
+  const answer = await wallet.signTyped(typed).catch((e) => { throw way === 'sign' || closed(e) ? e : new Error('use chain'); });
+  const [ok] = way === 'sign' ? await ownerSignatures(hash, [{ signature: answer }], [wallet.address]) : [];
+  if (ok) return ok.signature;
+  // An account that took the upgrade may answer with its new key while its ordinary one still works.
+  const signature = readAnswer(answer) && safe.version === '1.5.0' ? toOwnerSignature(wallet.address, hash, answer, await okxCode(wallet.address)) : null;
+  if (signature && (await confirmed(safe, [{ hash, claims: contractClaims([{ signature }], [wallet.address]) }], true))[0].length) return signature;
+  throw new Error(way !== 'sign' || readAnswer(answer) ? 'use chain' : 'bad owner signature');
+}
 /**
- * An owner agrees. An owner whose ordinary key is off approves on-chain. The signature then goes to Safe's service, for the others.
- * The service may not take it: it can be down, not know a new Safe yet, or refuse an on-chain approval as a first signature.
+ * An owner agrees, by signing or by approving on-chain (see `wayOf`; `chain` asks for the latter). The signature then goes to Safe's service, for the others.
+ * The service may not take it: it can be down, not know a new Safe yet, refuse an on-chain approval as a first signature, or find a
+ * post-quantum signature too long.
  * Then `listed` is false, this device keeps the signature, and the page's own link carries it.
  * @param isNew does the service still have to hear about this payment?
  * @param known signatures the service may not have, for example those that came with a link. They are handed to it too.
  */
-export async function ownerSign(safe, tx, wallet, isNew, onStage, known = []) {
+export async function ownerSign(safe, tx, wallet, isNew, onStage, known = [], chain = false) {
   if (!safe.owners.includes(wallet.address)) throw new Error('not owner');
-  const hash = safeTxHash(safe.address, tx), onChain = safe.upgraded.includes(wallet.address);
+  const hash = safeTxHash(safe.address, tx), onChain = chain || wayOf(safe, wallet.address) === 'chain';
   let signature;
-  if (onChain) { await approveOnChain(safe, hash, wallet, onStage); signature = approvedSignature(wallet.address); } else {
-    const [ok] = await ownerSignatures(hash, [{ signature: await wallet.signTyped(safeTxTypedData(safe.address, tx)) }], [wallet.address]);
-    if (!ok) throw new Error('bad owner signature'); // for example an account whose ordinary key was switched off
-    signature = ok.signature;
-  }
+  if (onChain) { await approveOnChain(safe, hash, wallet, onStage); signature = approvedSignature(wallet.address); } else signature = await ownerSays(safe, safeTxTypedData(safe.address, tx), wallet);
   onStage('sharing');
   const did = (job) => job.then(() => true, () => false), listed = await did(isNew ? propose(safe, tx, wallet.address, signature) : confirmTx(hash, signature)), others = known.filter((x) => x.owner !== wallet.address).map((x) => x.signature), left = [];
   if (listed) for (const x of others) if (!await did(confirmTx(hash, x))) left.push(x);
   if (!listed) left.push(...others);
   // An approval made on-chain is read from the chain, so only the payment itself has to be kept.
-  if (!listed || left.length) remember(safe.address, tx, onChain ? left : [...left, ...(listed ? [] : [signature])]);
+  // One that an account confirms is kept in any case, until the service is seen to list it: it may take the payment and drop what it cannot use.
+  const own = onChain || (listed && !readContract(signature)) ? [] : [signature];
+  if (!listed || left.length || own.length) remember(safe.address, tx, [...left, ...own]);
   return { hash, listed: listed || !isNew, signature: onChain ? undefined : signature };
 }
 export const newTx = (safe, calls, nonce) => plainTx({ ...C.batch(calls), nonce });
@@ -182,14 +197,14 @@ export const builderFile = (calls, name) => JSON.stringify({ version: '1.0', cha
 
 const exitTyped = (safe, newPolicy, deadline) => C.escapeTypedData(net.core, { safe: safe.address, newPolicy, since: safe.exit.since, deadline });
 /** Keeps only real signatures of current owners from a link that anyone could have written. */
-export async function checkExit(safe, newPolicy, deadline, list) { const hash = hashTypedData(exitTyped(safe, newPolicy, deadline)); return (await settleAll(safe, [{ hash, signatures: await ownerSignatures(hash, list, safe.owners) }]))[0].signatures; }
-export async function signExit(shown, newPolicy, deadline, wallet, onStage) {
+export async function checkExit(safe, newPolicy, deadline, list) { const hash = hashTypedData(exitTyped(safe, newPolicy, deadline)); return (await settleAll(safe, [{ hash, signatures: await ownerSignatures(hash, list, safe.owners), claims: contractClaims(list, safe.owners) }]))[0].signatures; }
+export async function signExit(shown, newPolicy, deadline, wallet, onStage, chain = false) {
   // A payment approved a moment ago starts the exit's count again, so the signature is made over what the chain says now.
   const safe = (await loadSafe(shown.address)) || shown, { since } = safe.exit;
   if (!safe.owners.includes(wallet.address)) throw new Error('not owner');
-  if (safe.upgraded.includes(wallet.address)) { await approveOnChain(safe, hashTypedData(exitTyped(safe, newPolicy, deadline)), wallet, onStage); return { since, signed: { owner: wallet.address, signature: approvedSignature(wallet.address) } }; }
-  const [ok] = await ownerSignatures(hashTypedData(exitTyped(safe, newPolicy, deadline)), [{ signature: await wallet.signTyped(exitTyped(safe, newPolicy, deadline)) }], [wallet.address]);
-  if (!ok) throw new Error('bad owner signature');
-  return { since, signed: ok };
+  const typed = exitTyped(safe, newPolicy, deadline);
+  if (!chain && wayOf(safe, wallet.address) !== 'chain') return { since, signed: { owner: wallet.address, signature: await ownerSays(safe, typed, wallet) } };
+  await approveOnChain(safe, hashTypedData(typed), wallet, onStage);
+  return { since, signed: { owner: wallet.address, signature: approvedSignature(wallet.address) } };
 }
 export const queueExit = (safe, newPolicy, deadline, signatures, wallet, onStage) => deliver(net.core, C.encode('queueEscape', [safe.address, newPolicy, deadline, packSignatures([...signatures].sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1)), safe.threshold)]), wallet, onStage);

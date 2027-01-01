@@ -88,11 +88,11 @@ Two exceptions. An OKX account signs its own wrapper of the digest (`okxTypedDat
 | File | For |
 |---|---|
 | [`countersign.js`](../core/countersign.js) | Key sets, proofs, and every call to the contract |
-| [`safe-tx.js`](../core/safe-tx.js) | Hashes of Safe transactions, and owner signatures |
+| [`safe-tx.js`](../core/safe-tx.js) | Hashes of Safe transactions, and owner signatures, also those an owner's account has to confirm (ERC-1271) |
 | [`decode.js`](../core/decode.js) | What a transaction really does, in terms a screen can show |
 | [`create.js`](../core/create.js) | A new Safe that is protected from its first block |
 | [`pqc.js`](../core/pqc.js), [`paper.js`](../core/paper.js) | The two post-quantum keys, through X Layer's SDK |
-| [`okx.js`](../core/okx.js) | OKX post-quantum accounts as approvers |
+| [`okx.js`](../core/okx.js) | OKX post-quantum accounts as approvers, and as owners of a Safe 1.5.0 |
 
 It is not published as a package. Copy it, or import it from a clone.
 

@@ -49,7 +49,7 @@ export function CopyBtn({ t, value, label, ...p }) { const [ok, setOk] = useStat
 export const Qr = ({ value, label }) => { const svg = useMemo(() => { try { return renderSVG(value, { border: 2, ecc: 'L' }); } catch { return ''; } }, [value]); return svg ? <div className="qr" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} /> : null; };
 
 /** @param qr what the code shows, when the link itself is too long for one */
-export const Hand = ({ t, url, qr = url, note }) => <div className="hand">{qr.length < 900 && <Qr value={qr} label={t.qrLink} />}<div><p>{note}</p><div className="acts"><CopyBtn second t={t} value={url} label={t.copy} />{navigator.share && <Btn quiet onClick={() => navigator.share({ url }).catch(() => {})}>{t.share}</Btn>}</div></div></div>;
+export const Hand = ({ t, url, qr = url, note }) => <div className="hand">{qr.length < 900 && <Qr value={qr} label={t.qrLink} />}<div><p>{note}</p>{url.length > 3500 && <p className="fine">{t.longLink}</p>}<div className="acts"><CopyBtn second t={t} value={url} label={t.copy} />{navigator.share && <Btn quiet onClick={() => navigator.share({ url }).catch(() => {})}>{t.share}</Btn>}</div></div></div>;
 /** An address someone should send money to: whole, with a code to scan. */
 export const Address = ({ t, value, note }) => <div className="hand"><Qr value={value} label={t.qrAddress} /><div><p>{note}</p><code className="whole">{value}</code><div className="acts"><CopyBtn second t={t} value={value} label={t.copyAddress} /><a className="quiet" href={`${EXPLORER}address/${value}`} target="_blank" rel="noreferrer">{t.explorer}</a></div></div></div>;
 

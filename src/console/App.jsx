@@ -7,6 +7,7 @@ import { isControl, isStop } from '../../core/decode.js';
 import * as C from '../../core/countersign.js';
 import { TOKENS } from '../../core/tokens.js';
 import { checkRecord } from '../../core/safe-service.js';
+import { readContract } from '../../core/safe-tx.js';
 import { short } from '../chain.js';
 import { Field } from '../guard.jsx';
 import { SIGNS, Slide } from '../parts.jsx';
@@ -87,7 +88,9 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
       <div className="acts">{mayStill && <Btn onClick={() => setDone(null)}>{t.tx.signToo}</Btn>}<Btn second={mayStill} onClick={() => go(safe.address)}>{t.tx.back}</Btn>{done.no && !empty && <Btn second onClick={() => setDone(null)}>{t.tx.cancel}</Btn>}<a className="quiet" href={`${EXPLORER}tx/${done.hash}`} target="_blank" rel="noreferrer">{t.tx.view}</a></div></section>; }
   if (!real || past) return <section className="page"><h1>{item === 'down' ? t.tx.down : t.tx.gone}</h1>{item === 'down' && <p className="lead">{t.tx.downD}</p>}<div className="acts">{item === 'down' && <Btn onClick={() => { askAgain(); setItem(undefined); load(); }}>{t.retry}</Btn>}<Btn second={item === 'down'} onClick={() => go(safe.address)}>{t.tabs.pay}</Btn></div></section>;
   const ok = usable(what), stamp = stampOf(d), missing = safe.threshold - real.signatures.length, next = A.isNext(safe, real), mine = wallet && real.signatures.some((s) => s.owner === wallet.address), owner = wallet && safe.owners.includes(wallet.address);
-  const signs = safe.upgraded.includes(wallet?.address) ? t.up.sign : t.tx.sign, sign = async () => { if (await task.run((st) => A.ownerSign(safe, real.tx, wallet, !real.listed, st, real.local ? real.signatures : []), 'owner')) load(); };
+  const way = wallet && A.wayOf(safe, wallet.address), sign = async (chain) => { if (await task.run((st) => A.ownerSign(safe, real.tx, wallet, !real.listed, st, real.local ? real.signatures : [], chain), 'owner')) load(); };
+  // Owners without an ordinary key that counts, who have not agreed yet.
+  const keyless = Object.keys(safe.kinds).filter((o) => !real.signatures.some((s) => s.owner === o)).length, long = owner && real.local && real.signatures.some((s) => s.owner === wallet.address && readContract(s.signature));
   const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); if (r.ran && what.actions.some((a) => a.kind === 'install')) go(safe.address, 'ready'); else setDone({ ...r, safe, item: real, what, rule: r.ran && !!runs && stamp !== 'approved' }); setTimeout(refresh, 4000); } refresh(); }; // asked twice: another X Layer server may be a few blocks behind
   const approve = (signer) => finish((st) => A.approve(safe, real, signer, wallet, st));
   const useKey = (then) => (key.kind !== 'phrase' ? then({ by: 'phone', key }) : setAsk({ kind: 'phrase', then: (phrase) => then({ by: 'phone', key, phrase }) }));
@@ -102,10 +105,11 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
       {ok && needs && <p>{stamp === 'refused' ? t.tx.refusedNow : missing > 0 ? t.tx.needOwners(missing) : later || t.tx.thenRuns}</p>}
       {ok && !needs && missing <= 0 && later && <p>{later}</p>}{poor ? <p className="note">{t.tx.poor}</p> : ok && !needs && missing <= 0 && next && runs === false && <p className="note">{t.tx.cannot}</p>}
       {ok && !needs && safe.on && runs && stamp !== 'approved' && <p>{t.tx.noPhone}</p>}
-      {ok && missing > 0 && owner && !mine && <div className="acts"><Btn busy={task.busy} onClick={sign}>{signs}</Btn></div>}
+      {ok && missing > 0 && owner && !mine && <div className="acts"><Btn busy={task.busy} onClick={() => sign()}>{way === 'chain' ? t.up.sign : t.tx.sign}</Btn>{(way === 'account' || task.error === t.err['use chain']) && <Btn quiet busy={task.busy} onClick={() => sign(true)}>{t.up.sign}</Btn>}</div>}
       {ok && needs && key && stamp !== 'refused' && <div className="slider"><Slide label={task.busy ? t.stage[task.stage] : t.tx.slide} tapLabel={t.tx.tap} disabled={task.busy} onDone={() => useKey(approve)} /></div>}
       {ok && needs && !key && <p className="note">{t.tx.noKey}</p>}
-      {ok && missing > 0 && safe.upgraded.length > 0 && <p className="note">{owner && !mine && safe.upgraded.includes(wallet.address) ? t.up.you : t.up.some(safe.upgraded.filter((o) => !real.signatures.some((s) => s.owner === o)).length)}</p>}
+      {ok && missing > 0 && keyless > 0 && <p className="note">{owner && !mine && way !== 'sign' ? t.up.you[way] : t.up.some(keyless, safe.version === '1.5.0')}</p>}
+      {ok && long && (missing > 0 || needs) && <div className="note"><p>{t.up.long}</p><div className="acts"><Btn quiet busy={task.busy} onClick={() => sign(true)}>{t.up.sign}</Btn></div></div>}
       <div className="acts">
         {ok && runs && <Btn busy={task.busy} onClick={() => finish(async (st) => ({ ...(await A.run(safe, real, wallet, st)), ran: true }))}>{t.tx.send}</Btn>}
         {ok && missing > 0 && !wallet && <Btn quiet={needs && !!key} onClick={onWallet}>{t.tx.sign}</Btn>}
@@ -113,7 +117,7 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
         {canRefuse && <Btn quiet busy={task.busy} onClick={() => useKey((signer) => finish(async (st) => ({ ...(await A.refuse(safe, real.hash, signer, wallet, st)), no: true })))}>{t.tx.refuse}</Btn>}
       </div>{canRefuse && <p className="fine">{t.tx.refuseD}</p>}</>}
     <Status t={t} task={task} />
-    {!look && (needs && !key || missing > 0) && ok && <Hand t={t} {...linksOf(safe, real)} note={((real.listed && !real.local) || real.asking ? '' : `${t.tx.unlisted} `) + (needs && !key ? t.tx.askD : t.setup.sendOwner)} />}
+    {!look && (needs && !key || missing > 0 || long) && ok && <Hand t={t} {...linksOf(safe, real)} note={((real.listed && !real.local) || real.asking ? '' : `${t.tx.unlisted} `) + (needs && !key ? t.tx.askD : missing > 0 ? t.setup.sendOwner : '')} />}
     {!cancels && !ask && !look && <div className="aside"><h2>{pays ? t.tx.cancel : t.tx.cancelChange}</h2><p>{host ? t.tx.cancelHost : (pays ? t.tx.cancelD : t.tx.cancelChangeD)(real.tx.nonce, safe.on)}</p>{!host && (other ? <div className="acts"><Btn quiet onClick={() => go(safe.address, 'tx', other.hash)}>{t.tx.cancelSee}</Btn></div> : <Propose quiet {...{ t, safe, wallet, onWallet }} calls={A.cancelCalls(safe)} nonce={real.tx.nonce} label={pays ? t.tx.cancel : t.tx.cancelChange} busy={task.busy} />)}</div>}
   </section>;
 }
@@ -123,13 +127,13 @@ function Propose({ t, safe, calls, wallet, onWallet, host, nonce, label, busy, q
   const task = useTask(t);
   // Safe{Wallet} would create it in the Safe that is open there, which is not the one on this screen.
   if (host && host.address !== safe.address) return <div className="note strong"><p>{t.setup.away}</p><div className="acts"><Btn quiet onClick={() => go(host.address)}>{t.setup.awayGo}</Btn></div></div>;
-  const act = async () => {
+  const act = async (chain) => {
     const tx = host ? null : await task.run(async () => A.newTx(safe, calls, nonce ?? await A.freeNumber(safe)), 'owner');
     if (!host && !tx) return;
-    const r = await task.run(async (st) => (host ? { hash: await host.propose(calls), listed: true } : A.ownerSign(safe, tx, wallet, true, st)), 'owner');
+    const r = await task.run(async (st) => (host ? { hash: await host.propose(calls), listed: true } : A.ownerSign(safe, tx, wallet, true, st, [], chain)), 'owner');
     if (r) go(safe.address, 'tx', r.hash, ...(r.listed ? [] : [b64u.to({ ...tx, safe: safe.address, safeTxHash: r.hash, confirmations: r.signature ? [{ signature: r.signature }] : [] })]));
   };
-  return <><div className="acts"><Btn quiet={quiet} second={second} busy={busy || task.busy} onClick={wallet || host ? act : onWallet}>{label}</Btn></div><Status t={t} task={task} /></>;
+  return <><div className="acts"><Btn quiet={quiet} second={second} busy={busy || task.busy} onClick={wallet || host ? () => act() : onWallet}>{label}</Btn>{!host && task.error && (task.error === t.err['use chain'] || (wallet && A.wayOf(safe, wallet.address) === 'account')) && <Btn quiet busy={busy || task.busy} onClick={() => act(true)}>{t.up.sign}</Btn>}</div><Status t={t} task={task} /></>;
 }
 const isoIn = (days) => new Date(Date.now() + days * 864e5).toISOString().slice(0, 10);
 
@@ -226,7 +230,7 @@ class Net extends Component {
 function OwnersPanel({ t, safe }) {
   const [sbt, setSbt] = useState(null), all = safe.owners.join();
   useEffect(() => { let on = true; sbtHolders(safe.owners).then((l) => on && setSbt(l), () => {}); return () => { on = false; }; }, [all]);
-  return <article><h2>{t.up.h}</h2><p>{t.up.about}</p><ul className="people">{safe.owners.map((o) => { const off = safe.upgraded.includes(o); return <li key={o}><code>{o}</code><span className={off ? 'yes' : ''}>{off ? t.up.off : t.up.on}</span>{sbt && <span className={sbt.includes(o) ? 'yes' : ''}>{sbt.includes(o) ? t.up.sbt : t.up.noSbt}</span>}</li>; })}</ul>{safe.upgraded.length > 0 && <p>{t.up.d(safe.upgraded.length)}</p>}</article>;
+  return <article><h2>{t.up.h}</h2><p>{t.up.about}</p><ul className="people">{safe.owners.map((o) => { const k = safe.kinds[o]; return <li key={o}><code>{o}</code><span className={k && k !== 'contract' ? 'yes' : ''}>{t.up[k || 'on']}</span>{sbt && <span className={sbt.includes(o) ? 'yes' : ''}>{sbt.includes(o) ? t.up.sbt : t.up.noSbt}</span>}</li>; })}</ul>{Object.keys(safe.kinds).length > 0 && <p>{safe.version === '1.5.0' ? t.up.d15 : t.up.d}</p>}</article>;
 }
 
 function Safety({ t, safe, wallet, onWallet, sigs, host, refresh, look }) {
@@ -238,6 +242,7 @@ function Safety({ t, safe, wallet, onWallet, sigs, host, refresh, look }) {
   useEffect(() => { let on = true; if (list) A.checkExit(safe, zeroAddress, deadline, list).then((ok) => on && setReal({ list, ok })); return () => { on = false; }; }, [list, deadline, everyone]);
   const object = (signer) => task.run((st) => A.veto(safe, signer, wallet, st)).then((r) => { if (r) { setAsk(null); refresh(); } });
   const mine = wallet && signed?.some((s) => s.owner === wallet.address);
+  const leave = async (chain) => { const s = await task.run((st) => A.signExit(safe, zeroAddress, deadline, wallet, st, chain), 'owner'); if (s) { go(safe.address, 'safety', b64u.to({ since: String(s.since), deadline, list: s.since === x.since ? [...signed, s.signed] : [s.signed] })); refresh(); } };
   return <section className="safety">
     {(x.live || x.contested) && <div className="alarm"><h2>{x.live ? (x.newPolicy === zeroAddress ? t.safety.alarm : t.safety.alarmKeys) : t.safety.veto + ' ' + when(x.vetoEndsAt)}</h2><p>{x.live ? (x.usable ? t.safety.alarmNow(when(x.endsAt)) : t.safety.alarmD(when(x.readyAt))) : ''}</p>{x.contested && <p>{t.safety.vetoD(when(x.vetoEndsAt))}</p>}
       {!look && x.live && x.canVeto && (ask ? <Unlock t={t} kind={ask} busy={task.busy} onCancel={() => setAsk(null)} onOk={(v) => object(ask === 'paper' ? { by: 'paper', words: v } : { by: 'phone', key, phrase: v })} /> : <div className="acts">{key && <Btn busy={task.busy} onClick={() => (key.kind !== 'phrase' ? object({ by: 'phone', key }) : setAsk('phrase'))}>{t.safety.object}</Btn>}<Btn quiet busy={task.busy} onClick={() => setAsk('paper')}>{t.tx.paper}</Btn></div>)}
@@ -249,7 +254,7 @@ function Safety({ t, safe, wallet, onWallet, sigs, host, refresh, look }) {
     {!look && <article><h2>{t.fees.h}</h2><Fees t={t} /></article>}
     {!look && <article><h2>{t.safety.off}</h2><p>{t.safety.offD}</p><Propose quiet {...{ t, safe, wallet, onWallet, host }} calls={A.removeCalls(safe)} label={t.safety.off} /></article>}
     {!x.live && !look && <article><h2>{t.safety.lost}</h2><p>{t.safety.lostD(when(x.earliest))}</p>{!open ? <div className="acts"><Btn quiet onClick={() => setOpen(true)}>{t.safety.exit}</Btn></div> : signed && <>{sigs && !list && <p className="note">{t.safety.exitOld}</p>}<p>{t.safety.exitSig(Math.min(signed.length, safe.threshold), safe.threshold)}</p><div className="acts">
-      {signed.length >= safe.threshold ? <Btn busy={task.busy} onClick={async () => { if (await task.run((st) => A.queueExit(safe, zeroAddress, deadline, signed, wallet, st), 'checking')) { go(safe.address, 'safety'); refresh(); } }}>{t.safety.exitGo}</Btn> : !mine && <Btn busy={task.busy} onClick={wallet ? async () => { const s = await task.run((st) => A.signExit(safe, zeroAddress, deadline, wallet, st), 'owner'); if (s) { go(safe.address, 'safety', b64u.to({ since: String(s.since), deadline, list: s.since === x.since ? [...signed, s.signed] : [s.signed] })); refresh(); } } : onWallet}>{wallet ? t.tx.sign : t.wallet}</Btn>}</div>
+      {signed.length >= safe.threshold ? <Btn busy={task.busy} onClick={async () => { if (await task.run((st) => A.queueExit(safe, zeroAddress, deadline, signed, wallet, st), 'checking')) { go(safe.address, 'safety'); refresh(); } }}>{t.safety.exitGo}</Btn> : !mine && <><Btn busy={task.busy} onClick={wallet ? () => leave() : onWallet}>{wallet ? t.tx.sign : t.wallet}</Btn>{wallet && safe.owners.includes(wallet.address) && (A.wayOf(safe, wallet.address) === 'account' || task.error === t.err['use chain']) && <Btn quiet busy={task.busy} onClick={() => leave(true)}>{t.up.sign}</Btn>}</>}</div>
       {signed.length > 0 && signed.length < safe.threshold && <Hand t={t} url={link(safe.address, 'safety', sigs)} note={t.safety.exitNext} />}</>}</article>}
     <Status t={t} task={task} /></section>;
 }

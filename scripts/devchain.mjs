@@ -2,17 +2,19 @@
 // and replayed before each read, against the real Safe, token and post-quantum verifiers. Nothing ever leaves this computer
 // except eth_call. Also stands in for Safe's transaction service. Test keys are made at start and live in memory.
 // With UPGRADED=1 the third owner is an account that took OKX's post-quantum upgrade: it approves on-chain and signs with ML-DSA.
+// With SAFE=1.5.0 as well, the Safe can ask that account about its signature, and OKX's real account code answers.
 import http from 'node:http';
 import { concat, decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionData, encodeFunctionResult, getAddress, getContractAddress, hashTypedData, keccak256, pad, parseAbi, parseTransaction, recoverTransactionAddress, toHex, zeroAddress, zeroHash } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { compile, inputFor } from './compile.mjs';
+import { ownerStorage } from './okx-account.mjs';
 import { okxTypedData } from '../core/countersign.js';
 import { safeTxHash, parseTx } from '../core/safe-tx.js';
 import { EOA_POLICY, OKX_CODE } from '../core/okx.js';
 import { mlDsaKey } from '../core/pqc.js';
 
-const LIVE = 'https://rpc.xlayer.tech', PORT = Number(process.env.PORT || 8545), FACTORY = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', SINGLETON = '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762', DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', EP = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
-const DRIVER = '0xd0000000000000000000000000000000000000aa', PEEK = '0xd0000000000000000000000000000000000000ab', VALVE = '0xd0000000000000000000000000000000000000ad', GASLESS = '0xd000000000000000000000000000000000004337';
+const LIVE = 'https://rpc.xlayer.tech', PORT = Number(process.env.PORT || 8545), [FACTORY, SINGLETON] = process.env.SAFE === '1.5.0' ? ['0x14F2982D601c9458F93bd70B218933A6f8165e7b', '0xEdd160fEBBD92E350D4D398fb636302fccd67C7e'] : ['0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762'], DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', EP = '0x0000000071727De22E5E9d8BAf0edAc6f37da032';
+const DRIVER = '0xd0000000000000000000000000000000000000aa', PEEK = '0xd0000000000000000000000000000000000000ab', VALVE = '0xd0000000000000000000000000000000000000ad', GASLESS = '0xd000000000000000000000000000000000004337', RUNNER = '0xd0000000000000000000000000000000000000ae';
 const live = async (method, params) => {
   for (let i = 0; ; i++) {
     try { const d = await fetch(LIVE, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(20000) }).then((r) => r.json()); if ('result' in d) return d.result; if (i > 3 || !/rate|limit|busy/i.test(d.error.message)) throw Object.assign(new Error(d.error.message), { final: true }); } catch (e) { if (e.final || i > 3) throw e; }
@@ -35,13 +37,15 @@ const owners = [1, 2, 3].map(() => generatePrivateKey()).map((k) => ({ key: k, a
 const okxKey = process.env.UPGRADED ? mlDsaKey(crypto.getRandomValues(new Uint8Array(32))) : null, until = '0x000000000000';
 if (okxKey) owners[2] = { address: getAddress(DRIVER), upgraded: true };
 const okxSign = (digest) => concat([keccak256(okxKey.publicKey), until, okxKey.publicKey, okxKey.sign(hashTypedData(okxTypedData(DRIVER, digest, 0, OKX_CODE)))]);
+// calldata for run() goes to the replay loop, everything else to OKX's own account code, both as DRIVER itself.
+const both = `0x365f5f375f5f365f63${c.Driver.evm.methodIdentifiers['run((address,bytes)[])']}5f3560e01c14602e5773${OKX_CODE.slice(2)}6044565b73${RUNNER.slice(2)}5b5af43d5f5f3e6051573d5ffd5b3d5ff3`;
 const safeAbi = parseAbi(['function setup(address[],uint256,address,bytes,address,address,uint256,address)', 'function createProxyWithNonce(address,bytes,uint256) returns (address)', 'function getStorageAt(uint256,uint256) view returns (bytes)', 'function nonce() view returns (uint256)', 'function getOwners() view returns (address[])']);
 const enc = (functionName, args = []) => encodeFunctionData({ abi: safeAbi, functionName, args });
 const create = enc('createProxyWithNonce', [SINGLETON, enc('setup', [owners.map((o) => o.address), 2n, zeroAddress, '0x', DEFAULT_HANDLER, zeroAddress, 0n, zeroAddress]), BigInt(Date.now())]);
 const SAFE = getAddress('0x' + (await live('eth_call', [{ to: FACTORY, data: create }, 'latest'])).slice(-40));
 const overrides = {
   [CLOCK]: { code: '0x' + c.Clock.evm.deployedBytecode.object }, [DRIVER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [CORE]: { code: coreCode, nonce: '0x2' }, [HANDLER]: { code: patch(c.CountersignHandler.evm.deployedBytecode, CORE) }, [GASLESS]: { code: patch(c.CountersignGasless.evm.deployedBytecode, CORE) },
-  ...(okxKey && { [EOA_POLICY]: { code: `0x60043573${DRIVER.slice(2)}145f5260205ff3` } }), // only DRIVER turned its ordinary key off
+  ...(okxKey && { [RUNNER]: { code: '0x' + c.Driver.evm.deployedBytecode.object }, [DRIVER]: { code: both, stateDiff: ownerStorage(okxKey.publicKey, '0xb3d185adc428f5d00a7f9dc093c57e824567d750') }, [EOA_POLICY]: { code: `0x60043573${DRIVER.slice(2)}145f5260205ff3` } }), // only DRIVER turned its ordinary key off
   // calldata = address: returns its code
   // calldata = to(32) value(32) data: passes the call on with money, because DRIVER itself sends none
   [VALVE]: { code: '0x604036038060405f375f5f915f6020355f355af13d5f5f3e5f3d91601f57fd5bf3', balance: toHex(10n ** 20n) },
@@ -71,7 +75,8 @@ const funded = new Map();
 const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
   dev_sent: async () => [...txs.keys()],
-  dev_okxSign: async ([digest]) => okxSign(digest),
+  dev_okxSign: async ([digest]) => (walletIs === 'other' ? concat([digest, digest, '0x1b']) : okxSign(digest)),
+  dev_wallet: async ([state]) => { walletIs = state; return true; }, // 'okx', or 'other': it answers with something that is not an OKX signature
   dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
@@ -86,7 +91,7 @@ const methods = {
   eth_getLogs: async ([q]) => (q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
 };
 // ---- Safe's transaction service, only the parts the app uses
-let serviceIs = 'up';
+let serviceIs = 'up', walletIs = 'okx';
 const made = new Map(), asks = new Map(), known = (a) => (asks.get(a) || 0) > 3; // Safes the app created here, with their owners
 async function service(req, path, body) {
   let m;
@@ -94,11 +99,11 @@ async function service(req, path, body) {
     const tx = parseTx(body), hash = safeTxHash(m[1], tx);
     // Safe's real service does not know a new Safe for a while. Here: until the app has asked for its payments three times.
     if (getAddress(m[1]) !== SAFE && !known(getAddress(m[1]))) return [422, {}];
-    if (hash !== body.contractTransactionHash || (okxKey && body.signature?.endsWith('01'))) return [422, {}]; // the harder case: an on-chain approval is not taken as a first signature
+    if (hash !== body.contractTransactionHash || (okxKey && body.signature?.length === 132 && body.signature.endsWith('01'))) return [422, {}]; // the harder case: an on-chain approval is not taken as a first signature
     proposals.set(hash, { ...body, safe: getAddress(m[1]), safeTxHash: hash, nonce: Number(body.nonce), isExecuted: false, confirmations: body.signature ? [{ owner: body.sender, signature: body.signature }] : [] });
     return [201, {}];
   }
-  if (req.method === 'POST' && (m = path.match(/^\/v1\/multisig-transactions\/(0x\w+)\/confirmations\/$/))) { proposals.get(m[1])?.confirmations.push({ signature: body.signature }); return [201, {}]; }
+  if (req.method === 'POST' && (m = path.match(/^\/v1\/multisig-transactions\/(0x\w+)\/confirmations\/$/))) { if (body.signature.length > 10002) return [400, {}]; proposals.get(m[1])?.confirmations.push({ signature: body.signature }); return [201, {}]; } // the real one is said to take at most 5,000 bytes here, but not for a new payment
   if ((m = path.match(/^\/v2\/multisig-transactions\/(0x\w+)\/$/))) return proposals.has(m[1]) ? [200, proposals.get(m[1])] : [404, {}];
   if ((m = path.match(/^\/v1\/owners\/(0x\w+)\/safes\/$/))) return [200, { safes: [...(owners.some((o) => o.address.toLowerCase() === m[1].toLowerCase()) ? [SAFE] : []), ...[...made].filter(([, who]) => who.includes(m[1].toLowerCase())).map(([a]) => a)] }];
   if ((m = path.match(/^\/v2\/safes\/(0x\w+)\/multisig-transactions\/\?(.*)$/))) {

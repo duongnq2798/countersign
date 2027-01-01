@@ -1,7 +1,7 @@
 // Safe's own transaction service for X Layer. It carries proposals and owner signatures between people. It is not trusted:
 // it can hide or delay a transaction, but every field and signature it returns is recomputed here before anyone sees it.
 import { getAddress } from 'viem';
-import { BadInput, ownerSignatures, parseTx, safeTxHash } from './safe-tx.js';
+import { BadInput, contractClaims, ownerSignatures, parseTx, safeTxHash } from './safe-tx.js';
 
 export const SERVICE = 'https://api.safe.global/tx-service/okb/api';
 export class ServiceDown extends Error {}
@@ -14,12 +14,12 @@ async function get(path, fetcher) {
   try { return await r.json(); } catch { throw new ServiceDown('unreadable answer'); }
 }
 
-/** Checks one record. `owners` must come from the chain, never from the service. Throws BadInput if the record lies about its hash. */
+/** Checks one record. `signatures` are proven here; `claims` are contract signatures that only the chain can confirm. `owners` must come from the chain, never from the service. Throws BadInput if the record lies about its hash. */
 export async function checkRecord(safe, raw, owners) {
   const tx = parseTx(raw), hash = safeTxHash(safe, tx);
   if (getAddress(raw.safe) !== getAddress(safe)) throw new BadInput('This transaction belongs to another Safe');
   if (String(raw.safeTxHash).toLowerCase() !== hash) throw new BadInput('The hash does not match the transaction');
-  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners) };
+  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners), claims: contractClaims(raw.confirmations, owners) };
 }
 
 /** Transactions waiting at or after `nonce`. Records that fail a check are counted, not shown. */
