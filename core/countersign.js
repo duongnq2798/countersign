@@ -1,5 +1,6 @@
 // Everything the apps, the watcher and the scripts need to talk to Countersign version 2. Pure code: no network, no storage.
 import { concat, decodeFunctionData, encodeAbiParameters, encodeFunctionData, getAddress, getContractAddress, hashTypedData, hexToBigInt, keccak256, pad, parseAbi, size, slice, toHex, zeroAddress, zeroHash } from 'viem';
+import { unknownCall } from './decode.js';
 import { CHAIN_ID, parseTx } from './safe-tx.js';
 
 export const ACTION = { enroll: 0, transaction: 1, transactions: 2, message: 3, refuse: 4, veto: 5 };
@@ -124,6 +125,8 @@ export const stopCall = (core, a, rule) => ({ to: core, data: a.kind === 'budget
 export const namer = (core, handler, describeBatch) => ({ to, value, data, safe }) => {
   if (value !== 0n) return null;
   const own = (abi_, names) => { try { const d = decodeFunctionData({ abi: abi_, data }); return names.includes(d.functionName) && encodeFunctionData({ abi: abi_, functionName: d.functionName, args: d.args }).toLowerCase() === data.toLowerCase() ? d : null; } catch { return null; } };
+  const ours = data === '0x' ? null : unknownCall({ to, value, data }); // no other call to Countersign's own contracts is ever explained
+  if (getAddress(to) === getAddress(handler)) return ours;
   if (getAddress(to) !== getAddress(core)) {
     if (!safe || getAddress(to) !== getAddress(safe)) return null;
     const d = own(safeAbi, ['setGuard', 'setModuleGuard', 'setFallbackHandler']);
@@ -132,7 +135,7 @@ export const namer = (core, handler, describeBatch) => ({ to, value, data, safe 
     return null;
   }
   const d = own(abi, ['configure', 'setPayee', 'setOrder']);
-  if (!d) return null;
+  if (!d) return ours;
   if (d.functionName === 'configure') return { kind: 'keys', policy: d.args[0] };
   if (d.functionName === 'setPayee') { const [token, payee, cap, period, lastDay] = d.args; return { kind: 'budget', token, to: payee, cap, period: PERIODS[period], lastDay }; }
   const [oTo, oValue, oData, operation, runs, period, lastDay] = d.args;

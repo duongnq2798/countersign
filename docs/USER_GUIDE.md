@@ -51,6 +51,8 @@ A new Safe shows **Put money in** on its page. Later you find it under **New pay
 
 "Paid" appears when X Layer has carried it out. **History** shows every payment and how it was approved.
 
+The app also explains common requests to a contract your Safe runs, such as a new owner, a role, a pause or new code. It can read the request, not what the contract will do with it. Approve one only if you know the contract and every address shown. What the app cannot explain, it does not let you approve.
+
 If you do not recognise a payment, press **Refuse** on the device that holds the approval key. After that only the 24 words can approve it. Then press **Cancel this payment**, so that later payments do not wait behind it.
 
 ## Pay someone regularly

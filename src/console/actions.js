@@ -6,7 +6,7 @@ import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
 import { toProofPart } from '../../core/okx.js';
 import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
 import { remember } from './unlisted.js';
 import { job, signWith } from './vault.js';
 
@@ -15,7 +15,7 @@ export { balanceIn, freeNumber, readPayments };
 const DAY = 86400;
 const inner = (safe) => (t) => describe({ ...t, gasPrice: 0n }, { safe, tokens: book });
 /** What a transaction really does, worked out on this device. */
-export const explain = (safe, tx) => describe(tx, { safe: safe.address, tokens: book, extra: C.namer(net.core, net.handler, inner(safe.address)) });
+export const explain = (safe, tx) => describe(tx, { safe: safe.address, tokens: book, ...mayAdmin(safe), extra: C.namer(net.core, net.handler, inner(safe.address)) });
 export const enough = (safe, item) => item.signatures.length >= safe.threshold;
 export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
 

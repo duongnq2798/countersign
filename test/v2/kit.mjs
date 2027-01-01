@@ -7,7 +7,8 @@ export async function kit(version,{clock=true,src=L.src}={}){
  let h=HD.evm.deployedBytecode.object;for(const refs of Object.values(HD.evm.deployedBytecode.immutableReferences))for(const {start,length} of refs)h=h.slice(0,start*2)+V.pad(G).slice(2)+h.slice((start+length)*2);
  const hCode='0x'+h;
  const E=[1,2,3].map(()=>L.privateKeyToAccount(hex(L.rnd(32)))).sort((a,b)=>BigInt(a.address)<BigInt(b.address)?-1:1);
- const PF=version==='1.3.0'?A.PF130:version==='1.5.0'?A.PF150:A.PF141,sing=L.SING[mig?'1.4.1':version],is150=mig||version==='1.5.0';
+ // CS_FACTORY and CS_SINGLETON run the same suite on another deployment of that version.
+ const PF=process.env.CS_FACTORY||(version==='1.3.0'?A.PF130:version==='1.5.0'?A.PF150:A.PF141),sing=process.env.CS_SINGLETON||L.SING[mig?'1.4.1':version],is150=mig||version==='1.5.0';
  const create=f('createProxyWithNonce',[sing,f('setup',[E.map(e=>e.address),2n,Z,'0x',A.DH,Z,0n,Z]),1n]);
  const S=V.getAddress('0x'+(await rpc('eth_call',[{to:PF,data:create},'latest'])).slice(-40));
  const g=(functionName,args)=>V.encodeFunctionData({abi:CS.abi,functionName,args});

@@ -4,7 +4,7 @@ import { concat, createPublicClient, encodeFunctionData, getAddress, http, kecca
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
 import { execCall, readExec } from '../core/countersign.js';
-import { MULTISENDS, describe, isControl, isStop, tokenCalls } from '../core/decode.js';
+import { MULTISENDS, adminCalls, describe, isControl, isStop, tokenCalls } from '../core/decode.js';
 import { TOKENS, unlistedToken } from '../core/tokens.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
@@ -123,6 +123,47 @@ is('a budget and a standing list are not a stop, and are readable without safeTx
 const noBudget = see(C.stopCall(CORE, budget, [9n, 0n, 1, 30000, 1])), noOrder = see(C.stopCall(CORE, order, [1n, 0n, 1, 30000, 2]));
 is('stopping a budget names the same payee', isStop(noBudget) && noBudget.to === A && noBudget.token === USDT0);
 is('stopping a list names the same list', isStop(noOrder) && C.ruleId.order(SAFE, 0, noOrder.call) === C.ruleId.order(SAFE, 0, order.call));
+
+// --- requests to run a contract the Safe owns
+{
+  const X = getAddress(pad('0xa1', { size: 20 })), Y = getAddress(pad('0xa2', { size: 20 })), N = getAddress(pad('0xa3', { size: 20 })), T = B, EMPTY = getAddress(pad('0xe0', { size: 20 })), HAND = getAddress(pad('0xa4', { size: 20 })), R0 = pad('0x0'), MINTER = keccak256(toHex('MINTER_ROLE'));
+  const code = new Set([X, Y, N, T, USDT0, CORE, HAND, getAddress(SAFE)]), base = { safe: SAFE, tokens: held, contracts: (a) => code.has(a), idle: () => true, extra: C.namer(CORE, HAND, (x) => describe({ ...x, gasPrice: 0n }, { safe: SAFE, tokens: held })) };
+  const call = (f, args = []) => encodeFunctionData({ abi: parseAbi([`function ${f}`]), args }), on = (x, ctx = {}) => describe(plainTx({ nonce: 1n, ...x }), { ...base, ...ctx }), list = (calls, ctx) => on(C.batch(calls), ctx), shut = (r) => r.blocked === 'unknown';
+  const kinds = [
+    ['transferOwnership(address)', [A], { account: A }], ['acceptOwnership()', [], {}], ['renounceOwnership()', [], {}],
+    ['grantRole(bytes32,address)', [MINTER, A], { account: A, role: MINTER, roleName: 'MINTER_ROLE' }], ['revokeRole(bytes32,address)', [R0, A], { account: A, role: R0, roleName: 'DEFAULT_ADMIN_ROLE' }], ['renounceRole(bytes32,address)', [pad('0x77'), A], { account: A, role: pad('0x77'), roleName: null }],
+    ['pause()', [], {}], ['unpause()', [], {}], ['upgradeTo(address)', [N], { code: N }], ['upgradeToAndCall(address,bytes)', [N, '0x'], { code: N }], ['changeAdmin(address)', [A], { account: A }],
+    ['upgrade(address,address)', [Y, N], { proxy: Y, code: N }], ['upgradeAndCall(address,address,bytes)', [Y, N, '0x'], { proxy: Y, code: N }], ['changeProxyAdmin(address,address)', [Y, A], { proxy: Y, account: A }],
+  ], supply = [['mint(address,uint256)', [A, 7n], { account: A, amount: 7n }], ['burn(uint256)', [7n], { amount: 7n }], ['burnFrom(address,uint256)', [A, 7n], { account: A, amount: 7n }]], every = [...kinds.map((k) => [X, ...k]), ...supply.map((k) => [T, ...k])];
+  for (const [to, f, args, want] of every) { const r = on({ to, data: call(f, args) }), a = r.actions[0]; is(`${f} is named, with its contract and every address in it`, !r.blocked && a.kind === 'admin' && a.signature === f && a.contract === to && isControl(a) && Object.entries(want).every(([k, v]) => a[k] === v), JSON.stringify(a, (_, v) => (typeof v === 'bigint' ? String(v) : v))); }
+  const all = (label, change, ctx) => { const open = every.filter(([to, f, args]) => !shut(on(change({ to, data: call(f, args) }), ctx))).map((x) => x[1]); is(`${label}: all ${every.length} stay blocked`, !open.length, open.join()); };
+  all('OKB attached', (x) => ({ ...x, value: 1n })); all('an extra byte', (x) => ({ ...x, data: `${x.data}00` })); all('an extra word', (x) => ({ ...x, data: x.data + pad('0x0').slice(2) }));
+  is('a byte cut off: all stay blocked', every.every(([to, f, args]) => shut(on({ to, data: call(f, args).slice(0, -2) }))));
+  is('dirty padding before an address: all stay blocked', every.filter(([, f]) => /\(address/.test(f)).every(([to, f, args]) => { const x = call(f, args); return shut(on({ to, data: `${x.slice(0, 10)}01${x.slice(12)}` })); }));
+  all('sent to the Safe itself', (x) => ({ ...x, to: SAFE })); all('sent to Countersign', (x) => ({ ...x, to: CORE })); all('sent to its message handler', (x) => ({ ...x, to: HAND })); all('sent to an address without a contract', (x) => ({ ...x, to: EMPTY }));
+  all('nobody asked the chain about the contract', (x) => x, { contracts: undefined }); all('the contract is a module, guard, handler or owner of this Safe', (x) => x, { contracts: () => false });
+  is('delegatecall: all stay blocked', every.every(([to, f, args]) => on({ to, data: call(f, args), operation: 1 }).blocked === 'delegatecall' && d({ to: MULTISENDS[0], operation: 1, data: enc('multiSend', [part(to, call(f, args), 0n, '0x01')]) }).blocked === 'delegatecall'));
+  is('a gas refund, or a failure that counts as sent, stays blocked', describe({ ...plainTx({ to: X, data: call('pause()'), nonce: 1n }), gasPrice: 1n }, base).blocked === 'refund' && describe({ ...plainTx({ to: X, data: call('pause()'), nonce: 1n }), safeTxGas: 1n }, base).blocked === 'gas');
+  const up = call('upgradeToAndCall(address,bytes)', [N, '0x']);
+  is('an upgrade that carries another call is blocked, even one we could name', ['0x12345678', '0x00', call('unpause()'), call('transferOwnership(address)', [A])].every((x) => shut(on({ to: X, data: call('upgradeToAndCall(address,bytes)', [N, x]) })) && shut(on({ to: X, data: call('upgradeAndCall(address,address,bytes)', [Y, N, x]) }))));
+  is('an upgrade whose empty call is written in another way is blocked', shut(on({ to: X, data: up.slice(0, 74) + pad('0x60').slice(2) + pad('0x0').repeat(2).replaceAll('0x', '') })) && shut(on({ to: X, data: up.slice(0, -64) })));
+  is('new code, or a contract to change, must be a contract and no part of the Safe', [EMPTY, SAFE].every((x) => shut(on({ to: X, data: call('upgradeTo(address)', [x]) })) && shut(on({ to: X, data: call('upgrade(address,address)', [x, N]) })) && shut(on({ to: X, data: call('changeProxyAdmin(address,address)', [x, A]) }))));
+  is('mint and burn are read only on a token', supply.every(([f, args]) => shut(on({ to: X, data: call(f, args) }))) && on({ to: T, data: call('burn(uint256)', [7n]) }).actions[0].token.unlisted === true);
+  is('mint is blocked where the token may spend the Safe\'s money, or nobody asked', shut(on({ to: T, data: call('mint(address,uint256)', [A, 7n]) }, { idle: () => false })) && shut(on({ to: T, data: call('mint(address,uint256)', [A, 7n]) }, { idle: undefined })));
+  const near = '0x1111111111111111111111111111111111111112'; is('a new owner that looks like another is given in full', on({ to: X, data: call('transferOwnership(address)', [near]) }).actions[0].account === near);
+  r = list([{ to: USDT0, data: pay }, { to: X, data: call('transferOwnership(address)', [A]) }, { to: A, value: 9n }]); is('hidden between two payments it is listed, and marked as control', !r.blocked && r.actions.map((a) => a.kind).join() === 'send,admin,send' && r.actions.filter(isControl).length === 1);
+  const own = { to: X, data: call('pause()') }; is('one call we cannot name next to it blocks the whole batch', shut(list([own, { to: X, data: '0x12345678' }])) && shut(list([own, { to: EMPTY, data: call('pause()') }])) && shut(list([own, { ...own, value: 1n }])));
+  const power = [{ to: USDT0, data: enc('approve', [X, 1n]) }, { to: SAFE, data: enc('enableModule', [X]) }, { to: SAFE, data: enc('setGuard', [X]) }, { to: SAFE, data: enc('addOwnerWithThreshold', [X, 1n]) }, { to: SAFE, data: enc('swapOwner', [A, A, X]) }, { to: SAFE, data: C.safeCall('setFallbackHandler', [X]) }];
+  is('a contract that gets spending or control in the same batch is blocked, in either order', power.every((p) => shut(list([p, own])) && shut(list([own, p]))) && shut(list([power[0], { to: Y, data: call('upgrade(address,address)', [X, N]) }])));
+  is('taking its spending away in the same batch is not', !list([{ to: USDT0, data: enc('approve', [X, 0n]) }, own]).blocked);
+  const standing = (calls) => { const b = C.batch(calls); return on({ to: CORE, data: C.encode('setOrder', [b.to, b.value || 0n, b.data, b.operation, 1n, 2, 30000]) }).actions[0]; };
+  is('a standing list may never hold one', [[own], [{ to: USDT0, data: pay }, own]].every((l) => standing(l).kind === 'order' && standing(l).inner.blocked === 'unknown') && standing([{ to: USDT0, data: pay }, { to: A, value: 1n }]).inner.blocked === null);
+  const known = new Set([...every.map(([, f]) => keccak256(toHex(f)).slice(0, 10)), '0xa9059cbb', '0x095ea7b3', '0x23b872dd', '0x39509351']);
+  const other = ['setOperator(address)', 'setOwner(address)', 'setMinter(address)', 'setApprovalForAll(address,bool)', 'deposit(uint256,address)', 'withdraw(uint256)', 'burn(address,uint256)', 'mint(uint256,address)', 'mint(address)', 'setPeer(uint32,bytes32)', 'setDelegate(address)', 'execTransaction(address,uint256)', 'approveHash(bytes32)', 'permit(address,address,uint256,uint256,uint8,bytes32,bytes32)', 'initialize(address)', 'multicall(bytes[])'].map((f) => keccak256(toHex(f)).slice(0, 10));
+  for (let i = 0; i < 2000; i++) other.push(keccak256(toHex(i)).slice(0, 10));
+  is('every other function stays blocked, on a contract and on a token, with any arguments', other.filter((x) => !known.has(x)).every((x) => ['', pad(A).slice(2), pad(A).slice(2).repeat(2), (pad(A) + pad('0x7').slice(2)).slice(2), (pad(A) + pad('0x40').slice(2) + pad('0x0').slice(2)).slice(2)].every((args) => shut(on({ to: X, data: x + args })) && shut(on({ to: T, data: x + args })))));
+  is('the app asks about every contract in a request, and about no account', adminCalls(plainTx({ ...C.batch([{ to: USDT0, data: pay }, { to: X, data: call('upgrade(address,address)', [Y, N]) }, { to: X, data: call('transferOwnership(address)', [A]) }, { to: A, value: 1n }]), nonce: 1n })).join() === [X, Y, N].join());
+}
 
 // --- lists of payments, as people type them
 const read = (text, token = 'USDT0') => { const x = readPayments(text, token); return [x.rows.map((y) => y.amount).join(), x.bad.join(), x.vague.join()].join('|'); };

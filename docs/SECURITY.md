@@ -80,6 +80,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 ## Known limits
 
 - An approver who approves a bad payment is not protected. The app refuses to approve anything it cannot fully explain.
+- For a contract your Safe runs, the app explains a fixed list of requests: change, accept or give up its owner; give or take a role; pause and unpause; replace its code, when no further call comes with it; mint and burn on a token. It reads the request only. A contract can do something else under the same name, also with money your Safe lets it spend, so the screen says what is asked, with every address in full, and never what will happen. Every other function stays blocked, and so does a request with OKB attached, one to an address without a contract, one to the Safe's own parts, modules or owners, and one to a contract that gets spending or control in the same transaction. None of these can be part of a regular payment.
 - Safe 1.3.0 and 1.4.1 do not let a guard see modules. A module hidden before setup can still move funds there. Safe 1.5.0 closes this.
 - Allowances given to other contracts before setup are not affected.
 - X Layer itself, and the owners' keys, still use classical signatures. A quantum attacker who controls the chain is out of scope.

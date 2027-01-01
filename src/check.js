@@ -6,9 +6,9 @@ import { EOA_POLICY, PQ_SBT } from '../core/okx.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';
 const GUARD_SLOT = '0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8';
-// Exactly the contracts that the attack suite runs against.
+// Exactly the contracts that the attack suite runs against. Safe 1.3.0 stands at two addresses with the same code.
 const TESTED = {
-  '0x3e5c63644e683549055b9be8653de26e0b4cd36e': '1.3.0', '0x29fcb43b46531bca003ddc8fcb67ffe91900c762': '1.4.1', '0xedd160febbd92e350d4d398fb636302fccd67c7e': '1.5.0',
+  '0x3e5c63644e683549055b9be8653de26e0b4cd36e': '1.3.0', '0xfb1bffc9d739b8d520daf37df666da4c687191ea': '1.3.0', '0x29fcb43b46531bca003ddc8fcb67ffe91900c762': '1.4.1', '0xedd160febbd92e350d4d398fb636302fccd67c7e': '1.5.0',
 };
 /** The live Countersign guards and how each is asked whether it protects a Safe: isProtected() in version 1, level() in version 2. */
 export const COUNTERSIGN = '0x6107ade0c3179612f175a7c323131b4d1afe3a05';
