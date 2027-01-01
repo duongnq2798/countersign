@@ -1,6 +1,7 @@
 // Works out what a Safe transaction really does, from its bytes alone. Text supplied by whoever proposed it is never used.
 // Anything not fully understood is reported as `blocked`, and the phone then offers no approve button.
 import { decodeFunctionData, encodeFunctionData, getAddress, hexToBigInt, hexToNumber, maxUint256, parseAbi, size, slice, zeroAddress } from 'viem';
+import { adminAbi, adminAction, contractsIn, supplyAbi } from './admin.js';
 import { TOKENS } from './tokens.js';
 
 export { TOKENS };
@@ -40,8 +41,11 @@ function splitMultiSend(bytes) {
 }
 
 /**
- * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null, tokens? } `extra` lets the contract adapter name its own calls.
+ * @param tx from parseTx  @param ctx { safe, extra?: (call) => action | null, tokens?, contracts?, idle? } `extra` lets the contract adapter name its own calls.
  * `tokens` maps the address of a token that is not on our list to what `unlistedToken` made of the chain's answers. Without it such a call is unknown.
+ * `contracts` says whether an address holds code and has no part in this Safe's own control. Without it, as for the list inside a
+ * standing order, every administration call is unknown. `idle` says that the Safe lets a token spend nothing of its money, as far as is
+ * known: otherwise `mint` may be a purchase, paid for in the same call.
  * @returns { actions, blocked } blocked is null or a reason: 'refund' | 'delegatecall' | 'batch' | 'unknown' | 'gas'
  */
 export function describe(tx, ctx) {
@@ -59,12 +63,16 @@ export function describe(tx, ctx) {
     if (calls.some((c) => c.operation !== 0)) return { actions, blocked: 'delegatecall' };
   }
   for (const c of calls) actions.push(one(c, safe, ctx));
+  // Given spending or control in the same transaction, a contract could use it during the very call that looks like administration.
+  const power = new Set(actions.flatMap((a) => (a.kind === 'allow' && a.amount === 0n ? [] : [a.spender, a.module, a.guard, a.handler, a.newOwner, a.kind === 'addOwner' && a.owner])));
+  actions.forEach((a, i) => { if (a.kind === 'admin' && contractsIn(a).some((x) => power.has(x))) actions[i] = unknownCall(calls[i]); });
   // With safeTxGas set, a Safe reports a failed payment as done. The actions are still listed, for reading history.
   return { actions, blocked: actions.some((a) => a.kind === 'unknown') ? 'unknown' : (tx.safeTxGas ?? 0n) !== 0n ? 'gas' : null };
 }
 
-function one({ to, value, data }, safe, { extra, tokens }) {
-  const unknown = { kind: 'unknown', to, value, selector: data.slice(0, 10), bytes: size(data) };
+export const unknownCall = ({ to, value, data }) => ({ kind: 'unknown', to, value, selector: data.slice(0, 10), bytes: size(data) });
+function one({ to, value, data }, safe, { extra, tokens, contracts, idle }) {
+  const unknown = unknownCall({ to, value, data });
   const own = extra?.({ to, value, data, safe });
   if (own) return own;
   if (data === '0x') return to === safe && value === 0n ? { kind: 'cancel' } : { kind: 'send', to, amount: value, token: { symbol: 'OKB', decimals: 18, address: null } };
@@ -84,9 +92,10 @@ function one({ to, value, data }, safe, { extra, tokens }) {
       default: return { kind: 'disableModule', module: b };
     }
   }
-  const known = TOKENS[to] || tokens?.get(to);
+  const known = TOKENS[to] || tokens?.get(to), t = known && { ...known, address: to }, asked = contracts && (exact(adminAbi, data) || (known && exact(supplyAbi, data)));
+  if (asked) { const a = adminAction(to, asked, t); return a && contractsIn(a).every((x) => x !== safe && contracts(x) === true) && (a.name !== 'mint' || idle?.(to) === true) ? a : unknown; }
   if (!known) return unknown;
-  const t = { ...known, address: to }, d = exact(token, data);
+  const d = exact(token, data);
   if (!d) return unknown;
   if (d.functionName === 'transfer') return { kind: 'send', to: d.args[0], amount: d.args[1], token: t };
   // Out of the Safe itself (after it allowed itself to spend) this is an ordinary payment, whatever the function is called.
@@ -94,13 +103,16 @@ function one({ to, value, data }, safe, { extra, tokens }) {
   return { kind: 'allow', spender: d.args[0], amount: d.args[1], unlimited: d.args[1] >= maxUint256 / 2n, token: t };
 }
 
-/** Actions that change who controls the Safe rather than pay someone. The phone shows these as a warning, not as a payment. */
+/** Actions that change who controls the Safe, or a contract it runs, rather than pay someone. The phone shows these as a warning, not as a payment. */
 export const isControl = (a) => !['send', 'cancel'].includes(a.kind);
-/** Addresses in a transaction that are called like a token but are not on the list. The app asks the chain what they are. */
-export function tokenCalls(tx) {
-  let calls = [tx];
-  if (tx.operation === 1) { const d = MULTISENDS.includes(tx.to) && exact(multi, tx.data); if (!d) return []; try { calls = splitMultiSend(d.args[0]); } catch { return []; } }
-  return [...new Set(calls.filter((c) => c.data !== '0x' && c.value === 0n && !TOKENS[c.to] && exact(token, c.data)).map((c) => c.to))];
+function callsOf(tx) {
+  if (tx.operation !== 1) return [tx];
+  const d = MULTISENDS.includes(tx.to) && exact(multi, tx.data);
+  try { return d ? splitMultiSend(d.args[0]) : []; } catch { return []; }
 }
+/** Addresses in a transaction that are called like a token but are not on the list. The app asks the chain what they are. */
+export const tokenCalls = (tx) => [...new Set(callsOf(tx).filter((c) => c.data !== '0x' && c.value === 0n && !TOKENS[c.to] && (exact(token, c.data) || exact(supplyAbi, c.data))).map((c) => c.to))];
+/** Addresses that must be contracts before an administration call can be explained. The app asks the chain whether they are. */
+export const adminCalls = (tx) => [...new Set(callsOf(tx).filter((c) => c.data !== '0x' && c.value === 0n).flatMap((c) => { const d = exact(adminAbi, c.data) || exact(supplyAbi, c.data), a = d && adminAction(c.to, d); return a ? contractsIn(a) : []; }))];
 /** Ends a regular payment: a budget of zero, or a standing list that may run zero times. */
 export const isStop = (a) => (a.kind === 'budget' && a.cap === 0n) || (a.kind === 'order' && a.runs === 0n);

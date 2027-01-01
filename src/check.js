@@ -6,9 +6,12 @@ import { EOA_POLICY, PQ_SBT } from '../core/okx.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';
 const GUARD_SLOT = '0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8';
-// Exactly the contracts that the attack suite runs against.
+// Exactly the contracts that the attack suite runs against. Each version also has a build without the events that Safe's service reads
+// on layer 2: Countersign protects such a Safe too, but the service lists none of its transactions.
 const TESTED = {
-  '0x3e5c63644e683549055b9be8653de26e0b4cd36e': '1.3.0', '0x29fcb43b46531bca003ddc8fcb67ffe91900c762': '1.4.1', '0xedd160febbd92e350d4d398fb636302fccd67c7e': '1.5.0',
+  '0x3e5c63644e683549055b9be8653de26e0b4cd36e': '1.3.0', '0xfb1bffc9d739b8d520daf37df666da4c687191ea': '1.3.0', '0x29fcb43b46531bca003ddc8fcb67ffe91900c762': '1.4.1', '0xedd160febbd92e350d4d398fb636302fccd67c7e': '1.5.0',
+}, QUIET = {
+  '0xd9db270c1b5e3bd161e8c8503c55ceabee709552': '1.3.0', '0x69f4d1788e39c87893c980c06edf4b7f686e2938': '1.3.0', '0x41675c099f32341bf84bfc5382af534df5c7461a': '1.4.1', '0xff51a5898e281db6dfc7855790607438df2ca44b': '1.5.0',
 };
 /** The live Countersign guards and how each is asked whether it protects a Safe: isProtected() in version 1, level() in version 2. */
 export const COUNTERSIGN = '0x6107ade0c3179612f175a7c323131b4d1afe3a05';
@@ -45,6 +48,6 @@ export async function checkSafe(address) {
   const singleton = addr(slot0);
   return {
     address, ours, isProtected, version, threshold, owners: [...owners], ordinary, upgraded, sbt, modules: [...modules], singleton,
-    tested: TESTED[singleton.toLowerCase()] === version, guard: BigInt(guard) === 0n ? null : addr(guard), usdt: BigInt(usdt), okb: BigInt(okb),
+    tested: (TESTED[singleton.toLowerCase()] || QUIET[singleton.toLowerCase()]) === version, quiet: singleton.toLowerCase() in QUIET, guard: BigInt(guard) === 0n ? null : addr(guard), usdt: BigInt(usdt), okb: BigInt(okb),
   };
 }

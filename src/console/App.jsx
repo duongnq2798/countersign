@@ -12,7 +12,7 @@ import { short } from '../chain.js';
 import { Field } from '../guard.jsx';
 import { SIGNS, Slide } from '../parts.jsx';
 import * as A from './actions.js';
-import { Create, First, Ready, Setup, TurnOn, Unfinished, Waiting } from './Create.jsx';
+import { Create, First, PhoneKey, Ready, Setup, TurnOn, Unfinished, Waiting } from './Create.jsx';
 import { drafts } from './drafts.js';
 import { EXPLORER, USDT0, executed, howAllowed, learn, learnFrom, loadOne, loadPending, loadSafe, net, ownOne, readMany, readRefused, ruleHistory, safesOf, sbtHolders, settleAll, tokenAt } from './net.js';
 import { Fund } from './Fund.jsx';
@@ -33,7 +33,7 @@ function Start({ t, wallet, onWallet }) {
   return <section className="page start"><h1>{t.start.h}</h1>
     <div className="ways">
       <article><h2>{t.start.make}</h2><p>{t.start.makeD}</p><div className="acts"><Btn onClick={() => go('new')}>{t.start.makeGo}</Btn></div></article>
-      <article><h2>{t.start.have}</h2><p>{t.start.d}</p><form onSubmit={(e) => { e.preventDefault(); const a = v.trim(); isAddress(a, { strict: false }) ? go(getAddress(a.toLowerCase())) : setErr(t.start.bad); }}><label htmlFor="a">{t.start.label}</label><div className="field"><input id="a" value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!err} /><button>{t.start.open}</button></div>{err && <p className="oops" role="alert">{err}</p>}</form>
+      <article><h2>{t.start.have}</h2><p>{t.start.d}</p><form onSubmit={(e) => { e.preventDefault(); const a = v.trim(), [site, rest] = a.split('/app#/'); if (rest && site === location.origin) { location.hash = `/${rest}`; return; } isAddress(a, { strict: false }) ? go(getAddress(a.toLowerCase())) : setErr(t.start.bad); }}><label htmlFor="a">{t.start.label}</label><div className="field"><input id="a" value={v} onChange={(e) => { setV(e.target.value); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!err} /><button>{t.start.open}</button></div>{err && <p className="oops" role="alert">{err}</p>}</form>
         {!wallet && <div><Btn quiet onClick={onWallet}>{t.start.find}</Btn></div>}{mine?.length === 0 && <p className="fine">{t.start.none}</p>}{mine === undefined && <p className="fine">{t.err.service}</p>}</article>
     </div>
     <Unfinished t={t} list={waiting} />{mine?.length > 0 && <List h={t.start.yours} items={mine} />}{recent.length > 0 && <List h={t.start.recent} items={recent} />}
@@ -83,7 +83,7 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
   const past = real && real.tx.nonce < safe.nonce;
   // The end of an action keeps the order it was about on the screen, with its stamp, so nobody has to wonder which one it was.
   if (done) { const empty = !done.what.blocked && done.what.actions.every((a) => a.kind === 'cancel'), pays = done.what.actions.some((a) => a.kind === 'send'), end = done.no ? 'refused' : !done.ran ? '' : empty ? 'cancelled' : pays ? 'paid' : 'accepted', mayStill = !done.ran && !done.no && wallet && safe.owners.includes(wallet.address) && done.item.signatures.length < safe.threshold && !done.item.signatures.some((s) => s.owner === wallet.address);
-    return <section className="page done"><h1>{done.ran ? (empty ? t.tx.cancelled : pays ? t.tx.done : t.tx.changed) : done.no ? t.pay.refused : t.tx.recorded}</h1><p className="lead">{done.ran ? (empty ? t.tx.cancelledD : pays ? t.tx.doneD : t.tx.changedD) : done.no ? !empty && t.tx.refusedD : t.tx.recordedD}</p>
+    return <section className="page done"><h1>{done.ran ? (empty ? t.tx.cancelled : pays ? t.tx.done : t.tx.changed) : done.no ? t.pay.refused : t.tx.recorded}</h1><p className="lead">{done.ran ? (empty ? t.tx.cancelledD : pays ? t.tx.doneD : done.what.actions.some((a) => a.kind === 'admin') ? t.tx.askedD : t.tx.changedD) : done.no ? !empty && t.tx.refusedD : t.tx.recordedD}</p>
       <Order {...{ t, safe: done.safe, item: done.item, what: done.what, end }} rule={done.rule} stamp={done.no ? 'refused' : done.rule ? '' : 'approved'} />
       <div className="acts">{mayStill && <Btn onClick={() => setDone(null)}>{t.tx.signToo}</Btn>}<Btn second={mayStill} onClick={() => go(safe.address)}>{t.tx.back}</Btn>{done.no && !empty && <Btn second onClick={() => setDone(null)}>{t.tx.cancel}</Btn>}<a className="quiet" href={`${EXPLORER}tx/${done.hash}`} target="_blank" rel="noreferrer">{t.tx.view}</a></div></section>; }
   if (!real || past) return <section className="page"><h1>{item === 'down' ? t.tx.down : t.tx.gone}</h1>{item === 'down' && <p className="lead">{t.tx.downD}</p>}<div className="acts">{item === 'down' && <Btn onClick={() => { askAgain(); setItem(undefined); load(); }}>{t.retry}</Btn>}<Btn second={item === 'down'} onClick={() => go(safe.address)}>{t.tabs.pay}</Btn></div></section>;
@@ -91,16 +91,16 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
   const way = wallet && A.wayOf(safe, wallet.address), sign = async (chain) => { if (await task.run((st) => A.ownerSign(safe, real.tx, wallet, !real.listed, st, real.local ? real.signatures : [], chain), 'owner')) load(); };
   // Owners without an ordinary key that counts, who have not agreed yet.
   const keyless = Object.keys(safe.kinds).filter((o) => !real.signatures.some((s) => s.owner === o)).length, long = owner && real.local && real.signatures.some((s) => s.owner === wallet.address && readContract(s.signature));
-  const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); if (r.ran && what.actions.some((a) => a.kind === 'install')) go(safe.address, 'ready'); else setDone({ ...r, safe, item: real, what, rule: r.ran && !!runs && stamp !== 'approved' }); setTimeout(refresh, 4000); } refresh(); }; // asked twice: another X Layer server may be a few blocks behind
+  const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); if (r.ran && what.actions.some((a) => a.kind === 'install')) go(safe.address, 'ready'); else setDone({ item: real, ...r, safe, what, rule: r.ran && !!runs && stamp !== 'approved' }); setTimeout(refresh, 4000); } refresh(); }; // asked twice: another X Layer server may be a few blocks behind
   const approve = (signer) => finish((st) => A.approve(safe, real, signer, wallet, st));
   const useKey = (then) => (key.kind !== 'phrase' ? then({ by: 'phone', key }) : setAsk({ kind: 'phrase', then: (phrase) => then({ by: 'phone', key, phrase }) }));
-  const needs = safe.on && stamp !== 'approved' && !runs, rule = (a) => a.kind === 'budget' || a.kind === 'order', warn = what.actions.some((a) => isControl(a) && a.kind !== 'install' && !rule(a)), standing = what.actions.some((a) => rule(a) && !isStop(a));
+  const needs = safe.on && stamp !== 'approved' && !runs, rule = (a) => a.kind === 'budget' || a.kind === 'order', warn = what.actions.some((a) => isControl(a) && a.kind !== 'install' && a.kind !== 'admin' && !rule(a)), asks = what.actions.some((a) => a.kind === 'admin'), standing = what.actions.some((a) => rule(a) && !isStop(a));
   // Refusing is for good, so a cancellation has no such button: refusing it by mistake would lock its number.
   const canRefuse = needs && key && stamp !== 'refused' && !cancels;
   const later = !next && t.pay.later(real.tx.nonce - 1n), poor = ok && next && runs !== true && A.poor(safe, what), other = pend?.items.find((i) => i.hash === A.cancelHash(safe, real.tx.nonce));
   return <section className="page tx"><Order {...{ t, safe, item: real, what, stamp }} rule={safe.on && !!runs && stamp !== 'approved'} />
     {look && <p className="note">{t.sample.look}</p>}
-    {warn && ok && <p className="note strong">{t.warn}</p>}{standing && ok && !warn && <p className="note">{t.warnRule}</p>}
+    {warn && ok && <p className="note strong">{t.warn}</p>}{asks && ok && <p className="note strong">{t.warnAdmin}</p>}{standing && ok && !warn && <p className="note">{t.warnRule}</p>}
     {look ? null : ask ? <Unlock t={t} kind={ask.kind} busy={task.busy} onOk={ask.then} onCancel={() => setAsk(null)} /> : <>
       {ok && needs && <p>{stamp === 'refused' ? t.tx.refusedNow : missing > 0 ? t.tx.needOwners(missing) : later || t.tx.thenRuns}</p>}
       {ok && !needs && missing <= 0 && later && <p>{later}</p>}{poor ? <p className="note">{t.tx.poor}</p> : ok && !needs && missing <= 0 && next && runs === false && <p className="note">{t.tx.cannot}</p>}
@@ -184,7 +184,7 @@ function Rules({ t, safe, look, ...p }) {
 const PAGE = 8, V1 = '0x6107ADE0C3179612F175A7c323131B4d1afE3a05'; // our first version, which only our own test Safe used
 /** Everything a transaction did, in a few words: money first, then each other thing. */
 function titleOf(t, what) {
-  const name = (a) => (isStop(a) ? t.act.stop : a.kind === 'budget' ? `${t.act.budget(t.period[a.period])}: ${money(a.cap, tokenOf(a.token))}` : a.kind === 'order' ? t.act.order(a.runs, t.period[a.period]) : a.kind === 'allow' ? `${t.act.allow(a.unlimited)} ${short(a.spender)}` : a.kind === 'threshold' ? t.act.threshold(a.threshold) : a.kind === 'unknown' ? `${t.act.unknown} ${short(a.to)}` : a.kind === 'pull' ? `${t.act.pull}: ${money(a.amount, a.token)}` : t.act[a.kind] || t.hist.other);
+  const name = (a) => (isStop(a) ? t.act.stop : a.kind === 'budget' ? `${t.act.budget(t.period[a.period])}: ${money(a.cap, tokenOf(a.token))}` : a.kind === 'order' ? t.act.order(a.runs, t.period[a.period]) : a.kind === 'allow' ? `${t.act.allow(a.unlimited)} ${short(a.spender)}` : a.kind === 'threshold' ? t.act.threshold(a.threshold) : a.kind === 'unknown' ? `${t.act.unknown} ${short(a.to)}` : a.kind === 'admin' ? `${t.act.admin[a.name]}: ${short(a.contract)}` : a.kind === 'pull' ? `${t.act.pull}: ${money(a.amount, a.token)}` : t.act[a.kind] || t.hist.other);
   if (what.actions.some((a) => a.kind === 'setGuard' && a.guard === V1)) return t.act.install;
   const on = what.actions.some((a) => a.kind === 'install'), rest = what.actions.filter((a) => a.kind !== 'send' && a.kind !== 'install' && !(on && a.kind === 'keys')), parts = [...totals(what.actions), ...(on ? [t.act.install] : []), ...new Set(rest.map(name))];
   return !parts.length ? t.hist.other : parts.length > 3 ? `${parts.slice(0, 2).join(' + ')} + ${t.hist.others(parts.length - 2)}` : parts.join(' + ');
@@ -307,8 +307,8 @@ export default function App() {
   const valid = path[0] && isAddress(path[0], { strict: false });
   return <MotionConfig reducedMotion="user"><div className="app">
     <header><a className="logo" href="#/"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" /></svg>Countersign</a><div className="right">{!host && <button type="button" className="who" onClick={onWallet}>{wallet ? short(wallet.address) : t.wallet}</button>}</div></header>
-    <main>{framed === 'asking' ? <p className="load" aria-busy="true">…</p> : framed ? <section className="page"><h1>{t.framed}</h1><div className="acts"><a className="go" href={location.href} target="_blank" rel="noreferrer">{t.framedGo}</a></div></section> : !net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <Net at={path.join('/')} t={t}><SafePage key={path[0]} {...{ t, wallet, onWallet, host }} path={path} /></Net> : path[0] === 'new' ? <Create key={path[1] || ''} at={path[1]} {...{ t, wallet, onWallet }} /> : <Start {...{ t, wallet, onWallet }} />}</main>
-    <footer><p>{t.footer}</p><nav aria-label={t.about}><a href="/" target={host || path[0] === 'new' || path[1] === 'setup' ? '_blank' : undefined} rel="noreferrer">{t.site}</a><a href={MODEL} target="_blank" rel="noreferrer">{t.model}</a><Icons /></nav></footer>
+    <main>{framed === 'asking' ? <p className="load" aria-busy="true">…</p> : framed ? <section className="page"><h1>{t.framed}</h1><div className="acts"><a className="go" href={location.href} target="_blank" rel="noreferrer">{t.framedGo}</a></div></section> : !net.core ? <section className="page"><h1>{t.closed}</h1></section> : valid ? <Net at={path.join('/')} t={t}><SafePage key={path[0]} {...{ t, wallet, onWallet, host }} path={path} /></Net> : path[0] === 'new' ? <Create key={`${path[1] || ''}/${path[2] || ''}`} at={path[1]} found={path[2]} {...{ t, wallet, onWallet }} /> : path[0] === 'phone' && isAddress(path[1] || '', { strict: false }) ? <PhoneKey key={path[1]} {...{ t, wallet }} safe={getAddress(path[1])} a1={path[2]} /> : <Start {...{ t, wallet, onWallet }} />}</main>
+    <footer><p>{t.footer}</p><nav aria-label={t.about}><a href="/" target={host || path[0] === 'new' || path[0] === 'phone' || path[1] === 'setup' ? '_blank' : undefined} rel="noreferrer">{t.site}</a><a href={MODEL} target="_blank" rel="noreferrer">{t.model}</a><Icons /></nav></footer>
     <Wallets {...{ t, list: pick, wallet, trying, error: werr }} at={box} onPick={choose} onClose={() => { setPick(null); setTrying(''); }} />
     <dialog ref={ask} onClose={() => setLeave('')}><h2>{t.setup.leave.h}</h2><p>{t.setup.leave.d}</p><div className="acts"><Btn onClick={() => setLeave('')}>{t.setup.leave.stay}</Btn><Btn quiet onClick={() => { const to = leave; hold.why = ''; setLeave(''); location.hash = to.slice(1); }}>{t.setup.leave.go}</Btn></div></dialog>
   </div></MotionConfig>;

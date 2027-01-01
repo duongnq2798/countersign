@@ -13,7 +13,7 @@ import { safeTxHash } from '../core/safe-tx.js';
 
 /** Two public nodes run by OKX, asked in turn when one is silent or overloaded. The same signed transaction may reach both: it has one number, so it runs once. */
 const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'], pause = (ms) => new Promise((r) => setTimeout(r, ms));
-export const LIMITS = { hour: 80, day: 400, visitor: 6, visitorAll: 40, gasPrice: 500_000_000n, reserve: 300_000_000_000_000n };
+export const LIMITS = { hour: 240, day: 600, visitor: 6, visitorAll: 40, gasPrice: 500_000_000n, reserve: 300_000_000_000_000n };
 const GAS = { open: 2_500_000n, steal: 250_000n, pay: 500_000n };
 /** A refusal the visitor should see. `why` is a word the page translates. */
 class No extends Error { constructor(why, status = 400) { super(why); this.why = why; this.status = status; } }

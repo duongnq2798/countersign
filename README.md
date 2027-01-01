@@ -28,13 +28,15 @@ A **Safe** is a shared wallet. Several people own it, and a payment needs, for e
 
 Countersign adds one step. The owners sign as they always did. Then the payment also needs a **countersignature**: a post-quantum signature over exactly this payment, made by a key that is not one of the owners' keys. Without it, X Layer refuses.
 
-One person, the **approver**, keeps that key on a device that holds no owner wallet. Malware on the owners' laptops does not reach it.
+One person, the **approver**, keeps that key on another device, such as a phone with no wallet on it. The app shows a code, the phone scans it and makes the key itself. Malware on the owners' laptops does not reach it.
 
 You can create a Safe with Countersign already on, in one transaction. Or add it to the Safe you have: same address, same owners, same money.
 
 ## The problem
 
 A project keeps its treasury in a Safe that needs two of three signatures. Malware reaches two laptops. The thief now has two keys, and two keys are all the Safe asks for. Minutes later it is empty, and every signature on the theft is genuine.
+
+This happens. In June 2026, malware on one computer took enough keys to control two Safes, one that needed 3 of 6 signatures and one that needed 3 of 5. The reported loss was about $36 million ([analysis by Halborn](https://www.halborn.com/blog/post/explained-the-humanity-protocol-hack-june-2026)). A required key on a different device is what those Safes did not have.
 
 A quantum computer would reach the same result by another road. All owner keys use the same kind of mathematics, so a machine that can work out one of them can work out all of them. Two of three or five of seven makes little difference.
 
@@ -72,6 +74,15 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
 | **Check our claims** | `npm ci && npm run verify`: 53 checks against mainnet in under a minute. No key, nothing is sent | Node.js |
 
+## For reviewers
+
+| Criterion | What to look at |
+|---|---|
+| **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). Safe's own factories had made 2,417 Safes on X Layer by 1 January 2027, 184 of them in the 30 days before. In a random sample of 120, 45% need two or more signatures |
+| **Users and activity** | `npm run ledger` counts from the chain and keeps other teams' Safes, demo runs and our own apart. The newest count is in [Live on X Layer mainnet](#live-on-x-layer-mainnet) |
+| **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
+| **Complete and usable** | [Create a Safe](https://countersignpq.com/app#/new) and pay from it, or [rob one](https://countersignpq.com/live) in half a minute without a wallet. [What was tested](docs/QA_REPORT.md) |
+
 ## What you get
 
 | | What it does | Why it matters |
@@ -81,6 +92,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Regular payments** | Approve a supplier budget or a payroll once. The owners repeat it each day, week or month | The approver is not needed for every salary |
 | **Plain words** | Each payment is decoded on your device. What cannot be fully explained cannot be approved | You see what a payment does, even if Safe's service or a link says something else |
 | **More than payments** | Signed messages need both kinds of key. On Safe 1.5.0 modules are blocked too | These are two other ways to move money out of a Safe |
+| **A key that is born on the phone** | Scan a code while creating the Safe. The phone makes its own key and keeps it. Seven words on both screens prove it is the right one | The computer with the owner's wallet never sees the approval key |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
 | **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
 | **A history you can check** | How each payment was allowed, read from its receipt | No need to trust our records |
@@ -140,6 +152,8 @@ From our own test Safes:
 | [Approved with ML-DSA-65 and **paid**](https://www.oklink.com/x-layer/tx/0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630) | 0.00000335 |
 | [Approved with the paper key and **paid**](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2) | 0.00000697 |
 | [A new Safe, **protected from its first block**](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad) | 0.00002284 |
+
+The explorer says it too: on both approved payments it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
 [All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 1 January 2027 the contract protected 12 Safes: 9 opened in the public demo and 3 of our own, with 12 post-quantum approvals. `npm run ledger` counts again, from the chain, and lists other teams' Safes separately.
 

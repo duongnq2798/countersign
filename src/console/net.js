@@ -1,6 +1,6 @@
 // The apps' only contact with the outside: X Layer, and Safe's transaction service. Both servers are
 // treated as untrusted: whatever they say is recomputed or re-checked by core/ before anyone sees it.
-import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, zeroAddress } from 'viem';
+import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, getAddress, parseAbi, toHex, zeroAddress } from 'viem';
 import live from './addresses.json';
 import { NetworkError } from '../chain.js';
 import * as C from '../../core/countersign.js';
@@ -8,7 +8,7 @@ import { purseBalance, sendFromPurse } from './purse.js';
 import { forget, unlisted } from './unlisted.js';
 import { EOA_POLICY, IMPLEMENTATION_SLOT, PQ_SBT, domainAbi, eoaPolicyAbi, expired, pqSbtAbi, saysOkx } from '../../core/okx.js';
 import { TOKENS, unlistedToken } from '../../core/tokens.js';
-import { describe, tokenCalls } from '../../core/decode.js';
+import { adminCalls, describe, tokenCalls } from '../../core/decode.js';
 import { askAgainFor, serviceFetch } from './service.js';
 import { SAMPLE } from './sample.js';
 import { SERVICE, ServiceDown, byHash, checkRecord, nextFree, pending } from '../../core/safe-service.js';
@@ -66,9 +66,24 @@ export async function loadPolicy(address) {
   if (!policies.has(address)) { const p = C.readPolicy(net.core, address, await rpc('eth_getCode', [address, 'latest'])); if (!p) return null; policies.set(address, p); }
   return policies.get(address);
 }
+export const blockNow = async () => Number(BigInt(await rpc('eth_blockNumber')));
+/**
+ * The newest key set published for this Safe since block `from`. Anyone can publish one, so the person compares the check words.
+ * @param onEmpty called with the block to go on from, so that a long search is not done twice
+ */
+export async function keysPublished(safe, from, onEmpty = () => {}) {
+  const head = await blockNow(), topics = encodeEventTopics({ abi: C.abi, eventName: 'Enrolled', args: { safe } });
+  let last;
+  for (let at = from; at <= head; at += 500) { // X Layer's nodes answer for 100 blocks at a time, and make one each second
+    const parts = await Promise.all([0, 100, 200, 300, 400].filter((k) => at + k <= head).map((k) => rpc('eth_getLogs', [{ address: net.core, topics, fromBlock: toHex(at + k), toBlock: toHex(Math.min(at + k + 99, head)) }])));
+    last = parts.flat().at(-1) || last;
+    if (!last) onEmpty(Math.max(from, Math.min(at + 500, head - 20))); // the other node may be a few blocks behind
+  }
+  return last ? getAddress(`0x${last.topics[2].slice(-40)}`) : '';
+}
 /** Tokens that are not on our list, as the chain describes them. Kept while the page is open. */
 export const book = new Map();
-const erc20 = parseAbi(['function decimals() view returns (uint8)', 'function symbol() view returns (string)', 'function totalSupply() view returns (uint256)', 'function supportsInterface(bytes4) view returns (bool)']);
+const erc20 = parseAbi(['function decimals() view returns (uint8)', 'function symbol() view returns (string)', 'function totalSupply() view returns (uint256)', 'function supportsInterface(bytes4) view returns (bool)', 'function allowance(address,address) view returns (uint256)']);
 /** Asks the chain about tokens nobody has looked up yet. One that does not answer like a token stays unknown, and a payment in it stays blocked. */
 export async function learn(addresses) {
   const ask = [...new Set(addresses.map((x) => getAddress(x)))].filter((x) => !TOKENS[x] && !book.has(x) && x !== zeroAddress).slice(0, 40);
@@ -78,8 +93,24 @@ export async function learn(addresses) {
   ask.forEach((x, i) => { const [decimals, symbol, supply, nft] = r.slice(4 * i, 4 * i + 4), tok = nft === true ? null : unlistedToken(x, symbol, decimals, supply); if (tok) book.set(x, tok); });
 }
 export const tokenAt = (a) => TOKENS[getAddress(a)] || book.get(getAddress(a)) || null;
-/** Tokens in payments, and in the regular payments a transaction would allow. */
-export const learnFrom = async (safe, items) => learn(items.filter((i) => i.tx).flatMap(({ tx }) => [...tokenCalls(tx), ...describe(tx, { safe, extra: C.namer(net.core, net.handler) }).actions.flatMap((a) => (a.kind === 'budget' ? [a.token] : a.kind === 'order' ? tokenCalls(a.call) : []))])).catch(() => {});
+/** Addresses that hold a contract (true), or held none when last asked (the time). An account that only borrows code is not one. */
+const coded = new Map();
+/** Safe and token contract: true when the Safe lets that contract spend none of the tokens known here. */
+const idle = new Map();
+async function learnContracts(safe, items) {
+  const all = [...new Set(items.filter((i) => i.tx).flatMap((i) => adminCalls(i.tx)))], ask = all.filter((x) => coded.get(x) !== true && !(Date.now() - coded.get(x) < 60_000)).slice(0, 60), money = [...Object.keys(TOKENS), ...book.keys()];
+  for (let k = 0; k < ask.length; k += 6) await Promise.all(ask.slice(k, k + 6).map(async (x) => { const code = await rpc('eth_getCode', [x, 'latest']); coded.set(x, (code !== '0x' && !code.startsWith('0xef0100')) || Date.now()); }));
+  // Asked every time: what a Safe lets others spend can change.
+  for (const x of all.filter(tokenAt).slice(0, 10)) { const r = await readMany(money.map((m) => [erc20, m, 'allowance', [safe, x]])).catch(() => []); idle.set(`${safe}/${x}`, r.length > 0 && r.every((v, i) => v === 0n || (v === null && !TOKENS[money[i]]))); }
+}
+/** For core/decode.js: where an administration call may go. Not to anything that has a part in the Safe's own control. */
+export function mayAdmin(safe) {
+  const own = new Set([net.core, net.handler, safe.guard, safe.handler, safe.policy?.address, ...(safe.modules || []), ...(safe.owners || [])].filter(Boolean).map((x) => getAddress(x)));
+  return { contracts: (x) => coded.get(x) === true && !own.has(x), idle: (x) => idle.get(`${safe.address}/${x}`) === true };
+}
+/** Tokens in payments and in the regular payments a transaction would allow, and the contracts it would administer. */
+export const learnFrom = (safe, items) => learnTokens(safe, items).then(() => learnContracts(safe, items)).catch(() => {});
+const learnTokens = async (safe, items) => learn(items.filter((i) => i.tx).flatMap(({ tx }) => [...tokenCalls(tx), ...describe(tx, { safe, extra: C.namer(net.core, net.handler) }).actions.flatMap((a) => (a.kind === 'budget' ? [a.token] : a.kind === 'order' ? tokenCalls(a.call) : []))])).catch(() => {});
 
 /** Everything the screens show about a Safe. Null when the address is not a Safe. */
 export async function loadSafe(address) {

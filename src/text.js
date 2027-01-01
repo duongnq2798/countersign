@@ -67,8 +67,9 @@ export const text = glue({
     why: {
       modules: 'This Safe has a module, an add-on that can move money without owner signatures or a countersignature. Remove it first.',
       guard: 'This Safe already has a guard, an add-on that checks each payment. A Safe can only have one.',
-      version: 'We tested one exact build each of Safe 1.3.0, 1.4.1 and 1.5.0. This Safe runs a different build, even if the version number is the same.',
+      version: 'We tested every official build of Safe 1.3.0, 1.4.1 and 1.5.0 on X Layer. This Safe runs a different build, even if the version number is the same.',
     },
+    quiet: 'Safe’s own service does not list what this build of Safe does. Payments then travel by link, and the history here stays empty. The protection is the same.',
     soon: 'After setup, app logins and off-chain orders signed by this Safe stop working in the usual way.',
   },
   proof: {

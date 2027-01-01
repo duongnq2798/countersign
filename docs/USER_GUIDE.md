@@ -29,7 +29,19 @@ A payment needs both kinds. The 24 words belong to this app only. They are not t
 4. Choose a passphrase of at least 12 characters. It locks the approval key on this device. Press **Finish**.
 5. Check everything, then press **Sign and create**. Your wallet signs once and sends one transaction. X Layer's fee is about 0.00002 OKB.
 
-**Do not close the page before step 4 is done:** until the key is locked, it exists only there. After that your progress is kept on this device, and you can finish later. The Safe's address is shown before it exists. Do not send money to it until it is created.
+**Better: keep the approval key on a phone.** On a computer, press **Make the key on a phone** in step 3 instead.
+
+1. Press **Send 0.0002 OKB**. It lets the phone pay X Layer's fees for about 50 approvals. The phone needs no wallet.
+2. Scan the code with the phone's camera. On the phone, write the 24 words on paper and choose the passphrase.
+3. Both screens now show seven words. Compare all seven. If they are the same, press **All seven are the same** on the computer, then **Sign and create**.
+
+The computer never sees the approval key. The code holds the new Safe's address and the key to that small amount for fees, and nothing that could move the Safe's money.
+
+Keep the phone's page open until it says **The Safe is protected**. If it says that the Safe uses another key, do not put money in.
+
+On iPhone, Safari can delete a page's keys after 7 days without a visit. The phone's page offers **Copy link** for this: add the page to your Home Screen, open it from there and paste the link under **I have a Safe**.
+
+**Do not close a page before its key is locked with the passphrase:** until then the key exists only there. After that your progress is kept on that device, and you can finish later. The Safe's address is shown before it exists. Do not send money to it until it is created.
 
 ## Protect a Safe you already have
 
@@ -50,6 +62,8 @@ A new Safe shows **Put money in** on its page. Later you find it under **New pay
 4. Read what the payment does. Then **slide to approve** and give your passphrase.
 
 "Paid" appears when X Layer has carried it out. **History** shows every payment and how it was approved.
+
+The app also explains common requests to a contract your Safe runs, such as a new owner, a role, a pause or new code. It can read the request, not what the contract will do with it. Approve one only if you know the contract and every address shown. What the app cannot explain, it does not let you approve.
 
 If you do not recognise a payment, press **Refuse** on the device that holds the approval key. After that only the 24 words can approve it. Then press **Cancel this payment**, so that later payments do not wait behind it.
 

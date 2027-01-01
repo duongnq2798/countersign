@@ -56,6 +56,12 @@ await Promise.all([[1, 1], [2, 2], [3, 2], [10, 7]].map(async ([count, threshold
     const stranger = person(), other = s.open({ signature: await s.sign([stranger], s.tx) }), swapped = N.setupTx({ core: CORE, handler: HANDLER, safe: s.safe, policy: s.policy.address, owners: [s.owners[0], stranger.address], threshold: 1 });
     const [a] = await play([other]), [b] = await play([s.open({ tx: swapped, signature: await s.sign(first, s.tx) })]), [c, d, e, f, g] = await play([N.createCall(s.owners[0], s.salt), open, s.open({ made: true, signature: await s.sign(first, s.tx) }), { to: s.safe, data: view('getOwners') }, { to: CORE, data: C.encode('level', [s.safe]) }]);
     is('a stranger’s signature cannot open it', !a.ok); is('someone who sees the transaction cannot change the owners in it', !b.ok); is('when a stranger creates the empty Safe first, the full opening is refused', c.ok && !d.ok); is('and going on without the creation gives the same owners and protection', e.ok && read(['getOwners', f]).length === 3 && BigInt(g.ret) === 2n, why(e.ret));
+    // Keys made on a phone: it publishes them before the Safe exists, and the computer then opens the Safe without that call.
+    const short = s.open({ enroll: '0x', signature: await s.sign(first, s.tx) }), early = { to: CORE, data: s.enroll }, other2 = await make(1, 1), foreign = C.makePolicy(CORE, { safe: s.safe, threshold: 1, phones: [{ publicKey: other2.phone.publicKey }], paper: other2.paper.publicKey }), fd = C.enrollDigest(CORE, foreign);
+    const theirs = { to: CORE, data: C.enrollCall(foreign, other2.paper.sign(fd), { [other2.phone.publicKey]: other2.phone.sign(fd) }) };
+    const [h] = await play([short]), [i, j, l, m, o] = await play([early, theirs, short, { to: CORE, data: C.encode('state', [s.safe]) }, { to: CORE, data: C.encode('execute', [s.safe, hash, proof, C.execCall(pay, sigs)]) }], { [s.safe]: { balance: '0x64' } });
+    is('with keys from a phone that are not published yet, nothing opens', !h.ok); is('with published ones it opens in one transaction', i.ok && l.ok, why(l.ret));
+    is('keys a stranger published for the same address later change nothing', j.ok && m.ret.slice(26, 66) === s.policy.address.slice(2).toLowerCase()); is('and the phone’s key then pays', o.ok, why(o.ret));
   }
 }));
 const A = person().address, B = person().address;

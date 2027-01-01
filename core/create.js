@@ -39,7 +39,7 @@ export function setupTx({ core, handler, safe, policy, owners, threshold }) {
   return plainTx({ ...C.batch([...join, ...C.installCalls(core, handler, safe, policy, VERSION)]), nonce: 0n });
 }
 /**
- * @param enroll the call that publishes the approval keys  @param signature the first owner's, over setupTx
+ * @param enroll the call that publishes the approval keys, or '0x' when they are on X Layer already  @param signature the first owner's, over setupTx
  * @param made true when somebody already created the empty Safe at this address. That changes nothing about it, so the rest just follows.
  */
-export const openCall = ({ core, first, salt, safe, enroll, tx, signature, made = false }) => ({ to: MULTICALL, data: enc('aggregate3', [[...(made ? [] : [createCall(first, salt)]), { to: core, data: enroll }, { to: safe, data: C.execCall(tx, signature) }].map((c) => ({ target: c.to, allowFailure: false, callData: c.data }))]) });
+export const openCall = ({ core, first, salt, safe, enroll, tx, signature, made = false }) => ({ to: MULTICALL, data: enc('aggregate3', [[...(made ? [] : [createCall(first, salt)]), ...(enroll === '0x' ? [] : [{ to: core, data: enroll }]), { to: safe, data: C.execCall(tx, signature) }].map((c) => ({ target: c.to, allowFailure: false, callData: c.data }))]) });
