@@ -103,6 +103,12 @@ export function readExec(data, nonce) {
     return { tx: parseTx({ to, value, data: body, operation, safeTxGas, baseGas, gasPrice, gasToken, refundReceiver, nonce }), signatures: unpackSignatures(s).map((signature) => ({ signature })) };
   } catch { return null; }
 }
+/** The same for a call that was sent: to the Safe itself, or through Countersign's `execute`. */
+export function readSent(data, nonce) {
+  let inner = null;
+  try { const d = decodeFunctionData({ abi, data }); if (d.functionName === 'execute') inner = d.args[3]; } catch { /* it went to the Safe */ }
+  return readExec(inner || data, nonce);
+}
 export const batch = (calls) => (calls.length === 1 ? { to: calls[0].to, value: calls[0].value || 0n, data: calls[0].data || '0x', operation: calls[0].operation || 0 } : {
   to: MULTISEND, value: 0n, operation: 1, data: safeCall('multiSend', [concat(calls.map(({ to, value = 0n, data = '0x' }) => concat(['0x00', to, pad(toHex(value)), pad(toHex(size(data))), data])))]),
 });

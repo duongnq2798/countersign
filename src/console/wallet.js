@@ -4,14 +4,16 @@ import { privateKeyToAccount } from 'viem/accounts';
 import SafeAppsSDK from '@safe-global/safe-apps-sdk';
 import { net, rpc } from './net.js';
 
+/** The wallet used last, by the name it gives itself (rdns). Only that name is kept. PAGE: the one a wallet app's own browser puts on the page. */
+const USED = 'countersign/wallet', PAGE = 'window.ethereum';
 const found = new Map();
 if (typeof window !== 'undefined') {
-  window.addEventListener('eip6963:announceProvider', (e) => { const { uuid, name, icon } = e.detail.info, at = String(icon || '').trim(); found.set(uuid, { name, icon: /^data:image\//i.test(at) ? at : null, provider: e.detail.provider }); }); // some wallets send the picture with a line break in front
+  window.addEventListener('eip6963:announceProvider', (e) => { const { uuid, name, icon, rdns } = e.detail.info, at = String(icon || '').trim(); found.set(uuid, { name, rdns, icon: /^data:image\//i.test(at) ? at : null, provider: e.detail.provider }); }); // some wallets send the picture with a line break in front
   window.dispatchEvent(new Event('eip6963:requestProvider'));
 }
 export function wallets() {
   const list = [...found.values()];
-  if (!list.length && window.ethereum) list.push({ name: 'Browser wallet', provider: window.ethereum });
+  if (!list.length && window.ethereum) list.push({ name: 'Browser wallet', rdns: PAGE, provider: window.ethereum });
   for (const [i, o] of (net.dev?.owners || []).entries()) list.push({ name: `Test owner ${i + 1}`, dev: o });
   return list;
 }
@@ -21,10 +23,32 @@ const json = (d) => JSON.stringify({ ...d, types: { EIP712Domain: [d.domain.name
 export async function connect(w) {
   if (w.dev?.upgraded) return { name: w.name, address: w.dev.address, signTyped: (d) => rpc('dev_okxSign', [hashTypedData(d)]), send: (to, data) => rpc('eth_sendTransaction', [{ from: w.dev.address, to, data }]) };
   if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: (to, data, value) => { if (value === undefined) throw new Error('needs wallet'); return rpc('eth_sendTransaction', [{ from: a.address, to, data, value }]); } }; } // test owners only put money in
-  const ask = (method, params) => w.provider.request({ method, params });
-  const [a] = await ask('eth_requestAccounts');
+  const [a] = await w.provider.request({ method: 'eth_requestAccounts' });
   if (!isAddress(a || '', { strict: false })) throw new Error('no account');
-  const address = getAddress(a);
+  try { if (w.rdns) localStorage.setItem(USED, w.rdns); } catch { /* private window */ }
+  return walletAt(w, getAddress(a));
+}
+/**
+ * The wallet used last time, asked with eth_accounts, which opens no window: it answers with an account only when this site is still
+ * allowed and the wallet is unlocked. Wallets announce themselves at their own pace, so it listens for a few seconds.
+ * @returns a function that stops it
+ */
+export function recall(onFound) {
+  let name = null, over = false, asked = null;
+  try { name = localStorage.getItem(USED); } catch { /* private window */ }
+  const look = async () => {
+    const w = !over && name && wallets().find((x) => x.rdns === name);
+    if (!w || asked === w.provider) return;
+    asked = w.provider;
+    const [a] = await Promise.resolve().then(() => w.provider.request({ method: 'eth_accounts' })).then((l) => l || [], () => []);
+    if (!over && isAddress(a || '', { strict: false })) { stop(); onFound(walletAt(w, getAddress(a))); }
+  };
+  const stop = () => { over = true; window.removeEventListener('eip6963:announceProvider', look); clearTimeout(end); }, end = setTimeout(() => stop(), 5000);
+  window.addEventListener('eip6963:announceProvider', look); look();
+  return stop;
+}
+function walletAt(w, address) {
+  const ask = (method, params) => w.provider.request({ method, params });
   const ready = async () => {
     if ((await ask('eth_chainId')).toLowerCase() === CHAIN) return;
     try { await ask('wallet_switchEthereumChain', [{ chainId: CHAIN }]); } catch (e) {

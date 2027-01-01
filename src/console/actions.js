@@ -2,14 +2,16 @@
 import { hashTypedData, toHex, zeroAddress, zeroHash } from 'viem';
 import * as C from '../../core/countersign.js';
 import * as N from '../../core/create.js';
-import { describe } from '../../core/decode.js';
+import { describe, isStop } from '../../core/decode.js';
+import { judgePayee, pastPayees, toConfirm } from '../../core/payees.js';
 import { readPayments } from '../../core/payments.js';
 import { readAnswer, toOwnerSignature, toProofPart } from '../../core/okx.js';
 import { approvedSignature, contractClaims, ownerSignatures, packSignatures, plainTx, readContract, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, freeNumber, blockNow, loadOne, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
+import { checkRecord } from '../../core/safe-service.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, executed, freeNumber, blockNow, howAllowed, learnFrom, loadOne, loadPending, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, ranAt, readMany, rpc, settleAll, settled, tokenAt } from './net.js';
 import { remember } from './unlisted.js';
 import { newPurse, purseAddress } from './purse.js';
-import { job, signWith } from './vault.js';
+import { job, keyFor, signWith } from './vault.js';
 
 export { balanceIn, freeNumber, readPayments };
 
@@ -17,8 +19,55 @@ const DAY = 86400;
 const inner = (safe) => (t) => describe({ ...t, gasPrice: 0n }, { safe, tokens: book });
 /** What a transaction really does, worked out on this device. */
 export const explain = (safe, tx) => describe(tx, { safe: safe.address, tokens: book, ...mayAdmin(safe), extra: C.namer(net.core, net.handler, inner(safe.address)) });
+/** Can this be approved at all? Not when any part of it, or of a standing list inside it, is not understood. */
+export const usable = (what) => !what.blocked && !what.actions.some((a) => (a.kind === 'order' && !isStop(a) && (!a.inner || a.inner.blocked)) || (a.kind === 'budget' && !isStop(a) && a.token !== zeroAddress && !tokenAt(a.token)));
 export const enough = (safe, item) => item.signatures.length >= safe.threshold;
 export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
+
+/** Everyone this transaction would pay, now or by a rule it sets. */
+export const paidBy = ({ actions }) => actions.flatMap((a) => (a.kind === 'send' || (a.kind === 'budget' && !isStop(a)) ? [a.to] : a.kind === 'order' && !isStop(a) && a.inner ? paidBy(a.inner) : []));
+/** What a receipt said about a transaction does not change, so it is read once while the page is open. */
+const proved = new Map(), days = new Map();
+/**
+ * Was this payee paid before? Null when nobody is paid. `unread`: it could not be found out, which is never the same as new.
+ * @returns { one, unread } or { one, list: [{ to, kind, times, least, at, checked, alike }] }, see core/payees.js
+ */
+export async function whoIs(safe, what) {
+  const tos = what.blocked ? [] : [...new Set(paidBy(what))], one = tos.length === 1;
+  if (!tos.length) return null;
+  try {
+    const page = safe.nonce ? await executed(safe) : { results: [], more: false }, list = [];
+    for (const raw of page.results) { const r = await checkRecord(safe.address, raw, []).catch(() => null); if (r?.chain && r.tx.nonce < safe.nonce) list.push(r); }
+    await learnFrom(safe.address, list);
+    const past = pastPayees(list.map((r) => { const w = explain(safe, r.tx); return { nonce: r.tx.nonce, chain: r.chain, clear: !w.blocked || w.blocked === 'gas', to: w.actions.filter((a) => a.kind === 'send' && a.amount > 0n).map((a) => a.to) }; }), { nonce: safe.nonce, more: page.more, modules: safe.modules.length > 0 });
+    const ask = toConfirm(tos, past).filter((c) => !proved.has(c)), of = new Map(list.map((r) => [r.chain, r.hash]));
+    const says = new Map(proved);
+    for (let k = 0; k < ask.length; k += 3) await Promise.all(ask.slice(k, k + 3).map(async (c) => { const ok = !!await howAllowed(safe, of.get(c), c); says.set(c, ok); if (ok) proved.set(c, ok); }));
+    const out = tos.map((to) => ({ to, ...judgePayee(to, past, says) }));
+    if (one && out[0].last) { if (!days.has(out[0].last)) days.set(out[0].last, await ranAt(safe, out[0].last)); out[0].at = days.get(out[0].last); }
+    return { one, list: out };
+  } catch { return { one, unread: true }; }
+}
+/** Of these waiting payments, those that need the approval of whoever holds the key, and can get it. */
+export async function forMe(safe, items) {
+  if (!safe.on || !items.length) return [];
+  const words = await readMany(items.map((i) => [C.abi, net.core, 'decision', [safe.address, i.hash]])), out = [];
+  for (const [k, i] of items.entries()) {
+    const d = words[k] === null ? null : C.readDecision(words[k], safe.now);
+    if (!d || d.approved || d.refusedByPhone || d.refusedByPaper || !usable(explain(safe, i.tx))) continue;
+    if (await canRunNow(safe, i)) continue; // inside a rule that was approved earlier
+    out.push(i.hash);
+  }
+  return out;
+}
+/** For the screen a key holder opens on: the Safe, what waits in it, and what of that is for this device. Null when its key does not count there. */
+export async function deskOf(address, fresh) {
+  const safe = await loadSafe(address);
+  if (!safe?.on || !keyFor(safe.address, safe.policy)) return null;
+  // Whoever opens the app should not look at an empty page because Safe's service is slow. The next answer fills it in.
+  const pend = await Promise.race([loadPending(safe, fresh), new Promise((r) => setTimeout(r, 4000, { items: [], down: true }))]);
+  return { safe, down: pend.down, items: pend.items, mine: await forMe(safe, pend.items) };
+}
 
 /** Asks an OKX post-quantum account for its signature over typed data, and checks it here. The wallet shows its own confirmation. */
 async function askOkx(wallet, typed) {

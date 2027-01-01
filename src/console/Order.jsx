@@ -4,10 +4,11 @@ import { motion } from 'motion/react';
 import { WORDS } from '../../core/paper.js';
 import { isControl, isStop } from '../../core/decode.js';
 import * as C from '../../core/countersign.js';
+import { differences } from '../../core/payees.js';
 import { short } from '../chain.js';
 import { Field } from '../guard.jsx';
 import { Cross, Sign } from '../parts.jsx';
-import { dayName, digits, linesOf, money, nameOf, sums, tokenOf } from './ui.jsx';
+import { dayIn, dayName, digits, linesOf, money, nameOf, sums, tokenOf } from './ui.jsx';
 
 const same = (a, b) => JSON.stringify(a, (_, v) => (typeof v === 'bigint' ? String(v) : v)) === JSON.stringify(b, (_, v) => (typeof v === 'bigint' ? String(v) : v));
 export const CheckWords = ({ policy }) => <ol className="seven" translate="no">{C.fingerprint(policy, WORDS).map((w, i) => <li key={i}>{w}</li>)}</ol>;
@@ -21,10 +22,22 @@ function Admin({ t, a, safe }) {
     {a.token && <strong>{money(a.amount, a.token)}</strong>}{at(a.name === 'transferOwnership' ? w.owner : /admin$/i.test(a.name) ? w.admin : a.name === 'mint' ? w.mint : w.account, a.account)}<Unlisted {...{ t }} token={a.token} />
     <span>{w.fn}</span><code>{a.signature}</code></li>;
 }
+/** An address whose differing characters are marked. A screen reader hears the whole address. */
+const Marked = ({ a, b }) => <code>{differences(a, b).map((x, i) => (x.diff ? <mark key={i}>{x.text}</mark> : x.text))}</code>;
+/** Was the payee paid before? `who` is what actions.js found: null while it is looked up. */
+export function Who({ t, who, safe }) {
+  const w = t.who, list = who?.list || [], one = list.length === 1 ? list[0] : null, n = list.filter((x) => x.kind !== 'before').length, m = list.length;
+  const line = !who ? w.look : who.unread || list.some((x) => x.kind === 'unknown') ? (one || who.one ? w.unknown : w.manyUnknown)
+    : one ? (one.kind === 'before' ? w.before(one.times, one.least, dayIn(one.at)) : one.kind === 'first' ? w.first : w.absent(one.checked))
+      : !n ? w.manyOld(m) : list.some((x) => x.kind === 'absent') ? w.manyAbsent(n, m, list.find((x) => x.kind === 'absent').checked) : w.manyNew(n, m);
+  return <div className="po-who" data-clear role="status"><p>{line}</p>{one && safe.owners.includes(one.to) && <p>{w.owner}</p>}
+    {list.flatMap((x) => x.alike.map((a) => <div key={x.to + a} className="alike"><p>{w.alike}</p><span>{w.now}</span><Marked a={x.to} b={a} /><span>{w.was}</span><Marked a={a} b={x.to} /></div>))}</div>;
+}
 /** Every step of a transaction, in its own words. What changes who controls the Safe is marked. */
-export function Actions({ t, list, safe }) {
+export function Actions({ t, list, safe, past, who }) {
   const sends = list.filter((a) => a.kind === 'send'), firstInstall = list.findIndex((a) => a.kind === 'install');
   let need = BigInt(safe.threshold), of = safe.owners.length;
+  const fresh = (to) => { const x = who?.list?.length > 1 && who.list.find((y) => y.to === to); return x && (x.kind === 'first' ? t.who.isNew : x.kind === 'absent' ? t.who.isAbsent : ''); };
   return <ul className="actions">{list.map((a, i) => {
     const was = [need, of];
     if (a.kind === 'addOwner') of++; if (a.kind === 'removeOwner') of--; if (a.threshold !== undefined) need = a.threshold;
@@ -33,39 +46,42 @@ export function Actions({ t, list, safe }) {
     if (a.kind === 'keys') return <li key={i} className="ctl"><b>{t.act.keys}</b><code>{a.policy}</code><CheckWords policy={a.policy} /><span>{t.act.keysD}</span></li>;
     if (a.kind === 'swapOwner') return <li key={i} className="ctl"><b>{t.act.swapOwner}</b><code>{a.owner}</code><b>{t.act.by}</b><code>{a.newOwner}</code></li>;
     if (a.kind === 'pull') return <li key={i} className="ctl"><b>{t.act.pull}</b><strong>{money(a.amount, a.token)}</strong><span>{t.act.from}</span><code>{a.from}</code><span>{t.act.to}</span><code>{a.to}</code><Unlisted {...{ t }} token={a.token} /></li>;
-    const amount = a.amount !== undefined && a.token ? money(a.amount, a.token) : '', who = a.to || a.spender || a.owner || a.module || a.guard || a.handler;
+    const amount = a.amount !== undefined && a.token ? money(a.amount, a.token) : '', at = a.to || a.spender || a.owner || a.module || a.guard || a.handler;
     if (a.kind === 'budget') return <li key={i} className="ctl"><b>{t.act.budget(t.period[a.period])}</b><strong>{money(a.cap, tokenOf(a.token))}</strong><code>{a.to}</code><span>{t.act.until} {dayName(a.lastDay)}</span><Unlisted {...{ t }} token={tokenOf(a.token)} />{tokenOf(a.token).strange && <span className="oops">{t.blocked.unknown}</span>}</li>;
     if (a.kind === 'order') return <li key={i} className="ctl"><b>{t.act.order(a.runs, t.period[a.period])}</b><span>{t.act.until} {dayName(a.lastDay)}</span>{a.inner && (same(a.inner.actions, sends) ? <span>{t.act.same}</span> : <Actions {...{ t, safe }} list={a.inner.actions} />)}{(!a.inner || a.inner.blocked) && <span className="oops">{t.blocked.unknown}</span>}</li>;
     if (a.kind === 'install') return i === firstInstall ? <li key={i} className="ctl"><b>{list.some((x) => x.kind === 'install' && x.part === 'setGuard') ? t.act.install : t.act.reconnect}</b></li> : null;
     if (a.kind === 'cancel') return <li key={i}><b>{list.length === 1 ? t.act.cancel : t.act.nothing}</b>{list.length === 1 && <span>{t.act.cancelD}</span>}</li>;
     const label = a.kind === 'allow' ? t.act.allow(a.unlimited) : a.kind === 'threshold' ? t.act.threshold(a.threshold) : t.act[a.kind];
-    return <li key={i} className={isControl(a) ? 'ctl' : ''}><b>{label}</b>{amount && !a.unlimited && <strong>{amount}</strong>}{who && <code>{who}</code>}{a.token && <Unlisted {...{ t }} token={a.token} />}{a.threshold !== undefined && (was[0] === need ? <span>{t.act.need(...was, need, of)}</span> : <strong>{t.act.need(...was, need, of)}</strong>)}</li>;
+    return <li key={i} className={isControl(a) ? 'ctl' : ''}><b>{label}</b>{amount && !a.unlimited && <strong>{amount}</strong>}{at && <code>{at}</code>}{a.kind === 'send' && fresh(a.to) && <span className="new">{fresh(a.to)}</span>}{a.token && <Unlisted {...{ t }} token={a.token} />}{a.threshold !== undefined && !past && (was[0] === need ? <span>{t.act.need(...was, need, of)}</span> : <strong>{t.act.need(...was, need, of)}</strong>)}</li>;
   })}</ul>;
 }
 const titleFor = (t, what) => (what.actions.every((a) => a.kind === 'admin') ? t.po.asks : t.po.change);
-/** Can this be approved at all? Not when any part of it, or of a standing list inside it, is not understood. */
-export const usable = (what) => !what.blocked && !what.actions.some((a) => (a.kind === 'order' && !isStop(a) && (!a.inner || a.inner.blocked)) || (a.kind === 'budget' && !isStop(a) && tokenOf(a.token).strange));
 
-/** @param stamp what was decided about it: '', 'approved' or 'refused'  @param end what became of it: 'paid', 'accepted', 'cancelled' or 'refused'  @param rule it fits a rule approved earlier */
-export function Order({ t, safe, item, what, stamp, end, rule }) {
+/** @param stamp what was decided about it: '', 'approved' or 'refused'  @param end what became of it: 'paid', 'accepted', 'cancelled' or 'refused'  @param rule it fits a rule approved earlier
+ * @param past its number has been used, so nothing is waited for any more  @param third is there a line for the countersignature?
+ * @param who what is known about the payees, null while that is looked up, left out when it is not a question here
+ */
+export function Order({ t, safe, item, what, stamp, end, rule, past, who, third = safe.on }) {
   const sends = what.actions.filter((a) => a.kind === 'send'), sum = sums(what.actions), need = safe.threshold, have = Math.min(item.signatures.length, need), one = !what.blocked && what.actions.length === 1 && sends.length === 1 ? sends[0] : null;
-  const change = !what.blocked && !sum.length, third = safe.on, no = stamp === 'refused';
+  const change = !what.blocked && !sum.length, no = stamp === 'refused';
+  const payees = who !== undefined && <Who {...{ t, who, safe }} />;
+  const dry = stamp === 'approved' ? 0.65 : 0.25; // the stamp waits for the ink of the countersignature
   return (
     <div className="po" aria-label={t.pay.num(item.tx.nonce)}>
       <Field n={linesOf(safe)} />
       <div className="po-top"><h2 data-clear>{change ? titleFor(t, what) : t.po.title}</h2><span data-clear>{t.pay.num(item.tx.nonce)} · Safe {short(safe.address)}</span></div>
-      {what.blocked ? <p className="po-bad" data-clear>{t.blocked[what.blocked]}</p> : sum.length > 0 && <div className="po-main">
-        <div className="po-to" data-clear><small>{t.po.to}</small>{one ? <><strong>{short(one.to)}</strong><code>{one.to}</code></> : <strong>{t.rules.list(sends.length)}</strong>}</div>
+      {what.blocked ? <p className="po-bad" data-clear>{past ? t.rec.unclear : t.blocked[what.blocked]}</p> : sum.length > 0 && <div className="po-main">
+        <div className="po-to" data-clear><small>{t.po.to}</small>{one ? <><strong>{short(one.to)}</strong><code>{one.to}</code>{payees}</> : <strong>{t.rules.list(sends.length)}</strong>}</div>
         <div className="po-amt" data-clear><small>{sum.length > 1 ? t.tx.total : t.po.amount}</small>{sum.map((x) => { const n = digits(x.n, x.t.decimals); return <strong key={x.t.address} className={n.length > 9 || sum.length > 1 ? 'long' : ''}>{n} <i>{nameOf(x.t)}</i></strong>; })}</div>
       </div>}
       {one?.token.unlisted && <p className="po-odd"><Unlisted {...{ t }} token={one.token} /></p>}
-      {!what.blocked && !one && <Actions {...{ t, safe }} list={what.actions} />}
+      {!what.blocked && !one && <Actions {...{ t, safe, past }} who={who} list={what.actions} />}{!what.blocked && !one && payees}
       <div className="po-lines">
         {need <= 4 && Array.from({ length: need }, (_, i) => <div key={i} className="po-line"><div className="ink">{i < have && <Sign i={i % 3} after={i * 0.2} />}</div><span data-clear>{i < have ? t.po.signed(short(item.signatures[i].owner)) : t.po.key(i + 1)}</span></div>)}
-        {third && <div className={`po-line third ${no ? 'bad' : ''}`}><div className="ink"><Cross />{stamp === 'approved' ? <Sign i={2} ink="#5a1fe0" /> : <em data-clear>{no ? t.pay.refused : rule ? t.po.none : t.pay.waiting}</em>}</div><span data-clear>{t.po.counter}{stamp === 'approved' && ` · ${t.po.valid}`}</span></div>}
+        {third && <div className={`po-line third ${no ? 'bad' : ''}`}><div className="ink"><Cross />{stamp === 'approved' ? <Sign i={2} ink="#5a1fe0" /> : <em data-clear>{no ? t.pay.refused : rule ? t.po.none : past ? '' : t.pay.waiting}</em>}</div><span data-clear>{t.po.counter}{stamp === 'approved' && ` · ${t.po.valid}`}</span></div>}
       </div>
       <p className="po-foot" data-clear>{t.pay.owners(have, need)}</p>
-      {end && <motion.div className={`stamp ${end}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} transition={{ duration: 0.4, delay: 0.25, opacity: { duration: 0.12, delay: 0.25 } }}>{t.po.stamp[end]}</motion.div>}
+      {end && <motion.div key={end} className={`stamp ${end} ${end === 'paid' && !third ? 'plain' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} transition={{ duration: 0.4, delay: dry, opacity: { duration: 0.12, delay: dry } }}>{t.po.stamp[end]}</motion.div>}
     </div>
   );
 }

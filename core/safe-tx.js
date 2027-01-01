@@ -59,6 +59,19 @@ const listed = (known) => [...known].filter(([, s]) => s).map(([owner, signature
 /** Safe's way to say "this owner approved the hash on-chain with approveHash". */
 export const approvedSignature = (owner) => concat([`0x${'0'.repeat(24)}${getAddress(owner).slice(2).toLowerCase()}`, `0x${'0'.repeat(64)}`, '0x01']);
 
+/**
+ * Who signed, for a payment that already ran. The Safe checked each of these signatures itself, against the owners it had then. Today's
+ * owners can be others, so they are not asked about here.
+ */
+export async function signersOf(hash, list) {
+  const out = new Map();
+  for (const { signature } of list) {
+    const c = readContract(signature), v = c ? 0 : Number(slice(signature, 64));
+    try { out.set(c ? c.owner : v === 1 ? getAddress(slice(signature, 12, 32)) : await recoverAddress(v > 30 ? { hash: hashMessage({ raw: hash }), signature: concat([slice(signature, 0, 64), toHex(v - 4, { size: 1 })]) } : { hash, signature }), signature); } catch { return null; }
+  }
+  return listed(out);
+}
+
 const word = (n) => toHex(n, { size: 32 }), MOST = 16384; // an OKX account's signature has 5,299 bytes
 /**
  * A signature that the owner's own account checks (ERC-1271): owner, where its data starts, v = 0, then the data's length and the data.

@@ -11,8 +11,8 @@ import { TOKENS, unlistedToken } from '../../core/tokens.js';
 import { adminCalls, describe, tokenCalls } from '../../core/decode.js';
 import { askAgainFor, serviceFetch } from './service.js';
 import { SAMPLE } from './sample.js';
-import { SERVICE, ServiceDown, byHash, checkRecord, nextFree, pending } from '../../core/safe-service.js';
-import { join, ownerSignatures, readContract, safeTxHash, settle } from '../../core/safe-tx.js';
+import { SERVICE, ServiceDown, byHash, byNumber, checkRecord, nextFree, pending } from '../../core/safe-service.js';
+import { join, ownerSignatures, readContract, safeTxHash, settle, signersOf } from '../../core/safe-tx.js';
 
 // Only a development build can be pointed at the private test chain.
 const devUrl = process.env.NODE_ENV === 'development' ? new URLSearchParams(location.search).get('dev') : null;
@@ -51,7 +51,7 @@ export async function boot() {
 
 // ---------------------------------------------------------------------------------------------------------------- reading
 const MULTICALL = '0xcA11bde05977b3631167028862bE2a173976CA11';
-const mc = parseAbi(['function aggregate3((address target,bool allowFailure,bytes callData)[] calls) payable returns ((bool success,bytes returnData)[])', 'function getEthBalance(address) view returns (uint256)', 'function getCurrentBlockTimestamp() view returns (uint256)']);
+const mc = parseAbi(['function aggregate3((address target,bool allowFailure,bytes callData)[] calls) payable returns ((bool success,bytes returnData)[])', 'function getEthBalance(address) view returns (uint256)', 'function getCurrentBlockTimestamp() view returns (uint256)', 'function getBlockNumber() view returns (uint256)']);
 const safeAbi = parseAbi(['function VERSION() view returns (string)', 'function getThreshold() view returns (uint256)', 'function getOwners() view returns (address[])', 'function nonce() view returns (uint256)', 'function getModulesPaginated(address,uint256) view returns (address[],address)', 'function getStorageAt(uint256,uint256) view returns (bytes)', 'function balanceOf(address) view returns (uint256)', 'function approvedHashes(address,bytes32) view returns (uint256)', 'function approveHash(bytes32)']);
 const GUARD = 0x4a204f620c8c5ccdca3fd54d003badd85ba500436a431f0cbda4f558c93c34c8n, HANDLER = 0x6c9a6c4a39284e37ed1cf53d337577d14212a4870fb976a4366c693b939918d5n;
 /** Many reads, one request, one block. [abi, to, function, args] each; a failed one gives null. */
@@ -184,17 +184,25 @@ export async function okxCode(account) {
   const code = await rpc('eth_getCode', [account, 'latest']), to = code.startsWith('0xef0100') ? `0x${code.slice(8, 48)}` : null, a = (w) => `0x${w.slice(-40)}`;
   return [a(await rpc('eth_getStorageAt', [account, IMPLEMENTATION_SLOT, 'latest'])), ...(to ? [to, a(await rpc('eth_getStorageAt', [to, IMPLEMENTATION_SLOT, 'latest']))] : [])];
 }
-const svcFetch = (url, o) => serviceFetch(url.replace(SERVICE, net.service), o), freshFetch = (url, o) => svcFetch(url, { ...o, fresh: true });
+const svcFetch = (url, o) => serviceFetch(url.replace(SERVICE, net.service), o), freshFetch = (url, o) => svcFetch(url, { ...o, fresh: true }), onceFetch = (url, o) => svcFetch(url, { ...o, fresh: true, once: true });
+/** `fresh`: true to ask the service again and insist, 'once' when the page asks by itself. */
+const fetcherOf = (fresh) => (fresh === 'once' ? onceFetch : fresh ? freshFetch : svcFetch);
+/** One small question to X Layer about an order that is open: the Safe's number now, what was decided about this payment, and which owners approved it on-chain. */
+export async function glance(safe, hash) {
+  const [nonce, word, head, ...own] = await readMany([[safeAbi, safe.address, 'nonce'], [C.abi, net.core, 'decision', [safe.address, hash]], [mc, MULTICALL, 'getBlockNumber'], ...safe.owners.map((o) => [safeAbi, safe.address, 'approvedHashes', [o, hash]])]);
+  if (nonce === null) throw new NetworkError('incomplete answer');
+  return { nonce, word: safe.policy ? word : 0n, head: head === null ? null : Number(head), agreed: own.filter(Boolean).length };
+}
 /** Adds signatures kept on this device to a payment. `local`: Safe's service does not have all of them, so only the page's own link carries them. */
 export function merge(item, own) {
-  const signatures = join(item.signatures, own.signatures.filter((s) => !readContract(s.signature))), ours = own.claims.filter((c) => !item.claims.some((x) => x.signature === c.signature)), local = signatures.length > item.signatures.length;
+  const chain = item.chain || own.chain, signatures = join(item.signatures, own.signatures.filter((s) => !readContract(s.signature))), ours = own.claims.filter((c) => !item.claims.some((x) => x.signature === c.signature)), local = signatures.length > item.signatures.length;
   // Whether a contract signature of ours counts, and so whether the link must carry it, is known after settleAll.
-  return local || ours.length ? { ...item, signatures, claims: [...item.claims, ...ours], ours: [...(item.ours || []), ...ours], ...(local && { local }) } : item;
+  return local || ours.length || chain !== item.chain ? { ...item, ...(chain && { chain }), signatures, claims: [...item.claims, ...ours], ours: [...(item.ours || []), ...ours], ...(local && { local }) } : item;
 }
 /** Payments waiting. `down` means Safe's service gave no list, and only what this device keeps is shown. */
-export async function loadPending(safe) {
+export async function loadPending(safe, fresh) {
   let p, down = false;
-  try { p = await pending(safe.address, safe.nonce, safe.owners, svcFetch); } catch { down = true; p = { items: [], rejected: 0 }; }
+  try { p = await pending(safe.address, safe.nonce, safe.owners, fetcherOf(fresh)); } catch { down = true; p = { items: [], rejected: 0 }; }
   const items = p.items.map((i) => ({ ...i, listed: true })), done = new Set(), kept = new Set();
   for (const raw of unlisted(safe.address)) try {
     const own = await checkRecord(safe.address, raw, safe.owners), i = items.findIndex((x) => x.hash === own.hash);
@@ -220,7 +228,7 @@ export async function ownOne(safe, hash, packed) {
 /** One payment: the service's record, with the signatures only we have added to it. */
 export async function loadOne(safe, hash, own, fresh = false) {
   let r = null;
-  try { r = await byHash(safe.address, hash, safe.owners, fresh ? freshFetch : svcFetch); } catch (e) { if (!own) throw e; }
+  try { r = await byHash(safe.address, hash, safe.owners, fetcherOf(fresh)); } catch (e) { if (!own) throw e; }
   r = r ? { ...r, listed: true } : own;
   if (r?.listed && own) r = merge(r, own);
   return r && (await settleAll(safe, [r]))[0];
@@ -251,13 +259,15 @@ export const confirmTx = (hash, signature) => post(`/v1/multisig-transactions/${
 /** Would this call succeed right now? Throws Reverted with the contract's own reason. */
 export const preflight = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
 export const feesHere = () => purseBalance(rpc);
+/** X Layer makes a block each second, so the first ten seconds are asked about twice as often as that. */
+const patience = (i) => new Promise((x) => setTimeout(x, i < 20 ? 500 : 1500)), TRIES = 75;
 /** Waits until X Layer has a sent transaction in a block. */
 export async function settled(hash, onStage = () => {}) {
   onStage('waiting');
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < TRIES; i++) {
     const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
     if (r) { if (r.status !== '0x1') throw new Reverted('failed on chain'); return { hash }; }
-    await new Promise((x) => setTimeout(x, 1500));
+    await patience(i);
   }
   throw Object.assign(new Error('unconfirmed'), { hash });
 }
@@ -291,22 +301,65 @@ export async function approveOnChain(safe, hash, wallet, onStage = () => {}) {
   onStage('wallet');
   const sent = await wallet.send(safe.address, data);
   onStage('waiting');
-  for (let i = 0; i < 60; i++) { if (await done().catch(() => false)) return; await new Promise((x) => setTimeout(x, 1500)); }
+  for (let i = 0; i < TRIES; i++) { if (await done().catch(() => false)) return; await patience(i); }
   throw Object.assign(new Error('unconfirmed'), { hash: sent });
 }
 
 // ---------------------------------------------------------------------------------------------------------------- history
-const RAN = '0x442e715f626346e8c54381002da614f62bee8d27386535b2521ec8540898556e'; // ExecutionSuccess(bytes32,uint256)
+const RAN = '0x442e715f626346e8c54381002da614f62bee8d27386535b2521ec8540898556e', FAILED = '0x23428b18acfb3ea64b08dc0c1d296ea9c09702c09083ca5272e64d115b687d23'; // ExecutionSuccess and ExecutionFailure, (bytes32,uint256)
+const about = (l) => l.topics[1] || l.data.slice(0, 66); // Safe 1.3.0 puts the hash in the data
 /** How one executed transaction was allowed, read from its own receipt. Null when the receipt does not show that it ran. */
-export async function howAllowed(safe, hash, tx) {
-  const r = await rpc('eth_getTransactionReceipt', [tx]);
-  if (!r || r.status !== '0x1' || !r.logs.some((l) => getAddress(l.address) === safe.address && l.topics[0] === RAN && (l.topics[1] || l.data.slice(0, 66)) === hash)) return null;
+export const howAllowed = async (...a) => { const r = await readRun(...a); return r?.failed ? null : r; };
+/** The same, with `failed` for one that used up its number without going through. */
+async function readRun(safe, hash, tx) {
+  const r = await rpc('eth_getTransactionReceipt', [tx]), says = (topic) => r.logs.some((l) => getAddress(l.address) === safe.address && l.topics[0] === topic && about(l) === hash);
+  if (!r || r.status !== '0x1' || !says(RAN)) return r?.status === '0x1' && says(FAILED) ? { failed: true } : null;
   const e = r.logs.filter((l) => getAddress(l.address) === net.core).map((l) => { try { return decodeEventLog({ abi: C.abi, data: l.data, topics: l.topics }); } catch { return null; } }).filter((x) => x && x.args.safe === safe.address);
   const signed = e.find((x) => x.eventName === 'Countersigned' && x.args.safeTxHash === hash)?.args.signers, base = { gas: Number(BigInt(r.gasUsed)), fee: BigInt(r.gasUsed) * BigInt(r.effectiveGasPrice || 0) };
   if (signed !== undefined) return { ...base, by: signed === 0n ? 'paper' : signed >> 255n ? 'earlier' : 'phone' };
   const exit = e.find((x) => x.eventName === 'EscapeUsed'); // also comes with Protected when the exit changed the keys, so it is asked first
   return { ...base, by: exit ? (exit.args.newPolicy === zeroAddress ? 'left' : 'exitKeys') : e.some((x) => x.eventName === 'RuleUsed') ? 'rule' : e.some((x) => x.eventName === 'Protected') ? 'on' : 'owners' };
 }
+/** When a sent transaction ran, and the Safe transaction inside it, if it is one that used this number. */
+async function sentAs(safe, chain, nonce) {
+  const t = await rpc('eth_getTransactionByHash', [chain]);
+  if (!t) throw new NetworkError('not there yet'); // the other server may be a few blocks behind
+  const at = Number(BigInt(t.blockTimestamp || (await rpc('eth_getBlockByNumber', [t.blockNumber, false])).timestamp)), x = C.readSent(t.input, nonce);
+  return { at, x, hash: x && safeTxHash(safe.address, x.tx) };
+}
+/**
+ * What became of a payment whose number has been used. Only X Layer's own receipts count; Safe's service and the link may say where to look.
+ * 'ran': this payment. 'failed': it used the number and did not go through. 'replaced': another one that carries the same number ran.
+ * 'unknown': none of these can be shown, `down` when the service did not answer.
+ */
+export async function fateOf(safe, item, { hint, head, fresh } = {}) {
+  const { hash, tx: { nonce } } = item, tried = new Set();
+  const own = async (chain) => {
+    if (!chain || tried.has(chain)) return null;
+    tried.add(chain);
+    const [h, t] = await Promise.all([readRun(safe, hash, chain), sentAs(safe, chain, nonce).catch((e) => e)]);
+    if (!h) return null; // also when a link or the service names a transaction that is not there
+    if (t instanceof Error) throw t;
+    return { ...h, kind: h.failed ? 'failed' : 'ran', chain, at: t.at, signers: t.hash === hash ? await signersOf(hash, t.x.signatures) : null };
+  };
+  const other = (h, tx, signatures, chain, at) => ({ kind: 'replaced', hash: h, tx, signatures, chain, at, empty: tx.to === safe.address && !tx.value && tx.data === '0x' });
+  for (const c of [hint, item.chain]) { const f = await own(c); if (f) return f; }
+  // The newest 100 blocks, which is all a node gives at once: enough for whoever watches it happen.
+  let silent = null, down = false;
+  const top = head || await blockNow(), logs = await rpc('eth_getLogs', [{ address: safe.address, topics: [[RAN, FAILED]], fromBlock: toHex(Math.max(0, top - 94)), toBlock: 'latest' }]).catch((e) => { silent = e; return []; });
+  for (const l of logs) if (about(l) === hash) { const f = await own(l.transactionHash); if (f) return f; }
+  // The number is part of the hash, so another payment with its own hash in an event proves that it used this number.
+  for (const l of logs.filter((l) => about(l) !== hash).slice(-8).reverse()) { const t = await sentAs(safe, l.transactionHash, nonce); if (t.hash === about(l)) return other(t.hash, t.x.tx, t.x.signatures, l.transactionHash, t.at); }
+  try {
+    const r = await byHash(safe.address, hash, [], fetcherOf(fresh)), f = await own(r?.chain);
+    if (f) return f;
+    for (const o of await byNumber(safe.address, nonce, fetcherOf(fresh))) { if (o.hash === hash) { const g = await own(o.chain); if (g) return g; } else if (await readRun(safe, o.hash, o.chain)) return other(o.hash, o.tx, [], o.chain, (await sentAs(safe, o.chain, nonce)).at); }
+  } catch (e) { if (e instanceof NetworkError) throw e; down = true; }
+  if (silent) throw silent instanceof NetworkError ? silent : new NetworkError(silent.message);
+  return { kind: 'unknown', down };
+}
+/** The day a transaction ran, by X Layer's clock. */
+export const ranAt = async (safe, chain) => (await sentAs(safe, chain, 0n)).at;
 /** A payment X Layer refused. Nothing on-chain lists these, so each must be known by its transaction. Everything shown is read from it. */
 export async function readRefused(safe, tx, nonce) {
   const [t, r] = await Promise.all([rpc('eth_getTransactionByHash', [tx]), rpc('eth_getTransactionReceipt', [tx])]);

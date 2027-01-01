@@ -33,7 +33,7 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 | `npm run test:v2` | Attacks, rules, exits, agreement of `core` with the contract, fees, on Safe 1.4.1. Another version: `node test/v2/attacks.mjs 1.5.0` | Internet, some minutes |
 | `npm run test:create` | Opens protected Safes and attacks them | Internet |
 | `npm run test:service` | The app when Safe's service is slow, busy or down | |
-| `npm run test:app` | The demo in the browser, and the fee purse | Internet |
+| `npm run test:app` | The demo in the browser, the fee purse, what became of a payment, keys made by older versions | Internet |
 | `npm run test:live` | The demo server and everything it refuses | Internet |
 | `npm run test:alerts` | The alert service | |
 | `npm run test:v2:mutants` | Removes one defence at a time and expects the tests to fail | Internet, long |
