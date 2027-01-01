@@ -156,6 +156,22 @@ Six diagrams are drawn by `npm run diagrams`. Each was opened as a picture, and 
 
 The same round found that the new wallet dialog drew its lines before it was open, which left errors in the browser's console on the public site. That is fixed and checked on a production build.
 
+## 1 January 2027: the approval key moves to a phone
+
+A new Safe can now get its key from a phone: the computer shows a code, the phone makes the key and publishes its public part, and both show seven words to compare. An independent AI reviewer attacked this before it went online and came back with twelve findings, each reproduced on a private chain.
+
+| Found | Now |
+|---|---|
+| Opening a link was enough to leave somebody else's fee purse on a phone, and the app could later ask to fill it | A link alone stores nothing. Such a purse is only spent from, and its address is never shown |
+| If the Safe was created with other keys, the phone kept waiting, or called it protected | It says in red that the Safe uses another key. It goes by what it made itself, not by the link |
+| Scanning again, or going back, made a second key | The phone returns to the key it has, also when it could not pay to publish it yet |
+| On iPhone the advice to use the Home Screen led nowhere, because that app starts empty | The link can be copied and pasted there |
+| The computer's search for the key could start over without end after a long break | It goes on where it stopped. Tried with a day of blocks and a server that keeps refusing |
+
+All 18 replayed cases pass, with two or three separate browsers. The same round made Countersign explain 17 common requests to contracts that a Safe runs, such as a new owner or new code. Each is shown as a request with a warning, never as a promise of what the contract will do.
+
+The checker on the front page had turned away 392 of the 2,412 Safes we found on X Layer, 16%, because they run another official build of the same three versions. Those five builds have now passed the attack and rule suites too, 264/264 and 471/471 each, and the checker accepts them.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |
