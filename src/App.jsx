@@ -5,6 +5,7 @@ import { getAddress, isAddress, pad, recoverAddress, slice, toFunctionSelector }
 import contracts from './contracts.json';
 import live from './console/addresses.json';
 import { PROOF, SAMPLE as PROTECTED } from './console/sample.js';
+import ledger from '../deployments/ledger.json';
 import { CallError, EXPLORER, call, rpc, short } from './chain.js';
 import { EOA_POLICY } from '../core/okx.js';
 import { OLD_KEY } from './old-key.js';
@@ -131,26 +132,30 @@ function Demo({ t }) {
 }
 
 // ------------------------------------------------------------------ proof
+// Safes that somebody else protected, as counted from X Layer by scripts/ledger.mjs. The newest one is shown and asked about.
+const OUTSIDE = ledger.outside || [], NEWEST = OUTSIDE.at(-1), THEIRS = ledger.safes[NEWEST];
+
 /** The same paper as above: what was paid is torn off, what was refused still hangs on its Safe. */
 function Proof({ t: all }) {
   const t = all.proof;
   return (
     <section id="proof" className="band proof">
       <h2>{t.h}</h2><p className="sub">{t.d}</p>
-      <ul>{PROOF.map(([k, tx, fee]) => <Ticket key={k} t={t} k={k} tx={tx} fee={fee} />)}</ul>
+      <ul>{THEIRS && <Ticket t={{ ...t, items: { theirs: t.theirs(OUTSIDE.length) }, date: day(THEIRS.protected) }} k="theirs" tx={THEIRS.tx} />}{PROOF.map(([k, tx, fee]) => <Ticket key={k} t={t} k={k} tx={tx} fee={fee} />)}</ul>
       <Ask t={t.ask} />
       <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={SOURCE} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
   );
 }
 
+const day = (d) => new Date(`${d}T00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const HALVES = ['.p-stub', '.p-face'];
 /** The refused order carries the lines of the Safe it hung on, drawn from that Safe's key on X Layer (scripts/sample-lines.mjs). */
 function Ticket({ t, k, tx, fee }) {
   const [what, word, how] = t.items[k], no = k === 'theft', root = useRef(null), down = useMedia('(max-width:620px)'), size = useSheet(root, down, HALVES), sheet = useWeave(no ? size : null, lines, down);
   return (
-    <li className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer" ref={root} className={no ? 'guarded' : ''}>
-      <span className="p-stub">{no && <Lines side="safe" sheet={size?.[0]} lines={sheet} on />}<b data-clear>{t.on}</b><span data-clear>{t.date}</span><span data-clear>{t.fee(fee)}</span></span>
+    <li className={no ? 'no' : k === 'theirs' ? 'whole' : ''}><a href={TX + tx} target="_blank" rel="noreferrer" ref={root} className={no ? 'guarded' : ''}>
+      <span className="p-stub">{no && <Lines side="safe" sheet={size?.[0]} lines={sheet} on />}<b data-clear>{t.on}</b><span data-clear>{t.date}</span>{fee && <span data-clear>{t.fee(fee)}</span>}</span>
       <span className="p-face">{no && <Lines side="order" sheet={size?.[1]} lines={sheet} on />}<strong data-clear>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
             <span className="p-word"><b>{word}</b><em data-clear>{how}</em></span><u data-clear>{t.see}</u></span></a></li>
   );
@@ -162,6 +167,7 @@ function Ask({ t }) {
   const go = useCallback(async () => {
     setBusy(true); setA({}); setBlock(0); open.current?.stop(); const pq = open.current = workerPq(), put = (k) => (v) => open.current === pq && setA((x) => ({ ...x, [k]: v }));
     const one = (k, work) => work().then(put(k), (e) => { console.warn(e); put(k)('fail'); });
+    const guarded = (safe) => async () => BigInt(await call(live.core, toFunctionSelector('level(address)') + pad(safe).slice(2))) > 0n;
     const signature = (kind) => async () => { const s = await pq.sample(kind), [good, bad] = await Promise.all([call(s.to, s.good), call(s.to, s.bad)]); if (good === '0x' || bad === '0x') throw new Error('no verifier'); return BigInt(good) === 1n && BigInt(bad) === 0n; };
     // Three facts together: the signature is genuine (worked out here), the account's ordinary key is listed as off, and X Layer's own signature check refuses it.
     const off = async () => {
@@ -169,15 +175,15 @@ function Ask({ t }) {
       const [who, listed, refused] = await Promise.all([recoverAddress({ hash: h, signature }), call(EOA_POLICY, toFunctionSelector('isEoaSignDisabled(address)') + pad(OLD_KEY.account).slice(2)), call(pad('0x1', { size: 20 }), OLD_KEY.data).then((x) => x === '0x', (e) => { if (e instanceof CallError) return true; throw e; })]);
       return who === OLD_KEY.account && BigInt(listed) === 1n && refused;
     };
-    await Promise.all([one('off', off), rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', async () => BigInt(await call(live.core, toFunctionSelector('level(address)') + pad(PROTECTED).slice(2))) > 0n), one('ml', signature('ml')), one('slh', signature('slh'))]);
+    await Promise.all([one('off', off), rpc('eth_blockNumber', []).then((b) => setBlock(Number(b)), () => {}), one('safe', guarded(PROTECTED)), ...(NEWEST ? [one('theirs', guarded(NEWEST))] : []), one('ml', signature('ml')), one('slh', signature('slh'))]);
     pq.stop(); if (open.current === pq) { open.current = null; setBusy(false); }
   }, []);
   useEffect(() => { if (seen) go(); return () => { open.current?.stop(); open.current = null; }; }, [seen, go]);
-  const links = { off: TX + OLD_KEY.tx, safe: EXPLORER + PROTECTED, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: SOURCE, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
+  const links = { off: TX + OLD_KEY.tx, safe: EXPLORER + PROTECTED, theirs: EXPLORER + NEWEST, ml: `${EXPLORER}${VERIFIER}0100`, slh: `${EXPLORER}${VERIFIER}0101`, source: SOURCE, tests: `${REPO}/blob/HEAD/test/v2/mutants.mjs` };
   return (
     <div className="asked" ref={box}>
       <div className="asked-top"><div><h3>{t.h}</h3><p>{t.d}</p></div><p className="fine">{block > 0 && t.at(block.toLocaleString('en-US'))} <button type="button" aria-disabled={busy} onClick={() => !busy && go()}>{busy ? t.wait : t.again}</button></p></div>
-      <ul aria-live="polite">{Object.entries(t.rows).map(([k, [q, yes, how, see]]) => { const v = a[k], word = v === undefined ? t.wait : v === 'fail' ? '' : v ? yes : t.no; return (
+      <ul aria-live="polite">{Object.entries(t.rows).filter(([k]) => k !== 'theirs' || NEWEST).map(([k, [q, yes, how, see]]) => { const v = a[k], word = v === undefined ? t.wait : v === 'fail' ? '' : v ? yes : t.no; return (
         <li key={k} aria-atomic="true" className={v === true ? '' : 'open'}><span>{q}</span><strong>{word}</strong><em>{v === 'fail' ? t.fail : v === true ? how : ''}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>); })}</ul>
       <h4>{t.before}</h4>
       <ul className="before">{Object.entries(t.earlier).map(([k, [q, found, how, see]]) => <li key={k}><span>{q}</span><strong>{found}</strong><em>{how}</em><a href={links[k]} target="_blank" rel="noreferrer">{see}</a></li>)}</ul>

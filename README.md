@@ -161,7 +161,7 @@ From our own test Safes:
 
 The explorer says it too: on both approved payments it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
-[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 1 January 2027 the contract protected 12 Safes: 9 opened in the public demo and 3 of our own, with 12 post-quantum approvals. `npm run ledger` counts again, from the chain, and lists other teams' Safes separately.
+[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 1 January 2027, at 17:03 UTC, the contract protected 15 Safes: [the first one that is not ours](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), 10 opened in the public demo and 4 of our own, with 12 post-quantum approvals by the demo and us. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
 
 ## Technology
 

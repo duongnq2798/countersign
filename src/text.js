@@ -73,9 +73,10 @@ export const text = glue({
     soon: 'After setup, app logins and off-chain orders signed by this Safe stop working in the usual way.',
   },
   proof: {
-    h: 'It already happened on X Layer', d: 'Real mainnet transactions from our own test Safe, with tiny amounts. Open any of them.',
+    h: 'It already happened on X Layer', d: 'Real mainnet transactions. The theft and the payments are from our own test Safe, with tiny amounts. Open any of them.',
+    theirs: (n) => [n > 1 ? `${n} Safes of other people are protected. This is the newest.` : 'Someone else created a protected Safe.', 'Protected', 'Not one of ours'],
     items: {
-      theft: ['Two valid owner keys tried to take the money.', 'Refused', 'No countersignature'],
+      theft: ['Two valid owner keys tried to take our money.', 'Refused', 'No countersignature'],
       phone: ['A post-quantum key approved a payment.', 'Paid', 'ML-DSA-65'],
       paper: ['The paper key approved a payment.', 'Paid', 'SLH-DSA'],
       budget: ['The owners paid inside a budget approved once.', 'Paid', 'Nobody asked again'],
@@ -84,6 +85,7 @@ export const text = glue({
     ask: {
       h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now. We are not in between.', again: 'Ask again', wait: 'Asking…', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
       rows: {
+        theirs: ['Is the newest Safe that isn’t ours protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],
         safe: ['Is our test Safe protected right now?', 'Protected', 'Read from the live contract', 'See the Safe'],
         ml: ['Does X Layer check an ML-DSA-65 signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],
         slh: ['Does X Layer check an SLH-DSA signature?', 'Yes', 'A fresh one was accepted. With one digit of the message changed, it was refused', 'See the verifier'],

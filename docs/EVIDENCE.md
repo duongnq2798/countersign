@@ -1,6 +1,6 @@
 # What happened on X Layer mainnet
 
-Every line links to its transaction. All of it is our own testing. None of it is counted as use by other people.
+Every line links to its transaction. All of it is our own testing, except the Safe under [Who uses it](#who-uses-it).
 
 To check it without opening the links: `npm ci && npm run verify`. It needs no key and sends nothing.
 
@@ -41,3 +41,9 @@ In a row, through [the page anyone can use](https://countersignpq.com/live), on 
 ## Who uses it
 
 `npm run ledger` reads every Safe on the live contract and sorts it into three groups: protected by accounts that are not ours, made by the public demo, and ours. The list of our own accounts is at the top of [`scripts/ledger.mjs`](../scripts/ledger.mjs).
+
+| Safe | Created and protected | Approved payments by 1 January 2027, 17:03 UTC |
+|---|---|---|
+| [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | [1 January 2027, 16:59 UTC](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), in one transaction | 0 |
+
+It belongs to a person we invited. None of our accounts owns it, made it or paid its fee. X Layer cannot prove who a person is, so that part is our word.

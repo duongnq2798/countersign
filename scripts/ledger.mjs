@@ -43,6 +43,8 @@ const owners = parseAbi(['function getOwners() view returns (address[])']);
 for (const safe of OURS.slice(0, 4)) OURS.push(...decodeFunctionResult({ abi: owners, functionName: 'getOwners', data: await rpc('eth_call', [{ to: safe, data: encodeFunctionData({ abi: owners, functionName: 'getOwners' }) }, 'latest']) }));
 for (const s of Object.values(state.safes)) { delete s.group; if (s.protected && !s.from) s.from = getAddress((await rpc('eth_getTransactionByHash', [s.tx])).from); }
 const groupOf = (safe, s) => (OURS.includes(getAddress(safe)) ? 'ours' : s.from === getAddress(payer) ? 'demo' : OURS.includes(s.from) ? 'ours' : 'others');
+// The website shows these, newest last.
+state.outside = Object.entries(state.safes).filter(([a, s]) => s.protected && !s.left && groupOf(a, s) === 'others').map(([a]) => a);
 state.read = head; state.at = new Date().toISOString().slice(0, 16) + 'Z'; writeFileSync(FILE, `${JSON.stringify(state, null, 1)}\n`);
 const all = Object.entries(state.safes).filter(([, s]) => s.protected);
 for (const [g, name] of [['others', 'Protected by accounts that are not ours'], ['demo', 'Made by the public demo'], ['ours', 'Our own test Safes']]) {
