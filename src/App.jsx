@@ -1,24 +1,24 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion, useInView, useMotionValue, useReducedMotion } from 'motion/react';
-import { getAddress, isAddress, pad, recoverAddress, slice, toFunctionSelector } from 'viem';
+import { pad, recoverAddress, slice, toFunctionSelector } from 'viem';
 import contracts from './contracts.json';
 import live from './console/addresses.json';
-import { PROOF, SAMPLE as PROTECTED } from './console/sample.js';
+import { PROOF, SAMPLE as PROTECTED, SAMPLE_PAGE } from './console/sample.js';
 import { CallError, EXPLORER, call, rpc, short } from './chain.js';
 import { EOA_POLICY } from '../core/okx.js';
 import { OLD_KEY } from './old-key.js';
-import { checkSafe } from './check.js';
-import { Field, Lines, useSheet, useWeave } from './guard.jsx';
+import { Field } from './guard.jsx';
 import lines from './sample-lines.json';
 import { FUNDS, createDemo } from './demo.js';
 import { Foot, Head } from './frame.jsx';
-import { MODEL, REPO, SOURCE, TX, X } from './links.js';
+import { REPO, SOURCE, TX, X } from './links.js';
 import { Cross, SIGNS, inked, once } from './parts.jsx';
-import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, useMedia, workerPq } from './show.jsx';
+import { Attacks, Hand, Keys, Order, Phone, SLOW, TEAR, show, workerPq } from './show.jsx';
+import { Find } from './safe/Find.jsx';
 import { text } from './text.js';
+import { Ticket } from './ticket.jsx';
 
-const EXAMPLE = '0x4dFf9b5B0143E642a3F63a5bcf2d1C328e600bf8'.toLowerCase();
 const PAY = [250_000000n, 100_000000n];
 /** X Layer's built-in signature checks live at this address, ending in 0100 for ML-DSA-65 and 0101 for SLH-DSA. */
 const VERIFIER = '0x786C61796572000000000000000000000000';
@@ -131,28 +131,15 @@ function Demo({ t }) {
 }
 
 // ------------------------------------------------------------------ proof
-/** The same paper as above: what was paid is torn off, what was refused still hangs on its Safe. */
 function Proof({ t: all }) {
   const t = all.proof;
   return (
     <section id="proof" className="band proof">
       <h2>{t.h}</h2><p className="sub">{t.d}</p>
-      <ul>{PROOF.map(([k, tx, fee]) => <Ticket key={k} t={t} k={k} tx={tx} fee={fee} />)}</ul>
+      <ul>{PROOF.map(([k, tx, fee]) => { const [what, word, how] = t.items[k]; return <Ticket key={k} no={k === 'theft'} {...{ what, word, how, tx, lines }} see={t.see} stub={[t.on, t.date, t.fee(fee)]} />; })}</ul>
       <Ask t={t.ask} />
       <div className="acts">{live.payer && <a className="go" href="/live">{t.real}</a>}<a className={live.payer ? 'quiet' : 'go'} href={`/app#/${PROTECTED}/history`}>{t.open}</a><a className="quiet" href={SOURCE} target="_blank" rel="noreferrer">{t.source}</a><a className="quiet" href={REPO} target="_blank" rel="noreferrer">{t.repo}</a></div><p className="fine self">{t.self[0]} <code>npm run verify</code>{t.self[1]}</p>
     </section>
-  );
-}
-
-const HALVES = ['.p-stub', '.p-face'];
-/** The refused order carries the lines of the Safe it hung on, drawn from that Safe's key on X Layer (scripts/sample-lines.mjs). */
-function Ticket({ t, k, tx, fee }) {
-  const [what, word, how] = t.items[k], no = k === 'theft', root = useRef(null), down = useMedia('(max-width:620px)'), size = useSheet(root, down, HALVES), sheet = useWeave(no ? size : null, lines, down);
-  return (
-    <li className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer" ref={root} className={no ? 'guarded' : ''}>
-      <span className="p-stub">{no && <Lines side="safe" sheet={size?.[0]} lines={sheet} on />}<b data-clear>{t.on}</b><span data-clear>{t.date}</span><span data-clear>{t.fee(fee)}</span></span>
-      <span className="p-face">{no && <Lines side="order" sheet={size?.[1]} lines={sheet} on />}<strong data-clear>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
-            <span className="p-word"><b>{word}</b><em data-clear>{how}</em></span><u data-clear>{t.see}</u></span></a></li>
   );
 }
 
@@ -207,32 +194,16 @@ function Plans({ t: all }) {
 }
 
 // ------------------------------------------------------------------ check
+/** Any address goes to its own page, /safe/0x…, and is read there. */
 function Check({ t: all }) {
-  const t = all.check, [value, setValue] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState(''), [r, setR] = useState(null), turn = useRef(0);
-  async function go(raw) {
-    if (busy) return;
-    const a = raw.trim(); setErr(''); setR(null);
-    if (!isAddress(a, { strict: false })) return setErr('bad');
-    const mine = ++turn.current; setBusy(true);
-    try { const x = await checkSafe(getAddress(a.toLowerCase())); if (mine === turn.current) { x ? setR(x) : setErr('not'); if (x) bring(); } } catch { if (mine === turn.current) setErr('net'); } finally { if (mine === turn.current) setBusy(false); }
-  }
-  // On a small screen the answer is below the form, and a phone's keyboard would cover it.
-  const bring = () => setTimeout(() => { const d = document.querySelector('.doc'); if (!d || innerWidth > 900) return; if (document.activeElement?.id === 'safe') d.focus({ preventScroll: true }); d.scrollIntoView({ block: 'start', behavior: calm() ? 'auto' : 'smooth' }); }, 120);
-  const amount = (v, d) => { const n = Number(v) / 10 ** d; return n > 0 && n < 1e-6 ? t.tiny : n.toLocaleString('en-US', { maximumFractionDigits: n < 1 ? 6 : 4 }); };
-  const why = r && [r.modules.length && 'modules', r.guard && 'guard', !r.tested && 'version'].filter(Boolean);
+  const t = all.check;
   return (
     <section id="check" className="band check">
       <div className="last"><Field />
         <div className="ask-safe"><h2 data-clear>{t.h}</h2><p data-clear>{t.d}</p>
-          <form data-clear onSubmit={(e) => { e.preventDefault(); go(value); }}><label htmlFor="safe">{t.label}</label><div className="written"><input id="safe" value={value} onChange={(e) => { setValue(e.target.value); turn.current++; setBusy(false); setR(null); setErr(''); }} placeholder="0x…" autoComplete="off" autoCapitalize="off" spellCheck="false" aria-invalid={err === 'bad'} aria-describedby="safe-err" /><button className="go dark" aria-disabled={busy}>{busy ? t.busy : t.b}</button></div></form>
-          <p id="safe-err" className="oops" role="alert" data-clear={err ? '' : undefined}>{err && t[err]}</p>
-          <p className="tries" data-clear>{[[t.exOn, PROTECTED], [t.ex, EXAMPLE]].map(([label, a]) => <button type="button" key={a} aria-disabled={busy} onClick={() => { if (!busy) { setValue(a); go(a); } }}>{label}</button>)}</p><p className="tries" data-clear>{t.noSafe} <a href="/app#/new">{all.create}</a></p></div>
-        <div className="answer" aria-live="polite"><AnimatePresence mode="wait" initial={false}>{r ? <motion.div key={r.address} className="doc" tabIndex={-1} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}>
-          <h3>{r.isProtected ? t.on : r.ours ? t.half : r.guard ? t.guarded : r.ordinary >= r.threshold ? (r.usdt || r.okb ? t.risk : t.riskEmpty)(r.threshold) : r.upgraded ? t.switched : t.mixed}</h3><p>{r.isProtected ? t.onD : r.ours ? t.halfD : r.guard ? t.guardedD(r.threshold) : r.ordinary >= r.threshold ? t.riskD(r.threshold, r.ordinary) : r.upgraded ? t.switchedD(r.threshold, r.ordinary, r.upgraded, r.owners.length - r.ordinary - r.upgraded) : t.mixedD(r.threshold, r.ordinary)}</p>
-          <dl><dt>{t.rows.owners}</dt><dd>{t.needs(r.threshold, r.owners.length)}</dd>{r.upgraded > 0 && <><dt>{t.rows.upgraded}</dt><dd>{t.upgraded(r.upgraded)}</dd></>}{r.sbt > 0 && <><dt>{t.rows.sbt}</dt><dd>{t.sbt(r.sbt, r.owners.length)}</dd></>}<dt>{t.rows.version}</dt><dd>{r.version}, {r.tested ? t.tested : t.untested}</dd><dt>{t.rows.modules}</dt><dd>{r.modules.length ? r.modules.map(short).join(', ') : t.none}</dd><dt>{t.rows.guard}</dt><dd>{r.guard ? short(r.guard) : t.none}</dd><dt>{t.rows.usdt}</dt><dd>{amount(r.usdt, 6)}</dd><dt>{t.rows.okb}</dt><dd>{amount(r.okb, 18)}</dd></dl>
-          {!r.ours && <div className={`fit ${why.length ? 'no' : 'yes'}`}><b>{why.length ? t.blocked : t.ready}</b>{why.map((w) => <span key={w}>{t.why[w]}</span>)}{!why.length && <span>{t.soon}</span>}{!why.length && r.quiet && <span>{t.quiet}</span>}</div>}
-          <div className="doc-acts">{live.core && !r.ours && !why.length && <a className="go dark" href={`/app#/${r.address}/setup`}>{all.protect}</a>}<a href={MODEL} target="_blank" rel="noreferrer">{all.model}</a><a href={EXPLORER + r.address} target="_blank" rel="noreferrer" className="mono">{short(r.address)}</a></div>
-        </motion.div> : <motion.div key="blank" className="blank" exit={{ opacity: 0 }} aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span data-clear>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span data-clear>{all.counter}</span></div></motion.div>}</AnimatePresence></div>
+          <Find id="safe" label={t.label} button={t.b} />
+          <p className="tries" data-clear><a href={SAMPLE_PAGE}>{t.ex}</a></p><p className="tries" data-clear>{t.noSafe} <a href="/app#/new">{all.create}</a></p></div>
+        <div className="answer"><div className="blank" aria-hidden="true">{[0, 1].map((i) => <div key={i} className="o-line"><div className="ink"><svg viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg></div><span data-clear>{all.key(i + 1)}</span></div>)}<div className="o-line third"><div className="ink"><Cross /></div><span data-clear>{all.counter}</span></div></div></div>
       </div>
     </section>
   );

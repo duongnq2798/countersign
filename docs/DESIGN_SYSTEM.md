@@ -40,7 +40,7 @@ They are a picture, not a check. Nobody should compare drawings to decide whethe
 | `--dark` | `#17130f` | print and the owners' ink |
 | `--lilac` | `#c9b6ff` | the logo, focus rings, and answers from X Layer on the desk |
 
-Red and violet always come with a word, so nothing depends on seeing colour. A theft from an unprotected Safe is stamped "Paid" in black. Violet "Paid" appears only after a countersignature.
+Red and violet always come with a word, so nothing depends on seeing colour. A theft from an unprotected Safe is stamped "Paid" in black, and "Taken" on the page of a real Safe (`/safe/0x…`), where nobody was paid. Violet "Paid" appears only after a countersignature.
 
 ## Type
 

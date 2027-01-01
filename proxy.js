@@ -11,5 +11,6 @@ export function proxy(request) {
   return answer;
 }
 
-// Pages only. Files (anything with a dot), /_next/static and /api get their policy from next.config.mjs.
-export const config = { matcher: '/((?!_next/|api/|.*\\.).*)' };
+// Pages only. Files (anything with a dot), /_next/static and /api get their policy from next.config.mjs. Below /safe/ there are no files:
+// whatever somebody typed there is a page, also with a dot in it.
+export const config = { matcher: ['/((?!_next/|api/|.*\\.).*)', '/safe/:path*'] };

@@ -9,3 +9,5 @@ export const PROOF = [
   ['paper', '0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2', '0.0000070'],
   ['budget', '0xdcd7c355ccdc835604698a0f1c73ee364f987b4e15d4fd79cb1b73d82d40d6d8', '0.0000019'],
 ];
+/** The example's own page, with one of its refused and one of its approved payments beside the simulation. */
+export const SAMPLE_PAGE = `/safe/${SAMPLE}#theft=${PROOF[0][1]}&paid=${PROOF[1][1]}`;

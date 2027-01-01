@@ -50,7 +50,7 @@ const DRV = '0xd0000000000000000000000000000000000000aa', G = '0x000000000000000
 const ROGUE = '0x00000000000000000000000000000000c0de0bad';
 const PF = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', MS = '0x9641d764fc13c8B624c04430C7356C1C7C8102e2', DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99';
 const USDT0 = '0x779Ded0c9e1022225f8E0630b35a9b54bE713736', FAC = '0x44bCF038Bd03138dF5BF3C04A668eb750493753e', MLV = '0xb3d185adc428f5d00a7f9dc093c57e824567d750', IMPL = '0x43a76c37d4f3fec4103d501d35debaca011dd3b5';
-const OTHER = '0x4dff9b5b0143e642a3f63a5bcf2d1c328e600bf8'; // live 3-of-5 Safe, our driver is not an owner
+const OTHER = '0xc6231f23ED545e226f15BBA502fbC3f89720a19f'; // another live Safe of ours, our driver is not an owner
 const Z = V.zeroAddress, THIEF = '0x00000000000000000000000000000000000bad00', SHOP = '0x0000000000000000000000000000000000005405';
 const k = V.keccak256, rnd = (n) => crypto.getRandomValues(new Uint8Array(n)), hex = V.toHex;
 const enc = (t, v) => V.encodeAbiParameters(t.map((type) => ({ type })), v);
