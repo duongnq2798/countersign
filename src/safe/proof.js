@@ -2,27 +2,32 @@
 // whatever does not check out is null, and the page then leaves it out. Reads only.
 import { decodeEventLog, decodeFunctionData, encodeEventTopics, getAddress, pad, parseAbi, toHex } from 'viem';
 import * as C from '../../core/countersign.js';
-import { describe } from '../../core/decode.js';
+import { MULTISENDS, describe } from '../../core/decode.js';
 import { CORE } from '../../core/live.js';
+import { checkRecord } from '../../core/safe-service.js';
 import { safeTxHash } from '../../core/safe-tx.js';
-import { GUARD_SLOT, ask, together } from '../check.js';
+import { GUARD_SLOT, ask, runsGenuine, together } from '../check.js';
 import { REASON } from './verdict.js';
 
 const RAN = '0x442e715f626346e8c54381002da614f62bee8d27386535b2521ec8540898556e'; // the Safe's own ExecutionSuccess(bytes32,uint256)
 const timeOf = async (rpc, block) => Number(BigInt((await rpc('eth_getBlockByNumber', [block, false])).timestamp));
+/** A contract that is no Safe can copy every answer of one. And a Safe can have run other code at that time, which could have said anything. */
+const genuineAt = async (rpc, f, block) => f.tested && runsGenuine(await rpc('eth_getStorageAt', [f.address, '0x0', block]));
 const same = (a, b) => !!a && !!b && getAddress(a) === getAddress(b);
 
 /**
- * A theft that X Layer refused. It went to this Safe, it failed, our contract was the guard at that block, and the same call run
- * again at that block gives our contract's reason. A Safe counts its owners' signatures before it asks the guard, so they were valid.
+ * A transaction of this Safe that X Layer refused. It failed, our contract was the guard at that block, and the same call run again at
+ * that block gives our contract's reason. A Safe counts its owners' signatures before it asks the guard, so they were valid. Who sent
+ * it, a thief or an owner who forgot the approval, nobody can read from it.
  */
 export async function checkTheft(rpc, f, hash, core = CORE) {
   const [t, r] = await Promise.all([rpc('eth_getTransactionByHash', [hash]), rpc('eth_getTransactionReceipt', [hash])]);
   if (!t || r?.status !== '0x0' || !same(t.to, f.address)) return null;
   const x = C.readExec(t.input, 0n);
-  if (!x || !same(`0x${(await rpc('eth_getStorageAt', [f.address, GUARD_SLOT, r.blockNumber])).slice(-40)}`, core)) return null;
-  const why = await rpc('eth_call', [{ from: t.from, to: t.to, data: t.input, value: t.value || '0x0' }, r.blockNumber]).then(() => '', (e) => e.reason || '');
-  if (why !== REASON) return null;
+  if (!x || !(await genuineAt(rpc, f, r.blockNumber)) || !same(`0x${(await rpc('eth_getStorageAt', [f.address, GUARD_SLOT, r.blockNumber])).slice(-40)}`, core)) return null;
+  const again = (...over) => rpc('eth_call', [{ from: t.from, to: t.to, data: t.input, value: t.value || '0x0' }, r.blockNumber, ...over]).then(() => '', (e) => { if (e.reason === undefined) throw e; return e.reason; });
+  // Safe 1.5.0 passes on the reason of whatever it called, so the same call without our guard must not give it too.
+  if ((await again()) !== REASON || (await again({ [f.address]: { stateDiff: { [GUARD_SLOT]: pad('0x') } } })) === REASON) return null;
   return { hash, from: getAddress(t.from), block: Number(BigInt(r.blockNumber)), at: await timeOf(rpc, r.blockNumber), keys: x.signatures.length, took: x.tx.value };
 }
 
@@ -44,7 +49,7 @@ const kindOf = (signers) => (signers === 0n ? 'paper' : signers >> 255n ? 'earli
 /** An approved payment: our contract reported the approval for this Safe, the Safe reported that it ran, and it sent something out. */
 export async function checkPaid(rpc, f, hash, core = CORE) {
   const [t, r] = await Promise.all([rpc('eth_getTransactionByHash', [hash]), rpc('eth_getTransactionReceipt', [hash])]);
-  if (!t || r?.status !== '0x1') return null;
+  if (!t || r?.status !== '0x1' || !(await genuineAt(rpc, f, r.blockNumber))) return null;
   const e = approvals(r, f, core).find((x) => x.eventName === 'Countersigned');
   if (!e || !r.logs.some((l) => same(l.address, f.address) && l.topics[0] === RAN && (l.topics[1] || l.data.slice(0, 66)) === e.args.safeTxHash)) return null;
   // One transaction can carry payments of several Safes, so the payment must be the very one that was approved here. Its number is not
@@ -76,13 +81,34 @@ export async function lastTogether(rpc, f, core = CORE) {
   return { hash: e.transactionHash, at: lastJoint, ...(e.topics[0] === done ? { by: kindOf(BigInt(e.data)) } : { by: null }) };
 }
 
-/** The regular payments this Safe approved, from its own past transactions, each read from the contract. `records`: from Safe's service, already checked. */
+/**
+ * The regular payments this Safe approved, from its own past transactions, each read from the contract.
+ * @param records transactions from Safe's service, already checked
+ * @returns { list, hidden } `hidden`: one of them may have set a payment that cannot be read here
+ */
 export async function readRules(rpc, f, records, { core = CORE, handler }) {
-  const found = new Map(), inner = (t) => describe({ ...t, gasPrice: 0n }, { safe: f.address });
-  for (const tx of records) for (const a of describe(tx, { safe: f.address, extra: C.namer(core, handler, inner) }).actions) {
+  const found = new Map(), inner = (t) => describe({ ...t, gasPrice: 0n }, { safe: f.address }), extra = C.namer(core, handler, inner); let hidden = false;
+  // An approval key can approve more than the app offers: a refund for the sender, or a list run by another contract. Such a list is read
+  // as if it were an ordinary one. A wrong guess does no harm, because only payments that our contract confirms are shown.
+  const acts = (tx) => {
+    const usual = tx.operation !== 1 || MULTISENDS.includes(tx.to), d = describe({ ...tx, gasPrice: 0n, ...(!usual && { to: MULTISENDS[0] }) }, { safe: f.address, extra });
+    if (!usual || d.blocked === 'delegatecall' || d.blocked === 'batch' || d.actions.some((a) => a.kind === 'unknown' && same(a.to, core))) hidden = true;
+    return d.actions;
+  };
+  for (const tx of records) for (const a of acts(tx)) {
     const id = a.kind === 'budget' ? C.ruleId.payee(f.address, f.state.generation, a.token, a.to) : a.kind === 'order' && a.call ? C.ruleId.order(f.address, f.state.generation, a.call) : null;
     if (id && !found.has(id)) found.set(id, a);
   }
   const ids = [...found.keys()], list = ids.flatMap((id) => [ask(C.abi, core, 'rules', [id]), ask(C.abi, core, 'remaining', [id])]), out = ids.length ? await together(rpc, list) : [];
-  return ids.map((id, i) => { const rule = list[2 * i].read(out[2 * i]), left = list[2 * i + 1].read(out[2 * i + 1]); if (!rule || left === null) throw new Error('incomplete answer'); return { id, a: found.get(id), rule, left }; });
+  return { hidden, list: ids.map((id, i) => { const rule = list[2 * i].read(out[2 * i]), left = list[2 * i + 1].read(out[2 * i + 1]); if (!rule || left === null) throw new Error('incomplete answer'); return { id, a: found.get(id), rule, left }; }) };
+}
+/**
+ * The same from what Safe's service lists. `some`: there may be others, because the list is not complete or not all of it can be read.
+ * It is complete when it has every number this Safe has used. Two records with one number count once.
+ */
+export async function readBudgets(rpc, f, { results, more, behind }, at) {
+  const good = [], numbers = new Set(); let some = more || behind || f.quiet;
+  for (const raw of results) try { const { tx } = await checkRecord(f.address, raw, []); good.push(tx); if (tx.nonce < f.nonce) numbers.add(tx.nonce); } catch { some = true; }
+  const { list, hidden } = await readRules(rpc, f, good, at);
+  return { list, some: some || hidden || BigInt(numbers.size) < f.nonce };
 }

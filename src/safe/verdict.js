@@ -18,21 +18,25 @@ export function readInput(text) {
   return mixed && !isAddress(a) ? { bad: 'typo' } : { address: getAddress(a.toLowerCase()) };
 }
 
+/** How many owners pay with an ordinary key. Only such a key can be stolen and used by itself. */
+export const ordinaryOf = (f) => f.owners.filter((o) => f.kinds[o] === 'ordinary').length;
+
 /**
  * @param f what readAddress gave for a Safe
- * @returns { is, why } is: 'open' owner keys alone are enough · 'shut' our guard stands in the way · 'leaving' an exit is open right now ·
- *   'half' our guard is on without keys · 'unknown', with the reasons in `why`
+ * @returns { is, why } is: 'open' owner keys alone are enough · 'shut' our guard stands in the way · 'leaving' an exit is open right now, and
+ *   owners may take the guard off · 'changing' the same for new approval keys · 'half' our guard is on without keys · 'unknown', with the reasons in `why`
  */
 export function judge(f, core = CORE) {
-  const ours = f.guard === getAddress(core), ordinary = f.owners.filter((o) => f.kinds[o] === 'ordinary').length, why = [];
+  const ours = f.guard === getAddress(core), ordinary = ordinaryOf(f), why = [];
   if (!f.tested) return { is: 'unknown', why: ['version'] }; // nothing else such a contract says can be relied on
   if (f.guard === null || f.modules === null) return { is: 'unknown', why: ['silent'] };
-  if (ours && f.level > 0) return { is: f.exit.usable ? 'leaving' : 'shut', why };
+  if (ours && f.level > 0) return { is: !f.exit.usable ? 'shut' : f.exit.newPolicy === zeroAddress ? 'leaving' : 'changing', why };
   if (ours) return { is: 'half', why };
   if (f.modules.length) why.push('modules');
   if (f.guard === getAddress(V1)) why.push('old'); else if (f.guard !== zeroAddress) why.push('guard');
   // Enough ordinary keys among the owners: then a thief needs no others.
-  if (ordinary < f.threshold) { if (Object.values(f.kinds).includes('off')) why.push('upgraded'); if (Object.values(f.kinds).includes('contract')) why.push('contracts'); }
+  if (ordinary < f.threshold && !Object.keys(f.kinds).length) why.push('many');
+  else if (ordinary < f.threshold) { if (Object.values(f.kinds).includes('off')) why.push('upgraded'); if (Object.values(f.kinds).includes('contract')) why.push('contracts'); }
   return { is: why.length ? 'unknown' : 'open', why };
 }
 
@@ -50,6 +54,11 @@ export function readTheft({ ok, data, got, owner }) {
   if (ok) return owner || got?.some((x) => x.amount > 0n) ? 'taken' : 'unknown';
   return data === NEEDED ? 'refused' : 'unknown';
 }
+/**
+ * The theft on a protected Safe, as it is now. `guard` and `level` were asked in the same call, just before it: owners can take Countersign
+ * off while the page is open, and then neither a refusal nor a theft says anything about Countersign. `left`: with an exit open, the thief leaves first.
+ */
+export const readNow = (r, core = CORE) => (r.guard === getAddress(core) && r.level > 0 && r.left !== false ? readTheft(r) : 'unknown');
 /** The same Safe with Countersign turned on first. It counts only when the contract itself then calls the Safe protected. */
 export const readTurnedOn = (r) => (r.enrolled && r.installed && r.level > 0 && r.theft ? readTheft(r.theft) : 'unknown');
 
@@ -61,3 +70,18 @@ export function readHash(hash) {
 
 /** Regular payments that owners can still make alone. `frozen`: somebody objected, so none of them works for now. */
 export const activeRules = (list, now, frozen) => (frozen ? [] : list.filter(({ rule }) => rule && rule[0] > 0n && Math.floor(now / 86400) <= Number(rule[3])));
+/** The number of the day, week or calendar month a day is in, as the contract counts them. */
+const periodOf = (day, kind) => { const d = new Date(day * 864e5); return kind === 0 ? day : kind === 1 ? Math.floor((day + 3) / 7) : d.getUTCFullYear() * 12 + d.getUTCMonth(); };
+/**
+ * Can owner keys alone send out everything this Safe holds, over time, by payments that were approved before? They go to the payees of
+ * those payments only. `list`: what activeRules gave, each with what is `left` in this period.
+ */
+export function coveredBy(list, f) {
+  const today = Math.floor(f.now / 86400), reach = {}, add = (token, n) => { const k = token || zeroAddress; reach[k] = (reach[k] || 0n) + n; };
+  for (const { a, rule, left } of list) {
+    const all = left + rule[0] * BigInt(periodOf(Number(rule[3]), rule[4]) - periodOf(today, rule[4])); // later periods start full
+    if (a.kind === 'budget') add(a.token, all); else for (const x of a.inner?.actions || []) if (x.kind === 'send') add(x.token.address, x.amount * all);
+  }
+  const held = Object.entries(f.holds).filter(([, n]) => n > 0n);
+  return held.length > 0 && held.every(([token, n]) => (reach[token] || 0n) >= n);
+}

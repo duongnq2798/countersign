@@ -31,20 +31,31 @@ export async function together(rpc, calls, over) {
   return decodeFunctionResult({ abi: mc, functionName: 'aggregate3', data: await rpc('eth_call', [{ to: MULTICALL, data }, 'latest', ...(over ? [over] : [])]) }).map((r) => ({ ok: r.success, data: r.returnData }));
 }
 export const ask = (abi, to, functionName, args = []) => ({ to, data: encodeFunctionData({ abi, functionName, args }), read: (r) => { try { return r.ok && r.data !== '0x' ? decodeFunctionResult({ abi, functionName, data: r.data }) : null; } catch { return null; } } });
+/** The genuine code that a Safe runs, as its first storage word names it. */
+export const runsGenuine = (slot0) => { const a = addr(slot0).toLowerCase(); return a in TESTED || a in QUIET; };
+/** More owners than this are not asked about one by one: each is a question of its own, and a node turns away who asks too many. */
+const MANY = 60;
 const many = async (rpc, list) => { const out = await together(rpc, list); return list.map((q, i) => q.read(out[i])); };
 /** For a simulation: what somebody holds at the end, and the block it ran on. */
 export const holds = (token, who) => (token === zeroAddress ? ask(mc, MULTICALL, 'getEthBalance', [who]) : ask(safeAbi, token, 'balanceOf', [who]));
 export const atBlock = ask(mc, MULTICALL, 'getBlockNumber');
 
+/** Of these addresses, the Safes that X Layer says have `who` as an owner. */
+export async function ownedBy(rpc, list, who) { const own = list.length ? await many(rpc, list.map((a) => ask(safeAbi, a, 'getOwners'))) : []; return list.filter((_, i) => own[i]?.includes(getAddress(who))); }
+
 /**
  * @returns { is: 'wallet', used, off, okb } where no contract is, { is: 'contract' } for any other contract, or { is: 'safe', … }
+ * `kinds` is empty for a Safe that is not judged by its owners: code we did not test, or very many owners.
  * `holds` has OKB under the zero address; null there means that this token did not answer.
  */
 export async function readAddress(rpc, address, core = CORE) {
   const a = getAddress(address), code = await rpc('eth_getCode', [a, 'latest']), disabled = (o) => ask(eoaPolicyAbi, EOA_POLICY, 'isEoaSignDisabled', [o]);
   if (code === '0x' || code.startsWith('0xef0100')) { // the second is an ordinary account that borrows code (EIP-7702)
-    const [sent, [off, okb]] = await Promise.all([rpc('eth_getTransactionCount', [a, 'latest']), many(rpc, [disabled(a), holds(zeroAddress, a)])]);
+    const [sent, [off, okb, owners]] = await Promise.all([rpc('eth_getTransactionCount', [a, 'latest']), many(rpc, [disabled(a), holds(zeroAddress, a), ask(safeAbi, a, 'getOwners')])]);
     if (off === null || okb === null) throw new Error('incomplete answer');
+    // A node that is behind does not know a new Safe yet. So nothing is called a wallet before the code was asked for twice, and while it
+    // answers like a Safe it is none.
+    if (code === '0x' && (owners?.length || (await rpc('eth_getCode', [a, 'latest'])) !== '0x')) throw new Error('the node is behind');
     return { is: 'wallet', address: a, used: BigInt(sent) > 0n || code !== '0x', off, okb };
   }
   const s = (fn, args) => ask(safeAbi, a, fn, args), genuine = PROXY.includes(keccak256(code));
@@ -57,14 +68,14 @@ export async function readAddress(rpc, address, core = CORE) {
   if (version === null || threshold === null || !owners?.length || nonce === null || !threshold) return { is: 'contract', address: a };
   if ([block, time, state, escape, level, vetoed, okb].includes(null)) throw new Error('incomplete answer');
   const singleton = addr(slot0).toLowerCase(), st = { policy: state[0], generation: state[1], lastJoint: state[2], contestedSince: state[3], vetoedAt: Number(vetoed) };
-  const off = await many(rpc, owners.map(disabled));
+  // Only a Safe with code we tested is judged by its owners. Any other contract could name thousands, for this visitor to ask about.
+  const tested = genuine && (TESTED[singleton] || QUIET[singleton]) === version, each = tested && owners.length <= MANY ? owners : [], off = each.length ? await many(rpc, each.map(disabled)) : [], kinds = {};
   if (off.includes(null)) throw new Error('incomplete answer');
-  const kinds = {};
   // A few at a time, so that a Safe with many owners does not get this visitor turned away. A question without an answer stops everything.
-  for (let i = 0; i < owners.length; i += 5) await Promise.all(owners.slice(i, i + 5).map(async (o, k) => { const has = await rpc('eth_getCode', [o, 'latest']); kinds[o] = off[i + k] ? 'off' : has === '0x' || has.startsWith('0xef0100') ? 'ordinary' : 'contract'; }));
+  for (let i = 0; i < each.length; i += 5) await Promise.all(each.slice(i, i + 5).map(async (o, k) => { const has = await rpc('eth_getCode', [o, 'latest']); kinds[o] = off[i + k] ? 'off' : has === '0x' || has.startsWith('0xef0100') ? 'ordinary' : 'contract'; }));
   return {
     is: 'safe', address: a, version, threshold: Number(threshold), owners: [...owners], kinds, nonce, modules: modules ? [...modules[0]] : null, guard: guard && addr(guard), quiet: singleton in QUIET,
-    tested: genuine && (TESTED[singleton] || QUIET[singleton]) === version, holds: { [zeroAddress]: okb, ...Object.fromEntries(known.map((x, i) => [x, sums[i]])) },
+    tested, holds: { [zeroAddress]: okb, ...Object.fromEntries(known.map((x, i) => [x, sums[i]])) },
     block: Number(block), now: Number(time), level: Number(level), state: st, exit: C.readExit(st, { newPolicy: escape[0], queuedAt: escape[1], readyAt: escape[2] }, Number(time)),
   };
 }

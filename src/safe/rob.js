@@ -7,7 +7,7 @@ import { CORE, HANDLER, policyFor } from '../../core/live.js';
 import { approvedSignature, plainTx, safeTxHash } from '../../core/safe-tx.js';
 import { GUARD_SLOT, ask, atBlock, holds, together } from '../check.js';
 
-const abi = parseAbi(['function addOwnerWithThreshold(address,uint256)', 'function transfer(address,uint256)', 'function isOwner(address) view returns (bool)', 'function getThreshold() view returns (uint256)']);
+const abi = parseAbi(['function getStorageAt(uint256,uint256) view returns (bytes)', 'function addOwnerWithThreshold(address,uint256)', 'function transfer(address,uint256)', 'function isOwner(address) view returns (bool)', 'function getThreshold() view returns (uint256)']);
 const YES = pad('0x1'), inMap = (type, key, slot) => keccak256(encodeAbiParameters([{ type }, { type: 'bytes32' }], [key, slot])), agreed = (owner, hash) => inMap('bytes32', hash, inMap('address', owner, pad('0x8')));
 /** Somebody who has never held anything, so whatever is there afterwards was stolen. */
 export const stranger = () => getAddress(toHex(crypto.getRandomValues(new Uint8Array(20))));
@@ -37,10 +37,15 @@ async function run(rpc, steps, p, more) {
   return { out, block: Number(seen[0]), theft: { ...out[steps.length - 1], ...p.after(seen.slice(1)) } };
 }
 
-/** The theft on the Safe as it is. `bare`: without its guard, to show what the guard is worth. */
-export async function rob(rpc, f, take, thief, { bare = false } = {}) {
-  const p = plan(f, take, thief), { block, theft } = await run(rpc, [p.exec(theftCalls(f.address, take, thief), f.nonce)], p, bare ? { [GUARD_SLOT]: pad('0x') } : undefined);
-  return { ...theft, block };
+/**
+ * The theft on the Safe as it is, after asking in the same call which guard it has and whether our contract calls it protected.
+ * `bare`: without its guard, to show what the guard is worth. `leave`: an exit is open, so the thief takes the guard off first.
+ */
+export async function rob(rpc, f, take, thief, { bare = false, leave = false, core = CORE } = {}) {
+  const p = plan(f, take, thief), guard = ask(abi, f.address, 'getStorageAt', [BigInt(GUARD_SLOT), 1n]), level = ask(C.abi, core, 'level', [f.address]);
+  const steps = [guard, level, ...(leave ? [p.exec([{ to: f.address, data: C.safeCall('setGuard', [zeroAddress]) }], f.nonce)] : []), p.exec(theftCalls(f.address, take, thief), f.nonce + (leave ? 1n : 0n))];
+  const { out, block, theft } = await run(rpc, steps, p, bare ? { [GUARD_SLOT]: pad('0x') } : undefined), was = guard.read(out[0]);
+  return { ...theft, block, guard: was && getAddress(`0x${was.slice(-40)}`), level: Number(level.read(out[1]) ?? 0n), ...(leave && { left: out[2].ok }) };
 }
 
 /** Keys made for this page only, and their proof that they belong together. They are never written anywhere. */
