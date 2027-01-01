@@ -36,7 +36,7 @@ You can create a Safe with Countersign already on, in one transaction. Or add it
 
 A project keeps its treasury in a Safe that needs two of three signatures. Malware reaches two laptops. The thief now has two keys, and two keys are all the Safe asks for. Minutes later it is empty, and every signature on the theft is genuine.
 
-This happens. In June 2026, malware on one computer took enough keys to control two Safes, one that needed 3 of 6 signatures and one that needed 3 of 5. The reported loss was about $36 million ([analysis by Halborn](https://www.halborn.com/blog/post/explained-the-humanity-protocol-hack-june-2026)). A required key on a different device is what those Safes did not have.
+This happens. In June 2026, malware on one developer's computer took three keys for each of two Safes. The estimated loss was about $36 million ([analysis by Halborn](https://www.halborn.com/blog/post/explained-the-humanity-protocol-hack-june-2026)). Every one of those keys was on that computer. A required key on a different device would not have been.
 
 A quantum computer would reach the same result by another road. All owner keys use the same kind of mathematics, so a machine that can work out one of them can work out all of them. Two of three or five of seven makes little difference.
 
@@ -72,7 +72,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00002 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
-| **Check our claims** | `npm ci && npm run verify`: 53 checks against mainnet in under a minute. No key, nothing is sent | Node.js |
+| **Check our claims** | `npm ci && npm run verify`: 113 checks against mainnet in under a minute. No key, nothing is sent | Node.js |
 
 ## For reviewers
 
