@@ -232,3 +232,19 @@ Run on the same day, before the last site changes, which did not touch the code 
 - More than one real phone, or a real screen reader. Other phone sizes were emulated in Chrome.
 - Safari and Firefox.
 - A released OKX Wallet in the app.
+
+## 2 January 2027: a page for every Safe, the visitor's phone as the lock, and receipts
+
+Three changes were built apart from each other. For each, a second AI reviewer then tried to break it, and the builder reproduced and fixed what was found: 14 findings for the page of a Safe, 8 for the demo, 14 for the app. The ones that mattered most:
+
+| Found | Now |
+|---|---|
+| A contract that pretends to be a Safe could make the app show "Paid" | "Paid" needs genuine Safe code at that block and, for tokens, the token's own record of the transfer. Otherwise the page says that it cannot confirm it |
+| The page of a Safe said "failed" when the owners had just switched Countersign off | The protection is read in the same call as the simulated theft |
+| A second click at the payment step of the demo threw the Safe away | The way out is a small link in another place, and the heading takes the focus |
+| A theft that failed because the payment had just gone through was called refused | Only the contract's own reason, `PostQuantumApprovalRequired`, counts as refused |
+| A list of Safes said "Nothing waits" while one had an announced exit | That Safe comes first, in red |
+
+Run on the merged version: core 239/239, what became of a payment 57/57, the page of a Safe 71/71, demo engine 11/11, fee wallet 16/16, phone keys 8/8, Safe's service 19/19, the live demo 114/114. On a private copy of X Layer: the steps of the app at 1000 and 390 px, a computer and a phone as two separate browsers (both said Paid 0.3 s apart), and the demo with a phone as the lock.
+
+Not checked: Safari, Firefox, and the new screens on a real phone.

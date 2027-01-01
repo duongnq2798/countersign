@@ -96,6 +96,9 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **A key that is born on the phone** | Scan a code while creating the Safe. The phone makes its own key and keeps it. Seven words on both screens prove it is the right one | The computer with the owner's wallet never sees the approval key |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
 | **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
+| **Both screens say Paid** | The approver slides on the phone, and the order on the owner's screen gets its stamp by itself. In our tests the two were under a second apart | Nobody has to ask whether it went through |
+| **A receipt anyone can open** | Each payment has a link with who signed, how it was allowed, the time and the fee, read from X Layer. It says Paid only when the chain shows it | Send it to a supplier or an accountant. They need no wallet |
+| **Is this the right address?** | The order says whether this Safe has paid that address before. If it only looks like one you paid, both are shown in full with the difference marked | Look-alike addresses are a common way to steal a payment |
 | **A history you can check** | How each payment was allowed, read from its receipt | No need to trust our records |
 
 The contract also supports up to 8 approval keys with a threshold. The app sets up one.
@@ -157,7 +160,7 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 |---|---|---|
 | [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), with their own money. The Safe is [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | 1 January 2027, 16:59 UTC | 0.00002781 |
 | [They **put 0.001 OKB in**](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from their own wallet | 1 January 2027, 17:15 UTC | paid by them |
-| [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306): 0.0005 OKB, accepted by X Layer's post-quantum verifier | 1 January 2027, 17:41 UTC | 0.00000411 |
+| [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306): 0.0005 OKB, accepted by X Layer's post-quantum verifier. [Its receipt in the app](https://countersignpq.com/app#/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E/tx/0x5ef6fabe558e7f6f2bec9aa446ad9bd0678c13a988bccb72b96bdef4f584825e) | 1 January 2027, 17:41 UTC | 0.00000411 |
 
 We invited this person. None of our accounts owns the Safe, made it or paid its fee. The payment went back to their own wallet: it was their first try. The fee came from the small fee key on their device. [What we said about the Safe that day](https://x.com/countersign_pq/status/2139046360842485869).
 
