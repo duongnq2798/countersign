@@ -14,12 +14,13 @@ async function get(path, fetcher) {
   try { return await r.json(); } catch { throw new ServiceDown('unreadable answer'); }
 }
 
-/** Checks one record. `signatures` are proven here; `claims` are contract signatures that only the chain can confirm. `owners` must come from the chain, never from the service. Throws BadInput if the record lies about its hash. */
+/** Checks one record. `signatures` are proven here; `claims` are contract signatures that only the chain can confirm. `owners` must come from the chain, never from the service. `chain` is where it is said to have run, which its receipt has to show. Throws BadInput if the record lies about its hash. */
 export async function checkRecord(safe, raw, owners) {
   const tx = parseTx(raw), hash = safeTxHash(safe, tx);
   if (getAddress(raw.safe) !== getAddress(safe)) throw new BadInput('This transaction belongs to another Safe');
   if (String(raw.safeTxHash).toLowerCase() !== hash) throw new BadInput('The hash does not match the transaction');
-  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners), claims: contractClaims(raw.confirmations, owners) };
+  const chain = /^0x[0-9a-f]{64}$/i.test(raw.transactionHash || '') ? raw.transactionHash.toLowerCase() : null;
+  return { tx, hash, signatures: await ownerSignatures(hash, raw.confirmations, owners), claims: contractClaims(raw.confirmations, owners), ...(chain && { chain }) };
 }
 
 /** Transactions waiting at or after `nonce`. Records that fail a check are counted, not shown. */
@@ -45,6 +46,12 @@ export async function nextFree(safe, nonce, owners, fetcher = fetch, taken = [])
   return n;
 }
 
+/** Records that are said to have run with this number. */
+export async function byNumber(safe, nonce, fetcher = fetch) {
+  const page = await get(`/v2/safes/${getAddress(safe)}/multisig-transactions/?executed=true&nonce=${nonce}&limit=5`, fetcher), out = [];
+  for (const raw of page?.results || []) try { const r = await checkRecord(safe, raw, []); if (r.tx.nonce === nonce && r.chain) out.push(r); } catch { /* not what it claims to be */ }
+  return out;
+}
 export async function byHash(safe, hash, owners, fetcher = fetch) {
   const raw = await get(`/v2/multisig-transactions/${hash}/`, fetcher);
   if (!raw) return null;

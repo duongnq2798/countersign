@@ -8,7 +8,8 @@ import { concat, decodeAbiParameters, decodeFunctionData, encodeAbiParameters, e
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { compile, inputFor } from './compile.mjs';
 import { ownerStorage } from './okx-account.mjs';
-import { okxTypedData } from '../core/countersign.js';
+import { abi as coreAbi, okxTypedData, readDecision, readExec } from '../core/countersign.js';
+import { describe } from '../core/decode.js';
 import { safeTxHash, parseTx } from '../core/safe-tx.js';
 import { EOA_POLICY, OKX_CODE } from '../core/okx.js';
 import { mlDsaKey } from '../core/pqc.js';
@@ -58,17 +59,34 @@ async function replay(extra) {
   const [r] = decodeAbiParameters([{ type: 'tuple[]', components: [{ name: 'ok', type: 'bool' }, { name: 'gas', type: 'uint256' }, { name: 'ret', type: 'bytes' }] }], out);
   return r.slice(before + 1); // others may have added steps meanwhile
 }
-const read = async (to, data, value) => { const [r] = await replay([step({ to, data, value })]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
+// Several people watch the same screens, so the same question is answered from memory for a moment, as long as nothing was sent in between.
+const said = new Map(), read = (to, data, value) => { const k = [to, data, value, steps.length, skipped].join().toLowerCase(), was = said.get(k); if (was && Date.now() - was.at < 2500) return was.job; if (said.size > 500) said.clear(); const job = readNow(to, data, value); said.set(k, { at: Date.now(), job }); job.catch(() => said.delete(k)); return job; };
+const readNow = async (to, data, value) => { const [r] = await replay([step({ to, data, value })]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return r.ret; };
 const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;bytes callData;bytes32 accountGasLimits;uint256 preVerificationGas;bytes32 gasFees;bytes paymasterAndData;bytes signature;}', 'function handleOps(Op[] ops,address beneficiary)', 'event UserOperationEvent(bytes32 indexed userOpHash,address indexed sender,address indexed paymaster,uint256 nonce,bool success,uint256 actualGasCost,uint256 actualGasUsed)']);
 let height = Number(await live('eth_blockNumber', []));
+const height_ = async () => (height = Math.max(height, Number(await live('eth_blockNumber', []))));
+/** eth_call shows no events, so those the app reads are made here from the call and from what the contract said before and after it. */
+const ran = new Map(), RAN = parseAbi(['event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)']), MOVED = parseAbi(['event Transfer(address indexed from,address indexed to,uint256 value)']);
+async function eventsOf(one, go) {
+  const event = (address, abi, eventName, args, data = '0x') => ({ address, topics: encodeEventTopics({ abi, eventName, args }), data }), num = (n) => pad(toHex(n));
+  const done = (safe, h) => event(safe, RAN, 'ExecutionSuccess', { txHash: h }, num(0n)), ask = async (fn, args) => BigInt(await readNow(CORE, encodeFunctionData({ abi: coreAbi, functionName: fn, args })));
+  const moved = (safe, tx) => describe(tx, { safe }).actions.filter((a) => a.kind === 'send' && a.token.address).map((a) => event(a.token.address, MOVED, 'Transfer', { from: safe, to: a.to }, num(a.amount)));
+  let d = null; try { if (one.to === CORE) d = decodeFunctionData({ abi: coreAbi, data: one.data }); } catch { /* not a call the app makes */ }
+  if (d?.functionName === 'execute') { await go(); const [safe, h, proof] = d.args; return { hash: h, logs: [event(CORE, coreAbi, 'Countersigned', { safe, safeTxHash: h }, num(BigInt(proof.slice(0, 4)))), ...moved(safe, readExec(d.args[3], 0n).tx), done(safe, h)] }; }
+  if (!one.data.startsWith('0x6a761202')) { await go(); return { logs: [] }; }
+  const x = readExec(one.data, BigInt(await readNow(one.to, enc('nonce')))), h = safeTxHash(one.to, x.tx), was = await ask('level', [one.to]), ok = readDecision(await ask('decision', [one.to, h]), clock()).approved;
+  await go(); const now = await ask('level', [one.to]);
+  return { hash: h, logs: [...(ok && was ? [event(CORE, coreAbi, 'Countersigned', { safe: one.to, safeTxHash: h }, num(2n ** 256n - 1n))] : was && now ? [event(CORE, coreAbi, 'RuleUsed', { safe: one.to, ruleId: zeroHash }, num(0n))] : was ? [event(CORE, coreAbi, 'EscapeUsed', { safe: one.to, newPolicy: zeroAddress })] : now ? [event(CORE, coreAbi, 'Protected', { safe: one.to, policy: zeroAddress })] : []), ...moved(one.to, x.tx), done(one.to, h)] };
+}
 async function send({ from: sender, to, data = '0x', value }) {
   let one = step({ to, data, value }), op = null;
   if (one.to === EP) { op = decodeFunctionData({ abi: epAbi, data }).args[0][0]; one = { to: getAddress(op.sender), data: op.callData }; }
   const [r] = await replay([one]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
-  if (r.ok) steps.push(tick(clock()), one);
-  height = Math.max(height + 1, Number(await live('eth_blockNumber', []).catch(() => 0)));
-  const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
-  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs, ret: r.ret });
+  const at = clock(), told = r.ok && !op ? await eventsOf(one, async () => steps.push(tick(at), one)) : { logs: [] };
+  if (r.ok && op) steps.push(tick(at), one);
+  const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : told.logs;
+  await height_(); if (told.hash) ran.set(told.hash, hash);
+  txs.set(hash, { transactionHash: hash, blockTimestamp: toHex(at), input: data, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs, ret: r.ret });
   console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', one.data.slice(0, 10), 'to', one.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
   return hash;
 }
@@ -81,9 +99,8 @@ const methods = {
   dev_sign: async ([hash, n]) => { proposals.get(hash).confirmations.push({ signature: await privateKeyToAccount(owners[n - 1].key).sign({ hash }) }); return true; }, // an owner on another device
   dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
-  eth_chainId: async () => '0xc4', eth_blockNumber: async () => toHex(height = Math.max(height, Number(await live('eth_blockNumber', [])))),
   // With `true` it lists what was sent here at that height, so a page can find a transaction that failed and left no event.
-  eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', [p[0], false])), timestamp: toHex(clock()), ...(p[1] && { transactions: [...txs.values()].filter((x) => x.blockNumber === p[0]).map((x) => ({ hash: x.transactionHash, from: x.from, to: x.to, input: x.data })) }) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
+  eth_chainId: async () => '0xc4', eth_blockNumber: async () => toHex(await height_()), eth_getBlockByNumber: async (p) => { const mine = [...txs.values()].find((x) => x.blockNumber === p[0]); return { ...(await live('eth_getBlockByNumber', [p[0], false])), timestamp: mine ? mine.blockTimestamp : toHex(clock()), ...(p[1] && { transactions: [...txs.values()].filter((x) => x.blockNumber === p[0]).map((x) => ({ hash: x.transactionHash, from: x.from, to: x.to, input: x.data })) }) }; }, eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
   eth_getCode: async ([a]) => read(PEEK, a.toLowerCase()),
   eth_getStorageAt: async ([a, slot]) => (getAddress(a) === SAFE ? decodeAbiParameters([{ type: 'bytes' }], await read(a, enc('getStorageAt', [BigInt(slot), 1n])))[0] : live('eth_getStorageAt', [a, slot, 'latest'])),
   dev_fund: async ([a, n = toHex(2n * 10n ** 14n)]) => { funded.set(a.toLowerCase(), n); return true; }, eth_getTransactionCount: async ([a, at]) => toHex([...txs.values()].filter((x) => x.from?.toLowerCase() === a.toLowerCase() && (!/^0x/.test(at) || Number(x.blockNumber) <= Number(at))).length),
@@ -91,12 +108,14 @@ const methods = {
   eth_estimateGas: async ([t]) => { const [r] = await replay([step(t)]); if (!r.ok) throw Object.assign(new Error('execution reverted'), { code: 3, data: r.ret }); return toHex((r.gas * 5n) / 4n + 100000n); },
   eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },
   eth_getTransactionReceipt: async ([h]) => txs.get(h) || null, eth_getTransactionByHash: async ([h]) => txs.get(h) || null,
-  // Enough for the pages that look for the transaction of one Safe: any successful one that mentions it.
-  eth_getLogs: async ([q]) => (q.topics?.[0] === ENROLLED ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.startsWith(ENROLL) && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber, topics: [ENROLLED, q.topics[1], x.ret] })) : q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
+  // Enough for the pages that look for the transaction of one Safe: any successful one that mentions it, and what a Safe itself ran.
+  eth_getLogs: async ([q]) => (q.address && q.address.toLowerCase() !== CORE.toLowerCase() ? [...txs.values()].filter((x) => BigInt(x.blockNumber) >= BigInt(q.fromBlock)).flatMap((x) => x.logs.filter((l) => l.address.toLowerCase() === q.address.toLowerCase() && [q.topics[0]].flat().includes(l.topics[0])).map((l) => ({ ...l, transactionHash: x.transactionHash, blockNumber: x.blockNumber }))) : q.topics?.[0] === ENROLLED ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.startsWith(ENROLL) && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber, topics: [ENROLLED, q.topics[1], x.ret] })) : q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
 };
 // ---- Safe's transaction service, only the parts the app uses
 let serviceIs = 'up', walletIs = 'okx';
 const made = new Map(), asks = new Map(), known = (a) => (asks.get(a) || 0) > 3; // Safes the app created here, with their owners
+/** A record as the service gives it once it has seen the payment run. */
+const kept = (p) => { const t = txs.get(ran.get(p.safeTxHash)); return t ? { ...p, isExecuted: true, isSuccessful: true, transactionHash: t.transactionHash, blockNumber: Number(t.blockNumber), executionDate: new Date(Number(t.blockTimestamp) * 1000).toISOString() } : p; };
 async function service(req, path, body) {
   let m;
   if (req.method === 'POST' && (m = path.match(/^\/v1\/safes\/(0x\w+)\/multisig-transactions\/$/))) {
@@ -108,12 +127,12 @@ async function service(req, path, body) {
     return [201, {}];
   }
   if (req.method === 'POST' && (m = path.match(/^\/v1\/multisig-transactions\/(0x\w+)\/confirmations\/$/))) { if (body.signature.length > 10002) return [400, {}]; proposals.get(m[1])?.confirmations.push({ signature: body.signature }); return [201, {}]; } // the real one is said to take at most 5,000 bytes here, but not for a new payment
-  if ((m = path.match(/^\/v2\/multisig-transactions\/(0x\w+)\/$/))) return proposals.has(m[1]) ? [200, proposals.get(m[1])] : [404, {}];
+  if ((m = path.match(/^\/v2\/multisig-transactions\/(0x\w+)\/$/))) return proposals.has(m[1]) ? [200, kept(proposals.get(m[1]))] : [404, {}];
   if ((m = path.match(/^\/v1\/owners\/(0x\w+)\/safes\/$/))) return [200, { safes: [...(owners.some((o) => o.address.toLowerCase() === m[1].toLowerCase()) ? [SAFE] : []), ...[...made].filter(([, who]) => who.includes(m[1].toLowerCase())).map(([a]) => a)] }];
   if ((m = path.match(/^\/v2\/safes\/(0x\w+)\/multisig-transactions\/\?(.*)$/))) {
     { const a = getAddress(m[1]); if (a !== SAFE) { asks.set(a, (asks.get(a) || 0) + 1); if (!made.has(a)) try { made.set(a, decodeAbiParameters([{ type: 'address[]' }], await read(a, enc('getOwners')))[0].map((x) => x.toLowerCase())); } catch { /* not made yet */ } } }
     const q = new URLSearchParams(m[2]), now = BigInt(await read(m[1], enc('nonce')).catch(() => 0n)), done = q.get('executed') === 'true';
-    const results = [...proposals.values()].filter((p) => p.safe === getAddress(m[1]) && (BigInt(p.nonce) < now) === done && (!q.has('nonce__gte') || p.nonce >= Number(q.get('nonce__gte')))).map((p) => ({ ...p, isExecuted: done }));
+    const results = [...proposals.values()].filter((p) => p.safe === getAddress(m[1]) && (done ? ran.has(p.safeTxHash) : BigInt(p.nonce) >= now) && (!q.has('nonce') || String(p.nonce) === q.get('nonce')) && (!q.has('nonce__gte') || p.nonce >= Number(q.get('nonce__gte')))).map(kept).sort((a, b) => (q.get('ordering') === '-nonce' ? b.nonce - a.nonce : a.nonce - b.nonce));
     return [200, { count: results.length, next: null, results }];
   }
   return [404, {}];

@@ -61,11 +61,15 @@ A new Safe shows **Put money in** on its page. Later you find it under **New pay
 3. Press **Sign as an owner**. If other owners have to sign, send them the link. An owner who took OKX's post-quantum upgrade signs with the new key on Safe 1.5.0, or presses **Approve on-chain as an owner**. On older versions only the second way works. It costs X Layer's fee.
 4. Read what the payment does. Then **slide to approve** and give your passphrase.
 
-"Paid" appears when X Layer has carried it out. **History** shows every payment and how it was approved.
+"Paid" appears when X Layer has carried it out, on every screen that has the payment open. That page is then the receipt, and **Copy link** shares it. **History** shows every payment and how it was approved.
+
+If the page says **We cannot confirm this**, X Layer has a record of the payment, but the record does not show that the money moved. Do not accept such a page as proof from anybody. Look at the transaction itself.
+
+Under the payee the order says if this Safe paid that address before. A red box means the address only looks like an earlier one: the same start and end, something else in between. Do not approve it before you have checked the address with the person you want to pay. The slider waits a few seconds while this is checked.
 
 The app also explains common requests to a contract your Safe runs, such as a new owner, a role, a pause or new code. It can read the request, not what the contract will do with it. Approve one only if you know the contract and every address shown. What the app cannot explain, it does not let you approve.
 
-If you do not recognise a payment, press **Refuse** on the device that holds the approval key. After that only the 24 words can approve it. Then press **Cancel this payment**, so that later payments do not wait behind it.
+If you do not recognise a payment, press **Something is wrong with this payment**, then **Refuse**, on the device that holds the approval key. After that only the 24 words can approve it. Then press **Cancel this payment**, so that later payments do not wait behind it.
 
 ## Pay someone regularly
 

@@ -1,6 +1,6 @@
 // Tests the shared core: hashing, owner signatures, decoding of hostile payloads, paper key. Uses our live test Safe (read-only).
 import fs from 'node:fs';
-import { concat, createPublicClient, encodeFunctionData, getAddress, hashTypedData, http, keccak256, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
+import { concat, createPublicClient, encodeFunctionData, getAddress, hashTypedData, http, keccak256, multicall3Abi, pad, parseAbi, size, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
 import { execCall, readExec } from '../core/countersign.js';
@@ -10,9 +10,13 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { ML_DSA, health, mlDsaInput, mlDsaKey, slhDsaKey } from '../core/pqc.js';
 import { readPayments } from '../core/payments.js';
 import { WORDS, fromWords, newRoot, paperKey, toWords } from '../core/paper.js';
-import { BadInput, approvedSignature, contractClaims, contractSignature, join, ownerSignatures, packSignatures, parseTx, plainTx, readContract, safeTxHash, settle, unpackSignatures } from '../core/safe-tx.js';
+import { packLink, readLink } from '../core/link.js';
+import { LOOKS, listPace, orderPace, signPace } from '../core/pace.js';
+import { callsTo, isProxy, isSingleton, tokensMoved } from '../core/receipt.js';
+import { differences, judgePayee, looksLike, pastPayees, runId, toConfirm } from '../core/payees.js';
+import { BadInput, approvedSignature, contractClaims, contractSignature, join, ownerSignatures, packSignatures, parseTx, plainTx, readContract, safeTxHash, settle, signersOf, unpackSignatures } from '../core/safe-tx.js';
 import { OKX_CODE, expired, readAnswer, saysOkx, toOwnerSignature } from '../core/okx.js';
-import { SERVICE, ServiceDown, byHash, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
+import { SERVICE, ServiceDown, byHash, byNumber, checkRecord, firstFree, nextFree, pending } from '../core/safe-service.js';
 
 let bad = 0, n = 0;
 const is = (label, ok, extra = '') => { n++; if (!ok) bad++; console.log(`${ok ? 'pass' : 'FAIL'}  ${label} ${ok ? '' : extra}`); };
@@ -250,4 +254,48 @@ phone.wipe(); await throws('a wiped key cannot sign', () => phone.sign(m));
 const hs = await health(chain); is('both X Layer verifiers are healthy', hs.mlDsa === 'ok' && hs.slhDsa === 'ok', JSON.stringify(hs));
 is('a switched-off verifier is noticed', (await health(async () => '0x')).mlDsa === 'off');
 is('a verifier that says yes to everything is noticed', (await health(async () => pad('0x1'))).slhDsa === 'wrong');
+
+// --- a payment inside a link
+{ const me = [generatePrivateKey(), generatePrivateKey()].map(privateKeyToAccount), tx = plainTx({ to: USDT0, data: encodeFunctionData({ abi: parseAbi(['function transfer(address,uint256)']), functionName: 'transfer', args: [B, 1_200_500_000n] }), nonce: 12n }), hash = safeTxHash(SAFE, tx), sigs = await Promise.all(me.map((a) => a.sign({ hash }))), who = me.map((a) => a.address);
+  const url = (p) => `https://countersignpq.com/app#/${SAFE}/tx/${hash}/${p}`, one = packLink({ tx, signatures: sigs.slice(0, 1) }), two = packLink({ tx, signatures: sigs }), plain = (b) => JSON.parse(JSON.stringify(b, (_, v) => (typeof v === 'bigint' ? String(v) : v)));
+  is('a payment fits in a link short enough for a clear code', url(one).length < 330 && url(two).length < 420, `${url(one).length} ${url(two).length}`);
+  const r = await checkRecord(SAFE, readLink(two, { safe: SAFE, hash }), who); is('and comes back the same, with both signatures', r.hash === hash && r.signatures.length === 2 && JSON.stringify(plain(r.tx)) === JSON.stringify(plain(tx)));
+  const odd = { ...tx, value: 5n, operation: 1, safeTxGas: 7n, baseGas: 256n, gasPrice: 9n, gasToken: USDT0, refundReceiver: A, data: `0x${'00'.repeat(700)}ff00`, nonce: 2n ** 200n }, h2 = safeTxHash(SAFE, odd); is('every field travels, however unusual', (await checkRecord(SAFE, readLink(packLink({ tx: odd }), { safe: SAFE, hash: h2 }), [])).hash === h2);
+  const old = btoa(unescape(encodeURIComponent(JSON.stringify(plain({ ...tx, safe: SAFE, safeTxHash: hash, confirmations: [{ signature: sigs[0] }] }))))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); is('links from before still open', (await checkRecord(SAFE, readLink(old, { safe: SAFE, hash }), who)).signatures.length === 1);
+  let caught = 0, tried = 0; for (let k = 1; k < one.length; k += 7) { tried++; const x = one.slice(0, k) + (one[k] === 'A' ? 'B' : 'A') + one.slice(k + 1); try { const c = await checkRecord(SAFE, readLink(x, { safe: SAFE, hash }), who); if (c.signatures.length === 0 || c.hash === hash) caught++; } catch { caught++; } } is('a changed letter never gives another payment or another signature', caught === tried, `${caught}/${tried}`);
+  for (const [why, x] of [['cut short', one.slice(0, -5)], ['too long', `${one}AAAA`], ['nonsense', 'hello'], ['empty', '']]) await throws(`a link that is ${why} is no payment`, () => readLink(x, { safe: SAFE, hash }));
+  is('a receipt names its transaction', readLink(packLink({ tx, chain: h2 }), { safe: SAFE, hash }).transactionHash === h2); is('and the check passes it on', (await checkRecord(SAFE, { ...readLink(packLink({ tx, chain: h2 }), { safe: SAFE, hash }) }, [])).chain === h2);
+  // who signed, when the owners may have changed since
+  const list = sigs.map((signature) => ({ signature })), made = { signature: approvedSignature(A) }, by = async (l, o) => { const r = await signersOf(hash, l, o); return `${r.names.map((x) => x.owner).sort()}|${r.all}`; }, both = [...who].sort().join();
+  is('who signed is read from the payment itself', await by(list, { owners: who }) === `${both}|true`); is('a name somebody wrote behind the signatures is not one', await by([...list, made], { owners: [...who, A] }) === `${both}|false` && await by([...list, made], { owners: who }) === `${both}|false`);
+  is('an approval counts when the Safe has it', (await by([...list, made], { owners: [...who, A], agreed: [getAddress(A)] })).endsWith('|true')); is('somebody who is no owner today is not named', await by(list, { owners: [who[0]] }) === `${who[0]}|false`); is('nor is a signature nobody can read', await by([...list, { signature: `0x${'00'.repeat(64)}63` }], { owners: who }) === `${both}|false`);
+  const word = contractSignature(A, '0x1234'); is('a signature of an owner’s account counts when that account confirmed it', await by([{ signature: word }], { owners: [A] }) === '|false' && (await signersOf(hash, [{ signature: word }], { owners: [A], known: [{ signature: word }] })).all);
+  // the call that was sent
+  const sent = execCall(tx, packSignatures([{ owner: who[0], signature: sigs[0] }], 1)), CORE2 = '0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e', MC = '0xcA11bde05977b3631167028862bE2a173976CA11', at = (to, input, nonce = 12n) => callsTo(SAFE, { to, input }, { core: CORE2, nonce }).map((x) => x.hash).join(), inside = (safe) => encodeFunctionData({ abi: C.abi, functionName: 'execute', args: [safe, hash, '0x01', sent] }), steps = (allowFailure, target = SAFE) => encodeFunctionData({ abi: multicall3Abi, functionName: 'aggregate3', args: [[{ target: A, allowFailure: false, callData: '0x' }, { target, allowFailure, callData: sent }]] });
+  is('a payment is read from the call that was sent', at(SAFE, sent) === hash); is('not under another number', at(SAFE, sent, 13n) !== hash); is('also inside Countersign', at(CORE2, inside(SAFE)) === hash); is('another call is none', at(SAFE, '0x12345678') === '' && at(null, sent) === '');
+  is('not when a stranger’s contract was given the same bytes', at(A, sent) === '' && at(A, inside(SAFE)) === ''); is('nor when Countersign was asked for another Safe', at(CORE2, inside(A)) === ''); is('a step that may not fail counts, one that may does not', at(MC, steps(false)) === hash && at(MC, steps(true)) === '' && at(MC, steps(false, A)) === ''); }
+// --- what a receipt proves
+{ const code = JSON.parse(fs.readFileSync(new URL('./safe-proxy.json', import.meta.url))).code, w = (a) => `0x${'0'.repeat(24)}${a.slice(2)}`, pay = (to, amount, address = USDT0) => ({ kind: 'send', to, amount, token: { address } }), log = (from, to, n, address = USDT0) => ({ address, topics: ['0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef', w(from), w(to)], data: toHex(n, { size: 32 }) });
+  is('a real Safe is known by its code', isProxy(code) && !isProxy(code.replace('6080', '6081')) && !isProxy('0x')); is('and by what stands behind it', isSingleton(w('0x29fcB43b46531BcA003ddC8FCB67FFE91900C762')) && !isSingleton(w(A)) && !isSingleton('0x'));
+  is('a token payment needs the token’s own record', tokensMoved(SAFE, [pay(A, 5n)], [log(SAFE, A, 5n)]) && !tokensMoved(SAFE, [pay(A, 5n)], []));
+  for (const [why, l] of [['another payee', log(SAFE, B, 5n)], ['another amount', log(SAFE, A, 4n)], ['another sender', log(B, A, 5n)], ['another token', log(SAFE, A, 5n, B)]]) is(`not a record with ${why}`, !tokensMoved(SAFE, [pay(A, 5n)], [l]));
+  is('two equal payments need two records', !tokensMoved(SAFE, [pay(A, 5n), pay(A, 5n)], [log(SAFE, A, 5n)]) && tokensMoved(SAFE, [pay(A, 5n), pay(A, 5n)], [log(SAFE, A, 5n), log(SAFE, A, 5n)])); is('OKB writes none, and is not asked about', tokensMoved(SAFE, [pay(A, 5n, null)], [])); }
+{ const other = all.filter((r) => r.isExecuted), want = other.at(-1), got = await byNumber(SAFE, BigInt(want.nonce), async () => new Response(JSON.stringify({ results: [want, { ...other[0], nonce: want.nonce }, { ...want, transactionHash: null }] })));
+  is('of the records for one number, only the honest one counts', got.length === 1 && got[0].hash === want.safeTxHash && got[0].chain === want.transactionHash); }
+
+// --- was this payee paid before?
+{ const P = '0x1234000000000000000000000000000000005678', FAKE = '0x1234ff00000000000000000000000000000f5678', Q = '0x9999000000000000000000000000000000005678', c = (k) => `0x${String(k).padStart(64, '0')}`, run = (nonce, to = [], clear = true) => ({ nonce: BigInt(nonce), chain: c(nonce), hash: c(nonce + 50), to, clear }), ids = (l) => l.map((x) => x.chain).join(), ok = (v = true) => new Map([0, 1, 2, 3, 4].map((k) => [`${c(k)}/${c(k + 50)}`, v]));
+  is('same ends, other address', looksLike(P, FAKE) && !looksLike(P, Q) && !looksLike(P, P.toUpperCase().replace('0X', '0x'))); const d = differences(FAKE, P); is('what differs is marked, and nothing is lost', d.map((x) => x.text).join('') === getAddress(FAKE) && d.filter((x) => x.diff).map((x) => x.text.toLowerCase()).join() === 'ff,f');
+  const whole = pastPayees([run(0), run(1, [P, P]), run(2, [A]), run(3, [P])], { nonce: 4n }), two = judgePayee(P, whole, ok()); is('paid twice before, counted once for each transaction', two.kind === 'before' && two.times === 2 && !two.least && two.last.chain === c(3));
+  is('only the receipts that are needed are read', ids(toConfirm([P], whole)) === [c(3), c(1)].join() && toConfirm([B], whole).length === 0); is('new, when every number is accounted for', judgePayee(B, whole, ok()).kind === 'first'); is('one with the same ends is named', judgePayee(FAKE, whole, ok()).kind === 'first' && judgePayee(FAKE, whole, ok()).alike[0].to === getAddress(P) && judgePayee(FAKE, whole, ok()).alike[0].sure && ids(toConfirm([FAKE], whole)).includes(c(3)));
+  is('listed but on no receipt: not known', judgePayee(P, whole, ok(false)).kind === 'unknown' && judgePayee(FAKE, whole, ok(false)).kind !== 'first'); for (const [why, m] of [['shows something else', ok(false)], ['is not there', new Map()]]) { const x = judgePayee(FAKE, whole, m); is(`the warning stays when the receipt ${why}, and says that it is not confirmed`, x.alike.length === 1 && !x.alike[0].sure); }
+  const real = run(1, [P]), lie = { ...run(2, [B]), chain: real.chain }, past2 = pastPayees([real, lie], { nonce: 3n }); is('a made-up payment that points at a real receipt proves nothing', runId(real) !== runId(lie) && judgePayee(B, past2, new Map([[runId(real), true], [runId(lie), false]])).kind === 'unknown');
+  for (const [why, past] of [['older ones are missing', pastPayees([run(3, [A])], { nonce: 4n, more: true })], ['a number is missing', pastPayees([run(0), run(3, [A])], { nonce: 4n })], ['one is not understood', pastPayees([run(0, [], false), run(1, [A])], { nonce: 2n })], ['a module can pay too', pastPayees([run(0), run(1, [A])], { nonce: 2n, modules: true })], ['a number is there twice', pastPayees([run(0), run(1, [A]), run(1, [Q])], { nonce: 2n })]]) is(`never called new when ${why}`, judgePayee(B, past, ok()).kind === 'absent');
+  is('and nothing is said when nothing was checked', judgePayee(B, pastPayees([], { nonce: 1n }), ok()).kind === 'unknown'); is('a Safe that never ran anything has no earlier payee', judgePayee(B, pastPayees([], { nonce: 0n }), ok()).kind === 'first');
+  is('with a gap it is "at least"', judgePayee(P, pastPayees([run(3, [P])], { nonce: 4n }), ok()).least === true); }
+
+// --- how often an open page asks
+{ const M = 60_000; is('an open order is asked about once a second', orderPace(0) === 1000); is('less after some minutes, and not at all after ten', orderPace(4 * M) > 1000 && orderPace(10 * M) === 0 && listPace(10 * M, 0) === 0 && signPace(10 * M, 0) === 0);
+  is('the list every ten seconds at first, then less', listPace(0, 0) === 10_000 && listPace(0, 5 * M) === 30_000); is('and less again when the service is busy', listPace(0, 0, true) === M && signPace(0, 0, true) === M);
+  is('the first looks for what happened are quick, the last is later than the service needs', LOOKS[0] === 0 && LOOKS[1] === 500 && LOOKS.reduce((a, b) => a + b) > 30_000); }
 console.log(`${n - bad}/${n} passed`); process.exit(bad ? 1 : 0);

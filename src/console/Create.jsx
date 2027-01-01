@@ -11,7 +11,7 @@ import { keysPublished, loadPolicy, loadSafe, switchedOff } from './net.js';
 import { takePurse } from './purse.js';
 import { Fund } from './Fund.jsx';
 import { CheckWords } from './Order.jsx';
-import { Btn, CopyBtn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
+import { Btn, CopyBtn, Hand, NoWallet, OKB, Status, atTitle, coarse, go, hold, link, linesOf, money, useTask } from './ui.jsx';
 import { canPasskey, createKey, job, keyFor } from './vault.js';
 
 const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -222,10 +222,15 @@ export function Unfinished({ t, list }) {
  * later time means a payment was approved since.
  */
 const firstJoint = (safe) => { const k = `countersign/joint/${safe.address}`, now = Number(safe.state.lastJoint); try { const was = Number(localStorage.getItem(k)); if (was) return was; localStorage.setItem(k, now); } catch { /* private window */ } return now; };
+/** A first payment nobody has to think about: 0.0001 OKB. */
+const TRY = 100_000_000_000_000n;
 /** What to do first with a protected Safe. Each line is ticked from what X Layer says, not from what was pressed. */
-export function First({ t, safe }) {
+export function First({ t, safe, propose: Propose, wallet, onWallet, host }) {
   const since = useMemo(() => firstJoint(safe), [safe.address]), funded = safe.okb > 0n || Object.keys(TOKENS).some((x) => safe.holds[x] > 0n), paid = safe.nonce > 1n && Number(safe.state.lastJoint) > since;
-  return <ol className="first">{[[funded, t.first.fund, t.first.fundD], [paid, t.first.pay, t.first.payD]].map(([done, h, d], i) => <li key={h} className={done ? 'did' : ''}><span className="nr">{done ? '✓' : i + 1}</span><div><b>{h}</b><p>{d}</p></div></li>)}</ol>;
+  const owner = wallet && safe.owners.includes(wallet.address), amount = safe.okb > TRY ? TRY : safe.okb, calls = useMemo(() => (owner && amount ? A.paymentCalls([{ to: wallet.address, amount }], null) : null), [owner, wallet, amount]);
+  // The payee is the connected owner, so there is no address to paste and nothing to lose in it.
+  const attempt = !paid && amount > 0n && !host && Propose && (owner ? <><Propose {...{ t, safe, wallet, onWallet, calls }} label={t.first.tryGo(money(amount, OKB))} /><p className="fine">{t.first.tryD}</p></> : !wallet && <><div className="acts"><Btn second onClick={onWallet}>{t.wallet}</Btn></div><p className="fine">{t.first.tryConnect}</p></>);
+  return <ol className="first">{[[funded, t.first.fund, t.first.fundD], [paid, t.first.pay, t.first.payD, attempt]].map(([done, h, d, more], i) => <li key={h} className={done ? 'did' : ''}><span className="nr">{done ? '✓' : i + 1}</span><div><b>{h}</b><p>{d}</p>{more}</div></li>)}</ol>;
 }
 /** X Layer's servers can be a few blocks apart, so the Safe, or its protection, may not be visible yet. */
 export function Waiting({ t, address, safe, refresh }) {
@@ -236,6 +241,6 @@ export function Waiting({ t, address, safe, refresh }) {
 /** The end of both ways in. */
 export function Ready({ t, safe, ...p }) {
   return <section className="page ready"><div className="seal-sheet"><Field n={linesOf(safe)} /><h1 data-clear>{t.ready.h}</h1><p data-clear>{t.ready.d(safe.threshold, safe.owners.length)}</p></div>
-    <code className="whole">{safe.address}</code><h2>{t.ready.next}</h2><First t={t} safe={safe} /><Fund {...{ t, safe, ...p }} />
+    <code className="whole">{safe.address}</code><h2>{t.ready.next}</h2><First {...{ t, safe, ...p }} /><Fund {...{ t, safe, ...p }} />
     <div className="acts"><Btn onClick={() => go(safe.address)}>{t.ready.go}</Btn><Btn quiet onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn></div></section>;
 }

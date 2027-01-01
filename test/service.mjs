@@ -7,7 +7,7 @@ import { amount } from '../alerts/words.js';
 
 let good = 0, all = 0; const is = (what, ok, seen = '') => { all++; if (ok) good++; console.log(ok ? 'pass ' : 'FAIL ', what, ok ? '' : seen); };
 const store = new Map(); globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
-const { askAgainFor, serviceFetch } = await import('../src/console/service.js'), { draftOf, drafts, dropDraft, keepDraft } = await import('../src/console/drafts.js');
+const { askAgainFor, isBusy, serviceFetch } = await import('../src/console/service.js'), { draftOf, drafts, dropDraft, keepDraft } = await import('../src/console/drafts.js');
 
 let asked = [], answer = () => [200, {}];
 globalThis.fetch = async (url) => { asked.push(url); const [s, b] = await answer(url); return new Response(JSON.stringify(b), { status: s }); };
@@ -19,6 +19,7 @@ await serviceFetch(at('a')); is('and that answer is then used by the others', se
 askAgainFor(at('a')); await serviceFetch(at('a')); is('one answer can be forgotten', seen().length === 1);
 { const l = ['list1', 'list2', 'list3'].map((x) => serviceFetch(at(x))), one = serviceFetch(at('v2/multisig-transactions/0x12/')); await Promise.all([...l, one]); is('what a person opened goes before the lists', seen().findIndex((u) => u.includes('0x12')) === 1); }
 { let n = 0; answer = () => (++n < 2 ? [429, {}] : [200, {}]); const r = await serviceFetch(at('busy')); is('turned away once: asked again', r.status === 200 && seen().length === 2); }
+{ answer = () => [429, {}]; const r = await serviceFetch(at('by itself'), { fresh: true, once: true }); is('a page that asks by itself is turned away once, and does not insist', r.status === 429 && seen().length === 1); is('and everything that asks by itself then asks less', isBusy()); }
 { const e = Object.assign(new Error('slow'), { name: 'TimeoutError' }); answer = () => { throw e; }; const said = await serviceFetch(at('slow')).then(() => '', (x) => x.name); is('no answer in time: not asked again while someone waits', said === 'TimeoutError' && seen().length === 1); }
 answer = () => [200, {}]; is('one that failed does not stop the next', (await serviceFetch(at('next'))).ok); seen();
 

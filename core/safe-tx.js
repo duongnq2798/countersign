@@ -59,6 +59,20 @@ const listed = (known) => [...known].filter(([, s]) => s).map(([owner, signature
 /** Safe's way to say "this owner approved the hash on-chain with approveHash". */
 export const approvedSignature = (owner) => concat([`0x${'0'.repeat(24)}${getAddress(owner).slice(2).toLowerCase()}`, `0x${'0'.repeat(64)}`, '0x01']);
 
+/** The owners that stand in a sent payment as "approved on-chain". Only the Safe's own record can say whether they did. */
+export const approversOf = (list) => list.filter(({ signature: s }) => size(s) === 65 && slice(s, 64) === '0x01').map(({ signature: s }) => getAddress(slice(s, 12, 32)));
+/**
+ * Who signed a payment that already ran. A Safe reads only as many signatures as it needs, and whoever sends the payment can write
+ * anything behind those. So each one has to stand for itself: signed with the key of somebody who is an owner today, approved on-chain
+ * (`agreed`), or confirmed by the owner's account before (`known`). @returns { names, all } all: there was nothing else in the list
+ */
+export async function signersOf(hash, list, { owners, agreed = [], known = [] }) {
+  const sure = new Map((await ownerSignatures(hash, list, owners)).map((x) => [x.owner, x.signature])), told = new Set(known.map((x) => x.signature.toLowerCase())), today = new Set(owners.map((o) => getAddress(o)));
+  for (const o of approversOf(list)) if (today.has(o) && agreed.includes(o)) sure.set(o, approvedSignature(o));
+  for (const { signature } of list) { const c = readContract(signature); if (c && today.has(c.owner) && told.has(c.signature)) sure.set(c.owner, c.signature); }
+  return { names: listed(sure), all: list.length > 0 && sure.size === list.length };
+}
+
 const word = (n) => toHex(n, { size: 32 }), MOST = 16384; // an OKX account's signature has 5,299 bytes
 /**
  * A signature that the owner's own account checks (ERC-1271): owner, where its data starts, v = 0, then the data's length and the data.

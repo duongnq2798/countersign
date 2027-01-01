@@ -29,7 +29,7 @@ export function Sign({ i, ink, after = 0, time = WRITE.duration }) {
 export const Cross = () => <svg className="cross" viewBox="0 0 24 26" aria-hidden="true"><path d="M3 3c6 6 12 13 18 20M20 2C14 9 8 17 3 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" /></svg>;
 
 /** `pen`, when given, follows the thumb from 0 to 1, so something else can be written at the same speed. */
-export function Slide({ label, press, tapLabel, onDone, disabled, buttonRef, pen }) {
+export function Slide({ label, press, tapLabel, onDone, disabled, rest, buttonRef, pen }) {
   const [armed, setArmed] = useState(false), moved = useRef(false);
   useEffect(() => { if (!armed) return; const id = setTimeout(() => setArmed(false), 4000); return () => clearTimeout(id); }, [armed]);
   const track = useRef(null), from = useRef(null), calm = useReducedMotion(), x = useMotionValue(0), [w, setW] = useState(200);
@@ -40,9 +40,9 @@ export function Slide({ label, press, tapLabel, onDone, disabled, buttonRef, pen
   const at = (e) => Math.max(0, Math.min(w, e.clientX - from.current));
   const drop = (e) => { if (from.current === null) return; const v = at(e); from.current = null; v > w * 0.82 ? finish() : animate(x, 0, spring); };
   return (
-    <div className="slide" ref={track}>
+    <div className={`slide ${rest ? 'rest' : ''}`} ref={track}>
       <motion.div className="fill" style={{ width: fill }} />
-      <motion.span className={disabled ? 'busy' : ''} style={{ opacity: disabled ? 1 : fade }}>{armed ? tapLabel : label}</motion.span>
+      <motion.span className={disabled && !rest ? 'busy' : ''} style={{ opacity: disabled ? 1 : fade }}>{armed ? tapLabel : label}</motion.span>
       <motion.button ref={buttonRef} type="button" aria-label={armed ? tapLabel : press || label} aria-disabled={disabled} style={{ x }} whileTap={{ scale: 0.96 }}
         onPointerDown={(e) => { if (disabled || e.button || !e.nativeEvent.isTrusted) return; /* Motion fakes this event for the Enter key */ x.stop(); moved.current = false; from.current = e.clientX - x.get(); e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (from.current === null) return; const v = at(e); if (v > 6) moved.current = true; x.set(v); }} onPointerUp={drop}
