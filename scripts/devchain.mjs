@@ -9,6 +9,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { compile, inputFor } from './compile.mjs';
 import { ownerStorage } from './okx-account.mjs';
 import { abi as coreAbi, okxTypedData, readDecision, readExec } from '../core/countersign.js';
+import { describe } from '../core/decode.js';
 import { safeTxHash, parseTx } from '../core/safe-tx.js';
 import { EOA_POLICY, OKX_CODE } from '../core/okx.js';
 import { mlDsaKey } from '../core/pqc.js';
@@ -65,16 +66,17 @@ const epAbi = parseAbi(['struct Op {address sender;uint256 nonce;bytes initCode;
 let height = Number(await live('eth_blockNumber', []));
 const height_ = async () => (height = Math.max(height, Number(await live('eth_blockNumber', []))));
 /** eth_call shows no events, so those the app reads are made here from the call and from what the contract said before and after it. */
-const ran = new Map(), RAN = parseAbi(['event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)']);
+const ran = new Map(), RAN = parseAbi(['event ExecutionSuccess(bytes32 indexed txHash,uint256 payment)']), MOVED = parseAbi(['event Transfer(address indexed from,address indexed to,uint256 value)']);
 async function eventsOf(one, go) {
   const event = (address, abi, eventName, args, data = '0x') => ({ address, topics: encodeEventTopics({ abi, eventName, args }), data }), num = (n) => pad(toHex(n));
   const done = (safe, h) => event(safe, RAN, 'ExecutionSuccess', { txHash: h }, num(0n)), ask = async (fn, args) => BigInt(await readNow(CORE, encodeFunctionData({ abi: coreAbi, functionName: fn, args })));
+  const moved = (safe, tx) => describe(tx, { safe }).actions.filter((a) => a.kind === 'send' && a.token.address).map((a) => event(a.token.address, MOVED, 'Transfer', { from: safe, to: a.to }, num(a.amount)));
   let d = null; try { if (one.to === CORE) d = decodeFunctionData({ abi: coreAbi, data: one.data }); } catch { /* not a call the app makes */ }
-  if (d?.functionName === 'execute') { await go(); const [safe, h, proof] = d.args; return { hash: h, logs: [event(CORE, coreAbi, 'Countersigned', { safe, safeTxHash: h }, num(BigInt(proof.slice(0, 4)))), done(safe, h)] }; }
+  if (d?.functionName === 'execute') { await go(); const [safe, h, proof] = d.args; return { hash: h, logs: [event(CORE, coreAbi, 'Countersigned', { safe, safeTxHash: h }, num(BigInt(proof.slice(0, 4)))), ...moved(safe, readExec(d.args[3], 0n).tx), done(safe, h)] }; }
   if (!one.data.startsWith('0x6a761202')) { await go(); return { logs: [] }; }
   const x = readExec(one.data, BigInt(await readNow(one.to, enc('nonce')))), h = safeTxHash(one.to, x.tx), was = await ask('level', [one.to]), ok = readDecision(await ask('decision', [one.to, h]), clock()).approved;
   await go(); const now = await ask('level', [one.to]);
-  return { hash: h, logs: [...(ok && was ? [event(CORE, coreAbi, 'Countersigned', { safe: one.to, safeTxHash: h }, num(2n ** 256n - 1n))] : was && now ? [event(CORE, coreAbi, 'RuleUsed', { safe: one.to, ruleId: zeroHash }, num(0n))] : was ? [event(CORE, coreAbi, 'EscapeUsed', { safe: one.to, newPolicy: zeroAddress })] : now ? [event(CORE, coreAbi, 'Protected', { safe: one.to, policy: zeroAddress })] : []), done(one.to, h)] };
+  return { hash: h, logs: [...(ok && was ? [event(CORE, coreAbi, 'Countersigned', { safe: one.to, safeTxHash: h }, num(2n ** 256n - 1n))] : was && now ? [event(CORE, coreAbi, 'RuleUsed', { safe: one.to, ruleId: zeroHash }, num(0n))] : was ? [event(CORE, coreAbi, 'EscapeUsed', { safe: one.to, newPolicy: zeroAddress })] : now ? [event(CORE, coreAbi, 'Protected', { safe: one.to, policy: zeroAddress })] : []), ...moved(one.to, x.tx), done(one.to, h)] };
 }
 async function send({ from: sender, to, data = '0x', value }) {
   let one = step({ to, data, value }), op = null;

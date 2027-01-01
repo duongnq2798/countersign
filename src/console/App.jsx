@@ -8,6 +8,7 @@ import * as C from '../../core/countersign.js';
 import { readLink } from '../../core/link.js';
 import { LOOKS, listPace, orderPace, signPace } from '../../core/pace.js';
 import { TOKENS } from '../../core/tokens.js';
+import { runId } from '../../core/payees.js';
 import { checkRecord } from '../../core/safe-service.js';
 import { readContract } from '../../core/safe-tx.js';
 import { short } from '../chain.js';
@@ -58,16 +59,18 @@ function Desk({ t, host, none }) {
     await Promise.all(here.map(async (a) => { const r = await A.deskOf(a, fresh).catch(() => 'silent'); setGot((m) => ({ ...m, [a]: r === 'silent' || (r?.down && m[a]?.safe) ? m[a] || 'silent' : r })); }));
     first.current = false;
   }, (idle, age) => listPace(idle, age, isBusy()) * here.length);
-  const all = here.every((a) => got[a] !== undefined), list = here.filter((a) => got[a]), n = list.reduce((s, a) => s + (got[a].mine?.length || 0), 0), only = all && list.length === 1 && got[list[0]].safe ? got[list[0]] : null, lead = arriving && !host && only;
+  const all = here.every((a) => got[a] !== undefined), list = here.filter((a) => got[a]), n = list.reduce((s, a) => s + (got[a].mine?.length || 0), 0), only = all && list.length === 1 && got[list[0]].safe ? got[list[0]] : null, lead = arriving && !host && !waiting.length && only; // an unfinished Safe is only offered here
+  // Somebody is taking the protection away: that goes before any payment, and no list is calm while it lasts.
+  const out = list.filter((a) => got[a].safe?.exit.live), alarm = (a) => (got[a].safe.exit.newPolicy === zeroAddress ? t.safety.alarm : t.safety.alarmKeys), sum = n + out.length;
   // "Nothing" is only said when every Safe and the service answered.
-  const h = n ? t.desk.hN(n) : list.every((a) => got[a].safe && !got[a].down) ? t.desk.h : t.desk.hSome;
-  useEffect(() => { countWaiting(n); return () => countWaiting(0); }, [n]);
+  const h = out.length ? alarm(out[0]) : n ? t.desk.hN(n) : list.every((a) => got[a].safe && !got[a].down) ? t.desk.h : t.desk.hSome;
+  useEffect(() => { countWaiting(sum); return () => countWaiting(0); }, [sum]);
   // It takes this screen's place in the history, so the back button leaves instead of coming round again.
-  useEffect(() => { if (lead) location.replace(`#/${[only.safe.address, ...(only.mine.length === 1 ? ['tx', only.mine[0]] : [])].join('/')}`); else if (all) atTitle(false); }, [!!lead, all, h]);
+  useEffect(() => { if (lead) location.replace(`#/${[only.safe.address, ...(only.safe.exit.live ? ['safety'] : only.mine.length === 1 ? ['tx', only.mine[0]] : [])].join('/')}`); else if (all) atTitle(false); }, [!!lead, all, h]);
   if (!all || lead) return <p className="load" aria-busy="true">…</p>;
   if (!list.length) return none;
-  return <section className="page start"><h1>{h}</h1><p className="lead">{t.desk.d}</p><Said>{h}</Said>
-    <div className="safes">{[...list].sort((a, b) => (got[b].mine?.length || 0) - (got[a].mine?.length || 0)).map((a) => { const g = got[a], k = g.mine?.length; return <button type="button" key={a} className={k ? 'waits' : ''} onClick={() => go(a)}><code>{a}</code><span>{g === 'silent' ? t.desk.silent : `${k || !g.down ? `${t.desk.n(k)}. ` : ''}${g.down ? t.desk.part : `${about(g.safe.usdt ?? 0n, tokenOf(USDT0))}, ${about(g.safe.okb ?? 0n, OKB)}`}`}</span></button>; })}</div>
+  return <section className="page start"><h1>{h}</h1><p className="lead">{out.length ? t.desk.alarmD : t.desk.d}</p><Said>{h}</Said>
+    <div className="safes">{[...list].sort((a, b) => out.includes(b) - out.includes(a) || (got[b].mine?.length || 0) - (got[a].mine?.length || 0)).map((a) => { const g = got[a], k = g.mine?.length, bad = out.includes(a); return <button type="button" key={a} className={bad ? 'danger' : k ? 'waits' : ''} onClick={() => (bad ? go(a, 'safety') : go(a))}><code>{a}</code>{bad && <strong>{alarm(a)}</strong>}<span>{g === 'silent' ? t.desk.silent : `${k || (!g.down && !bad) ? `${t.desk.n(k)}. ` : ''}${g.down ? t.desk.part : `${about(g.safe.usdt ?? 0n, tokenOf(USDT0))}, ${about(g.safe.okb ?? 0n, OKB)}`}`}</span></button>; })}</div>
     <Unfinished t={t} list={waiting} />
     <div className="acts"><Btn second onClick={() => go('new')}>{t.desk.more}</Btn><Btn quiet onClick={() => go('start')}>{t.desk.open}</Btn></div></section>;
 }
@@ -83,8 +86,8 @@ function Row({ t, safe, item }) {
   return <button type="button" className="row" onClick={() => go(safe.address, 'tx', item.hash)}><Slip {...{ t, safe, item, what }} stamp={stampOf(d)} /></button>;
 }
 function Payments({ t, safe, pend, svcDown, look, refresh, mine, ...p }) {
-  const fresh = safe.on && safe.nonce <= 1n, none = pend && !pend.items.length, calm = mine && !look && !svcDown && !mine.length;
-  return <section>{mine && <Said>{mine.length ? t.desk.hN(mine.length) : none ? t.desk.h : ''}</Said>}<div className="bar"><h2>{t.pay.h}</h2>{!look && <Btn onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn>}</div>
+  const fresh = safe.on && safe.nonce <= 1n, none = pend && !pend.items.length, calm = mine && !look && !svcDown && !mine.length && !safe.exit.live; // not while somebody announces an exit
+  return <section>{mine && <Said>{mine.length ? t.desk.hN(mine.length) : none && calm ? t.desk.h : ''}</Said>}<div className="bar"><h2>{t.pay.h}</h2>{!look && <Btn onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn>}</div>
     {svcDown && <div className="note"><p>{t.svc}</p><Btn quiet onClick={() => { askAgain(); refresh(); }}>{t.retry}</Btn></div>}{pend?.rejected > 0 && <p className="note">{t.rejected(pend.rejected)}</p>}
     {!pend && !svcDown ? <p className="load" aria-busy="true">…</p> : none && fresh && !look ? <>{calm && <div className="empty calm"><h3>{t.desk.h}</h3><p>{t.desk.fresh}</p></div>}<First {...{ t, safe, propose: Propose, ...p }} /><Fund {...{ t, safe, refresh, ...p }} /></> : none && !svcDown ? <div className="empty"><h3>{calm ? t.desk.h : t.pay.empty}</h3><p>{look ? t.pay.emptyLook : calm ? t.desk.none : t.pay.emptyD}</p>{look && <Btn second onClick={() => go(safe.address, 'history')}>{t.pay.seeHistory}</Btn>}</div> : <div className="rows">{pend?.items.map((i) => <Row key={i.hash} {...{ t, safe }} item={i} />)}</div>}
     {mine && !look && <div className="acts"><Btn quiet onClick={() => go()}>{t.desk.all}</Btn></div>}</section>;
@@ -92,13 +95,14 @@ function Payments({ t, safe, pend, svcDown, look, refresh, mine, ...p }) {
 
 /** The link for the others carries the whole payment, so it opens even when Safe's service is down. Only a very long list goes by its number. */
 const linksOf = (safe, item) => { const full = txLink(safe, item), brief = item.listed && !item.local ? link(safe.address, 'tx', item.hash) : full; return { url: full.length < 3500 ? full : brief, qr: full.length < CODE ? full : brief }; };
-const unchanged = (a, b) => a?.hash === b.hash && !a.asking && !a.listed === !b.listed && !a.local === !b.local && a.chain === b.chain && a.claims.length === b.claims.length && a.signatures.map((s) => s.signature).join() === b.signatures.map((s) => s.signature).join();
-const SIGNED_BY = ['phone', 'paper', 'earlier'], SETTLED = ['ran', 'failed', 'replaced'];
+const unchanged = (a, b) => a?.hash === b.hash && !a.asking && (a.listed ?? null) === (b.listed ?? null) && !a.local === !b.local && a.chain === b.chain && a.claims.length === b.claims.length && a.signatures.map((s) => s.signature).join() === b.signatures.map((s) => s.signature).join();
+const SIGNED_BY = ['phone', 'paper', 'earlier'], SETTLED = ['ran', 'failed', 'replaced', 'unproven'], HOLD = 6000;
 
 function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, host, look }) {
   const [item, setItem] = useState(undefined), [done, setDone] = useState(null), [ask, setAsk] = useState(null), [ran, setRan] = useState({}), task = useTask(t), key = keyFor(safe.address, safe.policy) || A.okxKeyFor(safe.policy, wallet);
-  const [seen, setSeen] = useState(null), [fate, setFate] = useState(null), [again, setAgain] = useState(0), [who, setWho] = useState(undefined), [fold, setFold] = useState(null);
-  const asked = useRef(0), shown = useRef(0), before = useRef(null), last = useRef(null), head = useRef(null), resume = useRef(null);
+  const [seen, setSeen] = useState(null), [fate, setFate] = useState(null), [again, setAgain] = useState(0), [who, setWho] = useState(undefined), [fold, setFold] = useState(null), [slow, setSlow] = useState(false), [late, setLate] = useState(false);
+  const asked = useRef(0), shown = useRef(0), before = useRef(null), last = useRef(null), head = useRef(null), resume = useRef(null), now = useRef(null), focus = useRef(null);
+  now.current = item?.hash && !item.asking ? item : null;
   const load = useCallback(async (fresh) => {
     const mine = ++asked.current; // answers can arrive out of order; an older one must not put back fewer signatures
     let r = null, failed = false, raw = null;
@@ -106,7 +110,7 @@ function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, ho
     const own = await ownOne(safe, hash, raw);
     // What the link or this device already knows is shown at once. Safe's service can take many seconds, or never answer.
     if (own && !shown.current) settleAll(safe, [own]).then(([x]) => !shown.current && setItem((i) => i || { ...x, asking: true }), () => {});
-    try { r = await loadOne(safe, hash, own, fresh); } catch { failed = true; if (own) r = (await settleAll(safe, [own]).catch(() => [own]))[0]; }
+    try { r = await loadOne(safe, hash, own, fresh, now.current); } catch { failed = true; if (own && !now.current) r = (await settleAll(safe, [own]).catch(() => [own]))[0]; }
     if (mine > shown.current) { shown.current = mine; setItem((i) => (r ? (unchanged(i, r) ? i : r) : i?.hash ? i : failed ? 'down' : null)); } // a payment already on the screen stays there when one later question fails
   }, [safe, hash, inLink]);
   useEffect(() => { load(); }, [load]);
@@ -118,7 +122,7 @@ function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, ho
   useBeat(async () => {
     if (task.busy) return; // this device is about to find out by itself
     const g = await glance(safe, hash), o = last.current, n = { nonce: o && o.nonce > g.nonce ? o.nonce : g.nonce, word: g.word ?? o?.word ?? null, agreed: g.agreed };
-    head.current = g.head; last.current = n;
+    head.current = { n: g.head, at: Date.now() }; last.current = n;
     if (o && o.nonce === n.nonce && o.word === n.word && o.agreed === n.agreed) return;
     setSeen(n);
     if (o && o.agreed !== n.agreed) load();
@@ -133,54 +137,62 @@ function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, ho
     (async () => { for (const [k, ms] of LOOKS.entries()) {
       if (ms) await new Promise((r) => setTimeout(r, ms));
       if (!on) return;
-      const f = await fateOf(safe, real, { hint: done?.hash, head: k < 3 && head.current, fresh: (watched || k > 0) && 'once' }).catch(() => ({ kind: 'silent' }));
+      const f = await fateOf(safe, real, { hint: done?.hash, head: head.current?.at > Date.now() - 3000 && head.current.n, fresh: (watched || k > 0) && 'once' }).catch(() => ({ kind: 'silent' }));
       if (!on) return;
       if (SETTLED.includes(f.kind)) return setFate(f);
       if (k >= (watched ? 4 : 1)) setFate(f); // somebody who saw it happen waits a little before "we could not find it"
     } })();
     return () => { on = false; };
   }, [ended, done?.hash, again]);
-  const settled = fate && SETTLED.includes(fate.kind) ? fate : null, over = settled || (done?.ran ? { kind: 'ran', chain: done.hash, by: done.rule ? 'rule' : '' } : ended ? fate : null);
+  // What this device sent itself is shown at once. Only a real Safe can have Countersign on; any other address is checked first, like a stranger's.
+  const settled = fate && SETTLED.includes(fate.kind) ? fate : null, over = settled || (done?.ran && done.safe.on ? { kind: 'ran', chain: done.hash, by: done.rule ? 'rule' : '' } : ended ? fate : null);
   useEffect(() => { if (real && !over) atTitle(); }, [!!real]);
-  useEffect(() => { if (!over && !done) return; atTitle(!!done); window.scrollTo(0, 0); }, [over?.kind, done]);
+  // Another device can end this while somebody stands on a button here. When that button is gone, the new title takes its place.
+  useEffect(() => { const f = (e) => { focus.current = e.target; }; document.addEventListener('focusin', f); return () => document.removeEventListener('focusin', f); }, []);
+  useEffect(() => { if (!over && !done) return; atTitle(!!done || (!!focus.current && !focus.current.isConnected)); window.scrollTo(0, 0); }, [over?.kind, done]);
   // An answer counts only for the approval state it was asked in, so nothing old is shown after a change.
   useEffect(() => { let on = true; if (waits) A.canRunNow(safe, real).then((v) => on && setRan({ v, d: d?.approved })); return () => { on = false; }; }, [safe, real, d, waits]);
   useEffect(() => {
     if (!waits || !what || what.blocked) return;
     let on = true;
     setWho((w) => w || (A.paidBy(what).length ? null : undefined));
-    A.whoIs(safe, what).then((w) => on && setWho(w || undefined));
+    A.whoIs(safe, what).then((w) => { if (!on) return; setWho(w || undefined); if ((slowly.current || who?.unread) && w?.list?.some((x) => x.alike.length)) setLate(true); });
     return () => { on = false; };
   }, [real?.hash, what?.blocked, waits, safe.nonce, who?.unread ? safe : 0]);
+  // Nobody should approve before a look-alike can be named. But an answer that does not come holds nobody up for long, and one that comes
+  // after that moves the button away, so it rests for a moment.
+  const slowly = useRef(false), looking = waits && !what.blocked && !who && A.paidBy(what).length > 0, holding = (looking && !slow) || late;
+  useEffect(() => { if (!looking || slow) return; const i = setTimeout(() => { slowly.current = true; setSlow(true); }, HOLD); return () => clearTimeout(i); }, [looking, slow]);
+  useEffect(() => { if (!late) return; const i = setTimeout(() => { slowly.current = false; setLate(false); }, 2500); return () => clearTimeout(i); }, [late]);
   useEffect(() => () => { resume.current = null; }, []);
   if (item === undefined) return <p className="load" aria-busy="true">…</p>;
   if (!real) return <section className="page"><h1>{item === 'down' ? t.tx.down : t.tx.gone}</h1><p className="lead">{item === 'down' ? t.tx.downD : t.tx.goneD}</p><div className="acts">{item === 'down' && <Btn onClick={() => { askAgain(); setItem(undefined); load(); }}>{t.retry}</Btn>}<Btn second={item === 'down'} onClick={() => go(safe.address)}>{t.tabs.pay}</Btn>{item !== 'down' && <Btn quiet onClick={() => go(safe.address, 'history')}>{t.rec.history}</Btn>}</div></section>;
-  const no = real.tx.nonce, stamp = stampOf(d), cancels = !what.blocked && what.actions.length === 1 && what.actions[0].kind === 'cancel', empty = !what.blocked && what.actions.every((a) => a.kind === 'cancel'), sends = !what.blocked && what.actions.some((a) => a.kind === 'send');
+  const no = real.tx.nonce, stamp = stampOf(d), cancels = !what.blocked && what.actions.length === 1 && what.actions[0].kind === 'cancel', empty = !what.blocked && what.actions.every((a) => a.kind === 'cancel'), sends = !what.blocked && what.actions.some((a) => a.kind === 'send'), pays = what.blocked || sends;
   // One sheet for all of it, always in the same place, so that the order on the screen is signed and stamped and not replaced by another.
   const sheet = (head, order, body, said) => <><Said>{said}</Said><section className={`page ${head ? 'done' : 'tx'}`}>{head}<Order key="order" {...{ t, safe: then, item: real, what, ...order }} />{body}</section></>;
-  const title = (h, lead) => <div className="title"><h1>{h}</h1>{lead && <p className="lead">{lead}</p>}</div>, back = (second) => <Btn second={second} onClick={() => go(safe.address)}>{t.tx.back}</Btn>, see = (chain) => <a className="quiet" href={`${EXPLORER}tx/${chain}`} target="_blank" rel="noreferrer">{t.tx.view}</a>;
+  const title = (h, lead) => <div className="title"><h1>{h}</h1>{lead && <p className="lead">{lead}</p>}</div>, back = (second) => <Btn second={second} onClick={() => go(safe.address)}>{t.tx.back}</Btn>, see = (chain, first) => <a className={first ? 'go' : 'quiet'} href={`${EXPLORER}tx/${chain}`} target="_blank" rel="noreferrer">{t.tx.view}</a>;
 
   if (over?.kind === 'ran') {
-    const { by, chain, signers } = over, h = empty ? t.tx.cancelled : sends ? t.tx.done : t.tx.changed, lead = empty ? t.tx.cancelledD : sends ? t.tx.doneD : what.actions.some((a) => a.kind === 'admin') ? t.tx.askedD : t.tx.changedD, signed = by ? SIGNED_BY.includes(by) : then.on;
-    const order = { item: signers ? { ...real, signatures: signers } : real, safe: signers ? { ...then, threshold: signers.length } : then, stamp: signed ? 'approved' : '', rule: by === 'rule', third: signed || by === 'rule', end: empty ? 'cancelled' : sends ? 'paid' : 'accepted', past: true };
+    const { by, chain, signers } = over, names = settled ? signers || (real.signatures.length >= then.threshold ? real.signatures : null) : undefined, h = empty ? t.tx.cancelled : sends ? t.tx.done : t.tx.changed, lead = empty ? t.tx.cancelledD : sends ? t.tx.doneD : what.actions.some((a) => a.kind === 'admin') ? t.tx.askedD : t.tx.changedD, signed = by ? SIGNED_BY.includes(by) : then.on;
+    const order = { names, stamp: signed ? 'approved' : '', rule: by === 'rule', third: signed || by === 'rule', end: empty ? 'cancelled' : sends ? 'paid' : 'accepted', past: true };
     return sheet(title(h, lead), order, <>
-      {by && settled && <dl className="facts"><div><dt>{t.rec.how}</dt><dd><b>{t.hist.by[by]}</b><p className="fine">{t.hist.byD[by]}</p></dd></div><div><dt>{t.rec.at}</dt><dd><time dateTime={new Date(over.at * 1000).toISOString()}>{when(over.at)}</time></dd></div>{over.fee > 0n && <div><dt>{t.rec.fee}</dt><dd>{t.rec.okb(feeIn(over.fee))}</dd></div>}</dl>}
+      {by && settled && <dl className="facts"><div><dt>{t.rec.how}</dt><dd><b>{t.hist.by[by]}</b><p className="fine">{t.hist.byD[by]}</p></dd></div><div><dt>{t.rec.at}</dt><dd><time dateTime={new Date(over.at * 1000).toISOString()}>{when(over.at, true)}</time></dd></div>{over.fee > 0n && <div><dt>{t.rec.fee}</dt><dd>{t.rec.okb(feeIn(over.fee))}</dd></div>}</dl>}
       <div className="acts">{back()}{see(chain)}</div>
-      <Hand t={t} {...linksOf(safe, { ...order.item, chain })} qr="" note={t.rec.share(sends)} /></>, !done && `${h}. ${lead}`);
+      {settled && <Hand t={t} {...linksOf(safe, { ...real, signatures: names || [], chain })} qr="" note={t.rec.share(sends)} />}</>, !done && `${h}. ${lead}`);
   }
   if (ended) {
-    const [h, lead] = !over ? [] : over.kind === 'replaced' ? (over.empty ? [t.tx.cancelled, t.rec.cancelledD(no)] : [t.rec.replaced, t.rec.replacedD(no)]) : over.kind === 'failed' ? [t.rec.failed, t.rec.failedD(no)] : [t.rec.unknown, over.kind === 'silent' ? t.rec.silent : over.down ? t.rec.unknownDown(no) : t.rec.unknownD(no)];
-    const finding = (before.current ? t.rec.finding : t.rec.findingOld)(no), order = { stamp, past: true, end: !settled ? '' : over.kind === 'failed' ? 'failed' : over.empty ? 'cancelled' : 'replaced' };
+    const [h, lead] = !over ? [] : over.kind === 'replaced' ? (over.empty ? [t.tx.cancelled, t.rec.cancelledD(no)] : [t.rec.replaced, t.rec.replacedD(no)]) : over.kind === 'failed' ? [t.rec.failed, t.rec.failedD(no)] : over.kind === 'unproven' ? [t.rec.unproven, t.rec.unprovenD(pays)] : [t.rec.unknown, over.kind === 'silent' ? t.rec.silent : over.down ? t.rec.unknownDown(no) : t.rec.unknownD(no)];
+    const finding = (before.current ? t.rec.finding : t.rec.findingOld)(no), order = { stamp: over?.kind === 'unproven' ? '' : stamp, past: true, end: !settled || over.kind === 'unproven' ? '' : over.kind === 'failed' ? 'failed' : over.empty ? 'cancelled' : 'replaced' };
     return sheet(over && title(h, lead), order, !over ? <div className="status"><p className="work"><i />{finding}</p></div> : <div className="acts">
-      {over.kind === 'replaced' ? <Btn onClick={() => go(safe.address, 'tx', over.hash, packed(over))}>{t.rec.other}</Btn> : over.kind !== 'failed' && <><Btn onClick={() => { askAgain(); setAgain(again + 1); }}>{t.retry}</Btn><Btn second onClick={() => go(safe.address, 'history')}>{t.rec.history}</Btn></>}
-      {back(over.kind !== 'failed')}{over.chain && see(over.chain)}</div>, over ? `${h}. ${lead}` : finding);
+      {over.kind === 'replaced' ? <Btn onClick={() => go(safe.address, 'tx', over.hash, packed(over))}>{t.rec.other}</Btn> : over.kind === 'unproven' ? see(over.chain, true) : over.kind !== 'failed' && <><Btn onClick={() => { askAgain(); setAgain(again + 1); }}>{t.retry}</Btn><Btn second onClick={() => go(safe.address, 'history')}>{t.rec.history}</Btn></>}
+      {back(over.kind !== 'failed')}{over.chain && over.kind !== 'unproven' && see(over.chain)}</div>, over ? `${h}. ${lead}` : finding);
   }
   // The end of an action that ran nothing yet: recorded for later, or refused.
   if (done) { const mayStill = !done.no && wallet && safe.owners.includes(wallet.address) && missing > 0 && !real.signatures.some((s) => s.owner === wallet.address);
     return sheet(title(done.no ? t.pay.refused : t.tx.recorded, done.no ? !empty && t.tx.refusedD : t.tx.recordedD), { stamp: done.no ? 'refused' : 'approved', end: done.no ? 'refused' : '' },
       <div className="acts">{mayStill && <Btn onClick={() => setDone(null)}>{t.tx.signToo}</Btn>}{back(mayStill)}{done.no && !empty && <Btn second onClick={() => { setDone(null); setFold(true); }}>{t.tx.cancel}</Btn>}{see(done.hash)}</div>); }
 
-  const runs = ran.d === d?.approved ? ran.v ?? null : null, pays = what.blocked || sends, ok = A.usable(what), next = A.isNext(safe, real), owner = wallet && safe.owners.includes(wallet.address), signedBy = (w) => real.signatures.some((s) => s.owner === w.address), mine = wallet && signedBy(wallet);
+  const runs = ran.d === d?.approved ? ran.v ?? null : null, ok = A.usable(what), next = A.isNext(safe, real), owner = wallet && safe.owners.includes(wallet.address), signedBy = (w) => real.signatures.some((s) => s.owner === w.address), mine = wallet && signedBy(wallet);
   const way = wallet && A.wayOf(safe, wallet.address), sign = async (chain, by = wallet) => { if (await task.run((st) => A.ownerSign(safe, real.tx, by, !real.listed, st, real.local ? real.signatures : [], chain), 'owner')) load(); };
   // Owners without an ordinary key that counts, who have not agreed yet.
   const keyless = Object.keys(safe.kinds).filter((o) => !real.signatures.some((s) => s.owner === o)).length, long = owner && real.local && real.signatures.some((s) => s.owner === wallet.address && readContract(s.signature));
@@ -193,13 +205,13 @@ function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, ho
   const connect = () => { const at = hash + stamp; onWallet((w) => resume.current?.(at, w)); };
   const needs = safe.on && stamp !== 'approved' && !runs, rule = (a) => a.kind === 'budget' || a.kind === 'order', warn = what.actions.some((a) => isControl(a) && a.kind !== 'install' && a.kind !== 'admin' && !rule(a)), asks = what.actions.some((a) => a.kind === 'admin'), standing = what.actions.some((a) => rule(a) && !isStop(a));
   // Refusing is for good, so a cancellation has no such button: refusing it by mistake would lock its number.
-  const canRefuse = needs && key && stamp !== 'refused' && !cancels, byPaper = ok && needs && <Btn quiet busy={task.busy} onClick={() => setAsk({ kind: 'paper', then: (words) => approve({ by: 'paper', words }) })}>{t.tx.paper}</Btn>;
+  const canRefuse = needs && key && stamp !== 'refused' && !cancels, byPaper = ok && needs && <Btn quiet busy={task.busy || holding} onClick={() => setAsk({ kind: 'paper', then: (words) => approve({ by: 'paper', words }) })}>{t.tx.paper}</Btn>;
   const later = !next && t.pay.later(no - 1n), poor = ok && next && runs !== true && A.poor(safe, what), other = pend?.items.find((i) => i.hash === A.cancelHash(safe, no));
   // How not to pay is one quiet line, until there is a reason to think of it.
   const suspect = warn || !ok || stamp === 'refused' || !!who?.list?.some((x) => x.alike.length), inside = (key && byPaper) || canRefuse || !cancels;
   // When Safe's service does not have the payment, nobody else can see it unless they get this code, so it is what the screen is for.
-  const links = linksOf(safe, real), alone = (!real.listed || real.local) && !real.asking, big = alone && links.qr.length < CODE, hand = (needs && !key || missing > 0 || long) && ok && <Hand t={t} {...links} big={big} h={big && (needs && !key ? t.tx.scanH : missing > 0 ? t.tx.scanOwner : '')} note={big ? t.tx.scanD : (alone ? `${t.tx.unlisted} ` : '') + (needs && !key ? t.tx.askD : missing > 0 ? t.setup.sendOwner : '')} />;
-  return sheet(null, { stamp, rule: safe.on && !!runs && stamp !== 'approved', who }, <>
+  const links = linksOf(safe, real), alone = (!real.listed || real.local) && !real.asking, big = alone && links.qr.length < CODE, hand = (needs && !key || missing > 0 || long) && ok && <Hand t={t} {...links} big={big} h={big && (needs && !key ? t.tx.scanH : missing > 0 ? t.tx.scanOwner : '')} note={big ? (real.listed === null ? t.tx.scanSilent : t.tx.scanD) : (alone ? `${real.listed === null ? t.tx.silent : t.tx.unlisted} ` : '') + (needs && !key ? t.tx.askD : missing > 0 ? t.setup.sendOwner : '')} />;
+  return sheet(null, { stamp, rule: safe.on && !!runs && stamp !== 'approved', who: looking && slow ? { one: A.paidBy(what).length === 1, unread: true } : who }, <>
     {look && <p className="note">{t.sample.look}</p>}
     {!look && !ask && big && hand}
     {warn && ok && <p className="note strong">{t.warn}</p>}{asks && ok && <p className="note strong">{t.warnAdmin}</p>}{standing && ok && !warn && <p className="note">{t.warnRule}</p>}
@@ -208,12 +220,12 @@ function Tx({ t, safe, hash, packed: inLink, wallet, onWallet, refresh, pend, ho
       {ok && !needs && missing <= 0 && later && <p>{later}</p>}{poor ? <p className="note">{t.tx.poor}</p> : ok && !needs && missing <= 0 && next && runs === false && <p className="note">{t.tx.cannot}</p>}
       {ok && !needs && safe.on && runs && stamp !== 'approved' && <p>{t.tx.noPhone}</p>}
       {ok && missing > 0 && owner && !mine && <div className="acts"><Btn busy={task.busy} onClick={() => sign()}>{way === 'chain' ? t.up.sign : t.tx.sign}</Btn>{(way === 'account' || task.error === t.err['use chain']) && <Btn quiet busy={task.busy} onClick={() => sign(true)}>{t.up.sign}</Btn>}</div>}
-      {ok && needs && key && stamp !== 'refused' && <div className="slider"><Slide label={task.busy ? t.stage[task.stage] : t.tx.slide} tapLabel={t.tx.tap} disabled={task.busy} onDone={() => useKey(approve)} /></div>}
+      {ok && needs && key && stamp !== 'refused' && <div className="slider"><Slide label={task.busy ? t.stage[task.stage] : holding ? (late ? t.who.lateLook : t.who.look) : t.tx.slide} tapLabel={t.tx.tap} disabled={task.busy || holding} rest={holding && !task.busy} onDone={() => useKey(approve)} /></div>}
       {ok && needs && !key && <p className="note">{t.tx.noKey}</p>}
       {ok && missing > 0 && keyless > 0 && <p className="note">{owner && !mine && way !== 'sign' ? t.up.you[way] : t.up.some(keyless, safe.version === '1.5.0')}</p>}
       {ok && long && (missing > 0 || needs) && <div className="note"><p>{t.up.long}</p><div className="acts"><Btn quiet busy={task.busy} onClick={() => sign(true)}>{t.up.sign}</Btn></div></div>}
       <div className="acts">
-        {ok && runs && <Btn busy={task.busy} onClick={() => finish(async (st) => ({ ...(await A.run(safe, real, wallet, st)), ran: true }))}>{t.tx.send}</Btn>}
+        {ok && runs && <Btn busy={task.busy || holding} onClick={() => finish(async (st) => ({ ...(await A.run(safe, real, wallet, st)), ran: true }))}>{t.tx.send}</Btn>}
         {ok && missing > 0 && !wallet && <Btn quiet={needs && !!key} onClick={connect}>{t.tx.sign}</Btn>}
         {!key && byPaper}
       </div></>}
@@ -310,16 +322,16 @@ function History({ t, safe }) {
   useEffect(() => { let on = true; const known = REFUSED[safe.address] || []; if (refused.length < known.length) Promise.all(known.map((x) => readRefused(safe, x.tx, x.nonce).catch(() => null))).then((l) => on && setRefused(l.filter(Boolean))); return () => { on = false; }; }, [safe.address, tick]);
   const all = useMemo(() => list && [...list, ...refused].sort((a, b) => b.at - a.at), [list, refused]);
   // One receipt after another: X Layer's public node takes only a few requests at a time. A line that got no answer is asked again.
-  useEffect(() => { let on = true; (async () => { for (const i of (all || []).slice(0, show)) { if (!on) return; if (i.refused || asked.current.has(i.chain)) continue; asked.current.add(i.chain); const h = await howAllowed(safe, i.hash, i.chain).catch(() => undefined); if (!h) asked.current.delete(i.chain); if (h !== undefined) setHow((m) => ({ ...m, [i.chain]: h })); } })(); return () => { on = false; }; }, [all, show, tick]);
+  useEffect(() => { let on = true; (async () => { for (const i of (all || []).slice(0, show)) { if (!on) return; const id = runId(i); if (i.refused || asked.current.has(id)) continue; asked.current.add(id); const h = await howAllowed(safe, i, i.chain).catch(() => undefined); if (!h) asked.current.delete(id); if (h !== undefined) setHow((m) => ({ ...m, [id]: h })); } })(); return () => { on = false; }; }, [all, show, tick]);
   // The page reads the Safe again every few seconds; whatever is still missing is then tried again too.
-  useEffect(() => { if (down) setAgain((n) => n + 1); if ((all || []).slice(0, show).some((i) => !i.refused && !how[i.chain]) || refused.length < (REFUSED[safe.address] || []).length) setTick((n) => n + 1); }, [safe]);
+  useEffect(() => { if (down) setAgain((n) => n + 1); if ((all || []).slice(0, show).some((i) => !i.refused && !how[runId(i)]) || refused.length < (REFUSED[safe.address] || []).length) setTick((n) => n + 1); }, [safe]);
   // Safe's service lists a payment some seconds after X Layer ran it.
   useEffect(() => { if (!info.behind || late.current > 7) return; const i = setTimeout(() => { late.current++; setAgain((n) => n + 1); }, 12_000); return () => clearTimeout(i); }, [info]);
   const chain = <a className="quiet" href={`${EXPLORER}address/${safe.address}`} target="_blank" rel="noreferrer">{t.hist.onExplorer}</a>;
   return <section><div className="bar"><h2>{t.hist.h}</h2></div>{info.behind && !down && <div className="note"><p>{t.hist.behind}</p>{chain}</div>}{down && <div className="note"><p>{t.hist.down}</p><Btn quiet onClick={() => setAgain((n) => n + 1)}>{t.retry}</Btn></div>}
     {!list && !down && <p className="load" aria-busy="true">…</p>}{all && !all.length && safe.nonce === 0n && <div className="empty"><h3>{t.hist.empty}</h3></div>}{info.hidden > 0 && <p className="note">{t.rejected(info.hidden)}</p>}
-    <ol className="hist">{(all || (down ? refused : [])).slice(0, show).map((i) => { const h = i.refused ? i : how[i.chain], what = A.explain(safe, i.tx), to = what.actions.filter((a) => a.kind === 'send'), by = i.refused ? 'refused' : h && (h.by === 'owners' && i.v1 ? (i.v1 === 'on' ? 'v1on' : 'v1') : h.by);
-      return <li key={i.chain} className={i.refused ? 'no' : ''}><div className="h-main"><strong>{titleOf(t, what)}</strong>{to.length === 1 ? <code>{short(to[0].to)}</code> : to.length > 1 && <span>{t.rules.list(to.length)}</span>}</div>
+    <ol className="hist">{(all || (down ? refused : [])).slice(0, show).map((i) => { const h = i.refused ? i : how[runId(i)], what = A.explain(safe, i.tx), to = what.actions.filter((a) => a.kind === 'send'), by = i.refused ? 'refused' : h && (h.by === 'owners' && i.v1 ? (i.v1 === 'on' ? 'v1on' : 'v1') : h.by);
+      return <li key={runId(i)} className={i.refused ? 'no' : ''}><div className="h-main"><strong>{titleOf(t, what)}</strong>{to.length === 1 ? <code>{short(to[0].to)}</code> : to.length > 1 && <span>{t.rules.list(to.length)}</span>}</div>
         <div className="h-how"><b>{i.refused ? t.hist.refused : h ? t.hist.by[by] : h === null ? t.hist.unsure : '…'}</b><span>{i.refused ? t.hist.refusedD(i.signatures.length) : h && t.hist.byD[by]}</span></div>
         <div className="h-meta">{i.at > 0 && <time dateTime={new Date(i.at * 1000).toISOString()}>{when(i.at)}</time>}{h?.fee > 0n && <span>{t.hist.fee(feeIn(h.fee))}</span>}{!i.refused && h && <a href={`#/${safe.address}/tx/${i.hash}`}>{t.rec.open}</a>}<a href={`${EXPLORER}tx/${i.chain}`} target="_blank" rel="noreferrer">{t.tx.view}</a></div></li>; })}</ol>
     {all?.length > show && <Btn quiet onClick={() => setShow(show + PAGE)}>{t.hist.more}</Btn>}{all?.length > 0 && <p className="fine">{info.more && `${t.hist.latest} `}{t.hist.note}</p>}</section>;
@@ -385,7 +397,7 @@ function SafePage({ t, path, wallet, onWallet, host }) {
   useEffect(() => { let on = true; if (!list || !pend) return setForMe(null); A.forMe(safe, pend.items).then((l) => on && setForMe((o) => (o && o.join() === l.join() ? o : l)), () => {}); return () => { on = false; }; }, [safe, pend, list]);
   // Whoever approves sees a new payment within seconds: their open list is asked for more often than anybody else's.
   useBeat(async () => { const at = asked.current, l = await loadPending(safe, 'once'), id = (x) => JSON.stringify(x?.items.map((i) => [i.hash, i.signatures.length, !!i.local])); if (!l.down && at === asked.current) setPend((o) => (id(o) === id(l) ? o : l)); }, (idle, age) => listPace(idle, age, isBusy()), list, true);
-  const n = tab !== '' || !pend ? 0 : key ? forMe?.length || 0 : wallet && safe.owners.includes(wallet.address) ? pend.items.filter((i) => i.signatures.length < safe.threshold && !i.signatures.some((s) => s.owner === wallet.address)).length : 0;
+  const n = tab !== '' ? 0 : (key && safe.exit.live ? 1 : 0) + (!pend ? 0 : key ? forMe?.length || 0 : wallet && safe.owners.includes(wallet.address) ? pend.items.filter((i) => i.signatures.length < safe.threshold && !i.signatures.some((s) => s.owner === wallet.address)).length : 0);
   useEffect(() => { countWaiting(n); return () => countWaiting(0); }, [n]);
   if (tab === 'ready' && !safe?.on && !(err && safe === undefined)) return <Waiting {...{ t, safe, refresh }} address={addr} />;
   if (safe === null) return <section className="page"><h1>{t.start.not}</h1><div className="acts"><Btn onClick={() => go()}>{t.back}</Btn></div></section>;

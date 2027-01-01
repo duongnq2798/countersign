@@ -28,10 +28,10 @@ const Marked = ({ a, b }) => <code>{differences(a, b).map((x, i) => (x.diff ? <m
 export function Who({ t, who, safe }) {
   const w = t.who, list = who?.list || [], one = list.length === 1 ? list[0] : null, n = list.filter((x) => x.kind !== 'before').length, m = list.length;
   const line = !who ? w.look : who.unread || list.some((x) => x.kind === 'unknown') ? (one || who.one ? w.unknown : w.manyUnknown)
-    : one ? (one.kind === 'before' ? w.before(one.times, one.least, dayIn(one.at)) : one.kind === 'first' ? w.first : w.absent(one.checked))
+    : one ? (one.kind === 'before' ? w.before(one.times, one.least, one.at && dayIn(one.at)) : one.kind === 'first' ? w.first : w.absent(one.checked))
       : !n ? w.manyOld(m) : list.some((x) => x.kind === 'absent') ? w.manyAbsent(n, m, list.find((x) => x.kind === 'absent').checked) : w.manyNew(n, m);
   return <div className="po-who" data-clear role="status"><p>{line}</p>{one && safe.owners.includes(one.to) && <p>{w.owner}</p>}
-    {list.flatMap((x) => x.alike.map((a) => <div key={x.to + a} className="alike"><p>{w.alike}</p><span>{w.now}</span><Marked a={x.to} b={a} /><span>{w.was}</span><Marked a={a} b={x.to} /></div>))}</div>;
+    {list.flatMap((x) => x.alike.map(({ to, sure }) => <div key={x.to + to} className="alike"><p>{w.alike(x.kind === 'before', sure)}</p><span>{w.now}</span><Marked a={x.to} b={to} /><span>{w.was(sure)}</span><Marked a={to} b={x.to} /></div>))}</div>;
 }
 /** Every step of a transaction, in its own words. What changes who controls the Safe is marked. */
 export function Actions({ t, list, safe, past, who }) {
@@ -59,10 +59,11 @@ const titleFor = (t, what) => (what.actions.every((a) => a.kind === 'admin') ? t
 
 /** @param stamp what was decided about it: '', 'approved' or 'refused'  @param end what became of it: 'paid', 'accepted', 'cancelled' or 'refused'  @param rule it fits a rule approved earlier
  * @param past its number has been used, so nothing is waited for any more  @param third is there a line for the countersignature?
+ * @param names who signed it, for one that ran: a list, or null when that is not certain. Left out while it waits
  * @param who what is known about the payees, null while that is looked up, left out when it is not a question here
  */
-export function Order({ t, safe, item, what, stamp, end, rule, past, who, third = safe.on }) {
-  const sends = what.actions.filter((a) => a.kind === 'send'), sum = sums(what.actions), need = safe.threshold, have = Math.min(item.signatures.length, need), one = !what.blocked && what.actions.length === 1 && sends.length === 1 ? sends[0] : null;
+export function Order({ t, safe, item, what, stamp, end, rule, past, who, names, third = safe.on }) {
+  const sends = what.actions.filter((a) => a.kind === 'send'), sum = sums(what.actions), signed = names || item.signatures, need = names === undefined ? safe.threshold : names?.length || 0, have = Math.min(signed.length, need), one = !what.blocked && what.actions.length === 1 && sends.length === 1 ? sends[0] : null;
   const change = !what.blocked && !sum.length, no = stamp === 'refused';
   const payees = who !== undefined && <Who {...{ t, who, safe }} />;
   const dry = stamp === 'approved' ? 0.65 : 0.25; // the stamp waits for the ink of the countersignature
@@ -77,10 +78,10 @@ export function Order({ t, safe, item, what, stamp, end, rule, past, who, third 
       {one?.token.unlisted && <p className="po-odd"><Unlisted {...{ t }} token={one.token} /></p>}
       {!what.blocked && !one && <Actions {...{ t, safe, past }} who={who} list={what.actions} />}{!what.blocked && !one && payees}
       <div className="po-lines">
-        {need <= 4 && Array.from({ length: need }, (_, i) => <div key={i} className="po-line"><div className="ink">{i < have && <Sign i={i % 3} after={i * 0.2} />}</div><span data-clear>{i < have ? t.po.signed(short(item.signatures[i].owner)) : t.po.key(i + 1)}</span></div>)}
+        {need <= 4 && Array.from({ length: need }, (_, i) => <div key={i} className="po-line"><div className="ink">{i < have && <Sign i={i % 3} after={i * 0.2} />}</div><span data-clear>{i < have ? t.po.signed(short(signed[i].owner)) : t.po.key(i + 1)}</span></div>)}
         {third && <div className={`po-line third ${no ? 'bad' : ''}`}><div className="ink"><Cross />{stamp === 'approved' ? <Sign i={2} ink="#5a1fe0" /> : <em data-clear>{no ? t.pay.refused : rule ? t.po.none : past ? '' : t.pay.waiting}</em>}</div><span data-clear>{t.po.counter}{stamp === 'approved' && ` · ${t.po.valid}`}</span></div>}
       </div>
-      <p className="po-foot" data-clear>{t.pay.owners(have, need)}</p>
+      <p className="po-foot" data-clear>{names === undefined ? t.pay.owners(have, need) : names ? t.rec.signed(need) : t.rec.unsigned}</p>
       {end && <motion.div key={end} className={`stamp ${end} ${end === 'paid' && !third ? 'plain' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} transition={{ duration: 0.4, delay: dry, opacity: { duration: 0.12, delay: dry } }}>{t.po.stamp[end]}</motion.div>}
     </div>
   );

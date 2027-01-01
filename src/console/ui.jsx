@@ -25,7 +25,8 @@ export const money = (amount, t) => `${digits(amount, t.decimals)} ${nameOf(t)}`
 export const about = (amount, t) => { const cut = t.decimals > 6 ? 10n ** BigInt(t.decimals - 6) : 1n, n = (amount / cut) * cut; return n === 0n && amount > 0n ? `under 0.000001 ${nameOf(t)}` : money(n, t); };
 /** For a sentence: the year only when it is not this one. */
 export const dayIn = (s) => { const d = new Date(s * 1000); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) }); };
-export const when = (s) => new Date(s * 1000).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+/** `zone` for a page that people in other places read too: the hour alone would mean another moment there. */
+export const when = (s, zone) => new Date(s * 1000).toLocaleString('en-US', zone ? { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' } : { dateStyle: 'medium', timeStyle: 'short' });
 /** X Layer's fee, which is so small that it needs many digits. */
 export const feeIn = (n) => Number(formatUnits(n, 18)).toLocaleString('en-US', { maximumFractionDigits: 8 });
 export const dayName = (d) => new Date(Number(d) * 864e5).toLocaleDateString('en-US', { dateStyle: 'medium', timeZone: 'UTC' });

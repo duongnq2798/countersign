@@ -63,7 +63,9 @@ A new Safe shows **Put money in** on its page. Later you find it under **New pay
 
 "Paid" appears when X Layer has carried it out, on every screen that has the payment open. That page is then the receipt, and **Copy link** shares it. **History** shows every payment and how it was approved.
 
-Under the payee the order says if this Safe paid that address before. A red box means the address only looks like an earlier one: the same start and end, something else in between. Do not approve it before you have checked the address with the person you want to pay.
+If the page says **We cannot confirm this**, X Layer has a record of the payment, but the record does not show that the money moved. Do not accept such a page as proof from anybody. Look at the transaction itself.
+
+Under the payee the order says if this Safe paid that address before. A red box means the address only looks like an earlier one: the same start and end, something else in between. Do not approve it before you have checked the address with the person you want to pay. The slider waits a few seconds while this is checked.
 
 The app also explains common requests to a contract your Safe runs, such as a new owner, a role, a pause or new code. It can read the request, not what the contract will do with it. Approve one only if you know the contract and every address shown. What the app cannot explain, it does not let you approve.
 

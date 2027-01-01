@@ -3,12 +3,12 @@ import { hashTypedData, toHex, zeroAddress, zeroHash } from 'viem';
 import * as C from '../../core/countersign.js';
 import * as N from '../../core/create.js';
 import { describe, isStop } from '../../core/decode.js';
-import { judgePayee, pastPayees, toConfirm } from '../../core/payees.js';
+import { judgePayee, pastPayees, runId, toConfirm } from '../../core/payees.js';
 import { readPayments } from '../../core/payments.js';
 import { readAnswer, toOwnerSignature, toProofPart } from '../../core/okx.js';
 import { approvedSignature, contractClaims, ownerSignatures, packSignatures, plainTx, readContract, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
 import { checkRecord } from '../../core/safe-service.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, executed, freeNumber, blockNow, howAllowed, learnFrom, loadOne, loadPending, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, ranAt, readMany, rpc, settleAll, settled, tokenAt } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, didRun, executed, freeNumber, blockNow, learnFrom, loadOne, loadPending, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, ranAt, readMany, rpc, settleAll, settled, tokenAt } from './net.js';
 import { remember } from './unlisted.js';
 import { newPurse, purseAddress } from './purse.js';
 import { job, keyFor, signWith } from './vault.js';
@@ -26,7 +26,7 @@ export const isNext = (safe, item) => item.tx.nonce === safe.nonce;
 
 /** Everyone this transaction would pay, now or by a rule it sets. */
 export const paidBy = ({ actions }) => actions.flatMap((a) => (a.kind === 'send' || (a.kind === 'budget' && !isStop(a)) ? [a.to] : a.kind === 'order' && !isStop(a) && a.inner ? paidBy(a.inner) : []));
-/** What a receipt said about a transaction does not change, so it is read once while the page is open. */
+/** What a receipt said about a payment does not change, so it is read once while the page is open. */
 const proved = new Map(), days = new Map();
 /**
  * Was this payee paid before? Null when nobody is paid. `unread`: it could not be found out, which is never the same as new.
@@ -39,12 +39,12 @@ export async function whoIs(safe, what) {
     const page = safe.nonce ? await executed(safe) : { results: [], more: false }, list = [];
     for (const raw of page.results) { const r = await checkRecord(safe.address, raw, []).catch(() => null); if (r?.chain && r.tx.nonce < safe.nonce) list.push(r); }
     await learnFrom(safe.address, list);
-    const past = pastPayees(list.map((r) => { const w = explain(safe, r.tx); return { nonce: r.tx.nonce, chain: r.chain, clear: !w.blocked || w.blocked === 'gas', to: w.actions.filter((a) => a.kind === 'send' && a.amount > 0n).map((a) => a.to) }; }), { nonce: safe.nonce, more: page.more, modules: safe.modules.length > 0 });
-    const ask = toConfirm(tos, past).filter((c) => !proved.has(c)), of = new Map(list.map((r) => [r.chain, r.hash]));
-    const says = new Map(proved);
-    for (let k = 0; k < ask.length; k += 3) await Promise.all(ask.slice(k, k + 3).map(async (c) => { const ok = !!await howAllowed(safe, of.get(c), c); says.set(c, ok); if (ok) proved.set(c, ok); }));
+    const past = pastPayees(list.map((r) => { const w = explain(safe, r.tx); return { nonce: r.tx.nonce, chain: r.chain, hash: r.hash, clear: !w.blocked || w.blocked === 'gas', to: w.actions.filter((a) => a.kind === 'send' && a.amount > 0n).map((a) => a.to) }; }), { nonce: safe.nonce, more: page.more, modules: safe.modules.length > 0 });
+    const ask = toConfirm(tos, past).filter((x) => !proved.has(runId(x))), of = new Map(list.map((r) => [runId(r), r])), says = new Map(proved);
+    // A receipt that is not there is no answer: the payment may well have run, so nothing is set for it.
+    for (let k = 0; k < ask.length; k += 3) await Promise.all(ask.slice(k, k + 3).map(async (x) => { const id = runId(x), ok = await didRun(safe, of.get(id), x.chain); if (ok !== undefined) says.set(id, ok); if (ok) proved.set(id, ok); }));
     const out = tos.map((to) => ({ to, ...judgePayee(to, past, says) }));
-    if (one && out[0].last) { if (!days.has(out[0].last)) days.set(out[0].last, await ranAt(safe, out[0].last)); out[0].at = days.get(out[0].last); }
+    if (one && out[0].last) { const { chain } = out[0].last; if (!days.has(chain)) await ranAt(safe, chain).then((at) => days.set(chain, at), () => {}); out[0].at = days.get(chain); }
     return { one, list: out };
   } catch { return { one, unread: true }; }
 }
