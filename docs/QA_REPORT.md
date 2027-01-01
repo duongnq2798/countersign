@@ -124,7 +124,7 @@ Run again: all 25 steps of the app, one of which starts with a wrong answer; the
 
 ## 1 January 2027: when the browser refuses a passkey
 
-On one Windows computer the browser refused to make the passkey, and the app answered "You closed the request", which did not help. Windows had no record of the request, so it ended inside the browser. Why it ended there is not known.
+On one Windows computer the browser’s passkey window was closed, several times, and the app only answered "You closed the request". It did not say what the window was for or how else to go on.
 
 Changed: the app asks for this device's own check and not for a phone or a USB key; it says before it starts that the browser asks twice, and why; each refusal has its own message; after a refusal the passphrase becomes the main way on, with the 24 words kept; and a passkey that was made but not opened is used again instead of making a second one.
 
