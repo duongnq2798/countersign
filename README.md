@@ -26,7 +26,7 @@ A second lock for a team's shared wallet on X Layer, OKX's blockchain.<br>It use
 
 A **Safe** is a shared wallet. Several people own it, and a payment needs, for example, two of their three signatures. Token projects, funds and companies keep their money this way.
 
-Countersign adds one line to that form. The owners sign as they always did. Then the payment also needs a **countersignature**: a post-quantum signature over exactly this payment, made by a key that is not one of the owners' keys. Without it, X Layer refuses.
+Countersign adds one step. The owners sign as they always did. Then the payment also needs a **countersignature**: a post-quantum signature over exactly this payment, made by a key that is not one of the owners' keys. Without it, X Layer refuses.
 
 One person, the **approver**, keeps that key on a device that holds no owner wallet. Malware on the owners' laptops does not reach it.
 
