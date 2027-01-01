@@ -114,6 +114,14 @@ The contracts did not change, so their 45 broken variants were not run again. Cr
 
 This run also found a mistake in `npm run ledger`: only the first address in its list of our own accounts was recognised. It is fixed. The counts given before were right, because no other account on that list had switched on protection for another Safe.
 
+## 1 January 2027: a shorter check of the paper key
+
+Making keys asked people to tap all 24 words again, in order. It now asks three questions, one from each third of the list: which word has this number, out of six words from the same paper. A wrong answer brings another number. A double tap does not answer the next question, and the keyboard keeps its place.
+
+The same pictures showed that "Use fingerprint or face" was cut off on phones. Buttons now move to the next line.
+
+Run again: all 25 steps of the app, one of which starts with a wrong answer; the 6 steps of an owner with OKX's upgrade; the new check at 320, 375 and 1280 px; and the app's other pages at 320 and 375 px, where no button is cut off.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

@@ -13,6 +13,13 @@ import { Address, Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, 
 import { canPasskey, createKey, job } from './vault.js';
 
 const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+/** One question about the paper: which word has this number? One from each third of the list, with five other words from the same paper. */
+const ASKS = 3;
+function question(words, part, not) {
+  const size = words.length / ASKS, [{ w: at }] = shuffle(words.map((_, i) => i).filter((i) => Math.floor(i / size) === part && i !== not));
+  const others = shuffle([...new Set(words)].filter((w) => w !== words[at])).slice(0, 5).map((x) => x.w);
+  return { part, at, options: shuffle([words[at], ...others]).map((x) => x.w) };
+}
 export const Steps = ({ names, at }) => <ol className="steps">{names.map((s, i) => <li key={s} aria-current={i === at ? 'step' : undefined} className={i < at ? 'past' : ''}>{s}</li>)}</ol>;
 /** On to the next page, with nothing left to lose on this one. */
 const onward = (...to) => { hold.why = ''; go(...to); };
@@ -23,19 +30,30 @@ const ios = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalo
  * onKeys({ words, paper, key, phrase }) runs when both exist. `other` is one more way to finish, shown under the last step.
  */
 function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
-  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [pick, setPick] = useState([]), [miss, setMiss] = useState(false), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), made = useRef(null), asked = useRef(false);
-  const words = useMemo(() => paper?.words.split(' ') || [], [paper]), chips = useMemo(() => shuffle(words), [words]);
+  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [ask, setAsk] = useState(null), [miss, setMiss] = useState(0), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), made = useRef(null), asked = useRef(false), tapped = useRef(0);
+  const words = useMemo(() => paper?.words.split(' ') || [], [paper]);
   useEffect(() => { canPasskey().then((x) => { setPass(x); setByPhrase(!x); }); if (!asked.current) { asked.current = true; task.run(() => job('paperNew')).then((p) => (p ? setPaper(p) : onStep?.(0))); } }, []);
   useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [step]);
   useEffect(() => { const stop = (e) => { if (hold.why) e.preventDefault(); }; hold.why = 'keys'; window.addEventListener('beforeunload', stop); return () => { hold.why = ''; window.removeEventListener('beforeunload', stop); }; }, []);
-  const tapWord = (c) => { if (pick.some((x) => x.i === c.i)) return; if (c.w !== words[pick.length]) return setMiss(true); setMiss(false); setPick([...pick, c]); };
+  const check = () => { setAsk(question(words, 0)); setMiss(0); setStep(2); };
+  // A wrong word brings another number, so the list cannot be passed by trying every button. A double tap must not answer the next question.
+  const answer = (w) => {
+    if (Date.now() - tapped.current < 350) return;
+    tapped.current = Date.now();
+    if (w !== words[ask.at]) { setMiss(ask.at + 1); return setAsk(question(words, ask.part, ask.at)); }
+    setMiss(0);
+    if (ask.part + 1 < ASKS) setAsk(question(words, ask.part + 1)); else setStep(3);
+  };
   const finish = (kind) => task.run(async (st) => {
     if (made.current?.kind !== kind) made.current = await createKey(address, kind === 'passkey' ? { kind, name: `Countersign ${short(address)}` } : { kind, phrase });
     await onKeys({ words: paper.words, paper: paper.publicKey, key: made.current, phrase }, st);
   });
   return <><Steps names={names} at={at + step - 1} />
-    {step === 1 && (words.length ? <><h1>{t.setup.write}</h1><p className="lead">{t.setup.writeD}</p><ol className="words" translate="no">{words.map((w, i) => <li key={i}>{w}</li>)}</ol><div className="acts"><Btn onClick={() => setStep(2)}>{t.setup.wrote}</Btn></div></> : <p className="load" aria-busy="true">…</p>)}
-    {step === 2 && <><h1>{pick.length === 24 ? t.setup.checked : t.setup.check}</h1>{pick.length < 24 ? <><p className="lead">{t.setup.checkD}</p><p className="nth" aria-live="polite">{miss ? <span className="oops">{t.setup.wrong}</span> : t.setup.next(pick.length + 1)}</p><div className="pool" translate="no">{chips.map((c) => <button type="button" key={c.i} disabled={pick.some((x) => x.i === c.i)} onClick={() => tapWord(c)}>{c.w}</button>)}</div><div className="acts"><Btn quiet onClick={() => { setStep(1); setPick([]); setMiss(false); }}>{t.back}</Btn></div></> : <div className="acts"><Btn onClick={() => setStep(3)}>{t.make.next}</Btn></div>}</>}
+    {step === 1 && (words.length ? <><h1>{t.setup.write}</h1><p className="lead">{t.setup.writeD}</p><ol className="words" translate="no">{words.map((w, i) => <li key={i}>{w}</li>)}</ol><div className="acts"><Btn onClick={check}>{t.setup.wrote}</Btn></div></> : <p className="load" aria-busy="true">…</p>)}
+    {step === 2 && <><h1>{t.setup.check}</h1><p className="lead">{t.setup.checkD}</p>
+      <div className="nth" aria-live="polite">{miss > 0 && <p className="oops">{t.setup.wrong(miss)}</p>}<p><b>{t.setup.which(ask.at + 1)}</b> <span>{t.setup.count(ask.part + 1, ASKS)}</span></p></div>
+      <div className="pool" translate="no">{ask.options.map((w, i) => <button type="button" key={i} onClick={() => answer(w)}>{w}</button>)}</div>
+      <div className="acts"><Btn quiet onClick={() => setStep(1)}>{t.setup.again}</Btn></div></>}
     {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}</p>{byPhrase ? <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type="password" value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" minLength={12} /><p className="fine">{t.setup.phraseD}</p><div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => setByPhrase(false)}>{t.setup.pass}</Btn>}</div></form> : <div className="acts"><Btn busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn><Btn quiet busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn></div>}{other?.(paper)}</>}
     <Status t={t} task={task} /></>;
 }
