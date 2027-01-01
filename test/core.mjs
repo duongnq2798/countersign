@@ -137,6 +137,11 @@ is('a sign or unit glued to a grouped number never pays a part of it', ['$1,200.
 is('a name with a number in it is still only a name', read(`Shop2, ${A}, 5 USDT0`) === '5000000||');
 is('a mistyped address is noticed', read('0x779Ded0c9e1022225f8E0630b35a9b54bE713737, 1') === '|1|');
 is('1.200 can mean two amounts, so it is asked about', read(`${A}, 1.200`) === '||1');
+{
+  const c = (x) => { const r = readPayments(`${A},${x}\n${B}, 1`, 'OKB'); return [r.rows.length, r.bad.join(), r.comma.map((y) => `${y.line}:${y.was}>${y.now}`).join()].join('|'); };
+  is('a comma used as a decimal point is offered as one, never paid as it stands', c('0,0002') === '1||1:0,0002>0.0002' && c(' 12,5 ') === '1||1:12,5>12.5' && c('"0,5"') === '1||1:0,5>0.5');
+  is('a comma that may group thousands, and two amounts, stay refused', ['1,200', '1, 5', '0,0', '5,0x22', '1,200.50'].every((x) => c(x) === '1|1|'));
+}
 is('clear amounts pass', read(`${A}, 1200\n${A}, 1.2\n${A}, 0.125\n${A}, 1200.500\n${A}, 1200.50\n${A}, 1.2000`) === '1200000000,1200000,125000,1200500000,1200500000,1200000||');
 is('OKB keeps 18 decimals', read(`${A}, 0.000000000000000001`, 'OKB') === '1||');
 

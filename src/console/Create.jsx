@@ -8,8 +8,9 @@ import * as A from './actions.js';
 import { draftOf, drafts, dropDraft, keepDraft } from './drafts.js';
 import { TOKENS } from '../../core/tokens.js';
 import { loadPolicy, loadSafe, switchedOff } from './net.js';
+import { Fund } from './Fund.jsx';
 import { CheckWords } from './Order.jsx';
-import { Address, Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
+import { Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
 import { canPasskey, createKey, job } from './vault.js';
 
 const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -164,8 +165,8 @@ export function Waiting({ t, address, safe, refresh }) {
   return <section className="page">{late ? <><h1>{t.ready.late}</h1><p className="lead">{t.ready.lateD}</p><div className="acts"><Btn onClick={() => { setLate(false); setAgain(again + 1); refresh(); }}>{t.retry}</Btn>{safe ? <Btn second onClick={() => go(address)}>{t.ready.go}</Btn> : <Btn second onClick={() => go()}>{t.back}</Btn>}</div></> : <><h1>{t.ready.wait}</h1><p className="load" aria-busy="true">…</p></>}</section>;
 }
 /** The end of both ways in. */
-export function Ready({ t, safe }) {
+export function Ready({ t, safe, ...p }) {
   return <section className="page ready"><div className="seal-sheet"><Field n={linesOf(safe)} /><h1 data-clear>{t.ready.h}</h1><p data-clear>{t.ready.d(safe.threshold, safe.owners.length)}</p></div>
-    <Address t={t} value={safe.address} note={t.ready.address} /><h2>{t.ready.next}</h2><First t={t} safe={safe} />
+    <code className="whole">{safe.address}</code><h2>{t.ready.next}</h2><First t={t} safe={safe} /><Fund {...{ t, safe, ...p }} />
     <div className="acts"><Btn onClick={() => go(safe.address)}>{t.ready.go}</Btn><Btn quiet onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn></div></section>;
 }

@@ -56,3 +56,6 @@ article .status:empty,.aside .status:empty{min-height:0;margin:0 0 -10px}
 .rules article .acts,.safety article .acts{margin-top:4px}.safety article .quiet{color:var(--ink);background:var(--up2);justify-self:start}.safety article>p{color:var(--dim)}
 @media(max-width:560px){.po{padding:22px 18px 18px 26px}.po .third{grid-column:1/-1}.done .acts{flex-direction:column;align-items:stretch}.done .acts>*{text-align:center;justify-content:center}.po-amt{text-align:left}.slip-row{grid-template-columns:1fr}.slip-state{text-align:left}.po .stamp{right:18px;font-size:28px;padding:10px 18px 12px}.seal-sheet{padding:26px 22px 30px}}
 @media(min-width:561px){.po-amt{text-align:right}}
+.fund{background:var(--up);border-radius:20px;padding:20px;display:grid;gap:12px}.fund form{display:grid;gap:8px}.fund .hand{background:none;padding:0;margin:4px 0 0}.fund .status:empty{display:none}.good{color:#b9e6c4;font-weight:600}
+/* A phone has no use for a code that is on its own screen. */
+@media(max-width:560px){.app .fund .field{flex-direction:column;border:0;padding:0;border-radius:0;background:none;gap:10px}.app .fund .field input{width:100%;flex:none;border:1px solid #6d655c;border-radius:14px;padding:13px 15px}.app .fund .field button{width:100%}.fund .qr{display:none}}

@@ -6,7 +6,7 @@ import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
 import { toProofPart } from '../../core/okx.js';
 import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, settleAll } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
 import { remember } from './unlisted.js';
 import { job, signWith } from './vault.js';
 
@@ -93,9 +93,22 @@ export const newTx = (safe, calls, nonce) => plainTx({ ...C.batch(calls), nonce 
 export const cancelCalls = (safe) => [{ to: safe.address, value: 0n, data: '0x' }];
 export const cancelHash = (safe, nonce) => safeTxHash(safe.address, newTx(safe, cancelCalls(safe), nonce));
 
-const erc20 = (token, to, amount) => ({ to: token, data: `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, '0')}${amount.toString(16).padStart(64, '0')}` });
+const erc20 = ({ address }, to, amount) => ({ to: address, data: `0xa9059cbb${to.slice(2).toLowerCase().padStart(64, '0')}${amount.toString(16).padStart(64, '0')}` });
+/** What an ordinary account holds of a token, or of OKB. */
+export const walletHolds = (token, account) => (token.address ? balanceIn(token.address, account) : rpc('eth_getBalance', [account, 'latest']).then(BigInt));
+/** Money from the connected wallet into the Safe. The wallet shows its own confirmation and pays. */
+export async function fund(safe, token, amount, wallet, onStage) {
+  onStage('checking');
+  const call = token.address ? { ...erc20(token, safe.address, amount), value: 0n } : { to: safe.address, data: '0x', value: amount }, ask = { from: wallet.address, to: call.to, data: call.data, value: toHex(call.value) };
+  if (await walletHolds(token, wallet.address) < amount) throw new Error('wallet short');
+  // OKB also pays the fee. When the fee is not known the wallet decides.
+  const [gas, price, okb] = await Promise.all([rpc('eth_estimateGas', [ask]), rpc('eth_gasPrice'), rpc('eth_getBalance', [wallet.address, 'latest'])].map((x) => x.then(BigInt, () => null)));
+  if (gas !== null && price !== null && okb !== null && okb < call.value + gas * price) throw new Error('wallet short');
+  onStage('wallet');
+  return settled(await wallet.send(call.to, call.data, ask.value), onStage);
+}
 /** @param token { address } of an ERC-20, or null for OKB */
-export const paymentCalls = (rows, token) => rows.map((r) => (token ? erc20(token.address, r.to, r.amount) : { to: r.to, value: r.amount, data: '0x' }));
+export const paymentCalls = (rows, token) => rows.map((r) => (token ? erc20(token, r.to, r.amount) : { to: r.to, value: r.amount, data: '0x' }));
 const lastDay = (date) => Math.floor(Date.UTC(...date.split('-').map((x, i) => (i === 1 ? x - 1 : +x))) / 864e5);
 /** One payee gets a budget (the amount may vary below it); several get a standing order for exactly this batch. */
 export function ruleCall(rows, token, period, until) {

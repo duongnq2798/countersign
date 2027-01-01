@@ -138,6 +138,14 @@ Changed: the passphrase is now the first way to lock a key, with a box to show w
 
 Run again: all 25 steps of the app, and the four passkey cases with a simulated reader.
 
+## 1 January 2027: putting money in, and the first payment made by hand
+
+From the Safe above we sent 0.00002 OKB with an ordinary browser wallet and a passphrase. It was approved with ML-DSA-65 and paid on mainnet, for a fee of 0.00000364 OKB. A person did it on the public site, not a test program. It is our own payment, not a user's.
+
+Before that, the payment form was mistaken for the place to put money in, and "0,0002" was refused without saying why. Changed: an owner puts money in from the connected wallet, on the same page; a decimal comma is named and a button offers the amount with a point, which is never assumed; the Safe's own address as a payee is explained; and the balance at the top is asked for twice after a payment, because it stayed old for some seconds.
+
+Run again: all 25 steps of the app, now with money put in from a wallet, and the core tests, 123/123.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

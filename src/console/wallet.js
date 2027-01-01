@@ -20,7 +20,7 @@ const json = (d) => JSON.stringify({ ...d, types: { EIP712Domain: [d.domain.name
 
 export async function connect(w) {
   if (w.dev?.upgraded) return { name: w.name, address: w.dev.address, signTyped: (d) => rpc('dev_okxSign', [hashTypedData(d)]), send: (to, data) => rpc('eth_sendTransaction', [{ from: w.dev.address, to, data }]) };
-  if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: () => { throw new Error('needs wallet'); } }; }
+  if (w.dev) { const a = privateKeyToAccount(w.dev.key); return { name: w.name, address: a.address, signTyped: (d) => a.signTypedData(d), send: (to, data, value) => { if (value === undefined) throw new Error('needs wallet'); return rpc('eth_sendTransaction', [{ from: a.address, to, data, value }]); } }; } // test owners only put money in
   const ask = (method, params) => w.provider.request({ method, params });
   const [a] = await ask('eth_requestAccounts');
   if (!isAddress(a || '', { strict: false })) throw new Error('no account');
@@ -35,7 +35,7 @@ export async function connect(w) {
   return {
     name: w.name, address,
     signTyped: async (d) => { await ready(); return ask('eth_signTypedData_v4', [address, json(d)]); },
-    send: async (to, data) => { await ready(); return ask('eth_sendTransaction', [{ from: address, to, data, value: '0x0' }]); },
+    send: async (to, data, value = '0x0') => { await ready(); return ask('eth_sendTransaction', [{ from: address, to, data, value }]); },
   };
 }
 

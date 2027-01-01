@@ -14,11 +14,12 @@ import * as A from './actions.js';
 import { Create, First, Ready, Setup, TurnOn, Unfinished, Waiting } from './Create.jsx';
 import { drafts } from './drafts.js';
 import { EXPLORER, USDT0, executed, howAllowed, learn, learnFrom, loadOne, loadPending, loadSafe, net, ownOne, readMany, readRefused, ruleHistory, safesOf, sbtHolders, settleAll, tokenAt } from './net.js';
+import { Fund } from './Fund.jsx';
 import { CheckWords, Order, Slip, usable } from './Order.jsx';
 import { REFUSED, SAMPLE } from './sample.js';
 import { askAgain } from './service.js';
 import { text } from './text.js';
-import { Address, Btn, Fees, Hand, NoWallet, OKB, Status, Unlock, about, atTitle, b64u, dayName, go, hold, link, linesOf, money, nameOf, say, tokenOf, totals, txLink, useTask, when } from './ui.jsx';
+import { Btn, Fees, Hand, NoWallet, OKB, Status, Unlock, about, atTitle, b64u, dayName, go, hold, link, linesOf, money, nameOf, say, tokenOf, totals, txLink, useTask, when } from './ui.jsx';
 import { keyFor } from './vault.js';
 import { connect, insideSafe, wallets } from './wallet.js';
 
@@ -48,11 +49,11 @@ function Row({ t, safe, item }) {
   const d = useDecision(safe, item), what = useMemo(() => A.explain(safe, item.tx), [safe, item]);
   return <button type="button" className="row" onClick={() => go(safe.address, 'tx', item.hash)}><Slip {...{ t, safe, item, what }} stamp={stampOf(d)} /></button>;
 }
-function Payments({ t, safe, pend, svcDown, look, refresh }) {
+function Payments({ t, safe, pend, svcDown, look, refresh, ...p }) {
   const fresh = safe.on && safe.nonce <= 1n, none = pend && !pend.items.length;
   return <section><div className="bar"><h2>{t.pay.h}</h2>{!look && <Btn onClick={() => go(safe.address, 'new')}>{t.pay.new}</Btn>}</div>
     {svcDown && <div className="note"><p>{t.svc}</p><Btn quiet onClick={() => { askAgain(); refresh(); }}>{t.retry}</Btn></div>}{pend?.rejected > 0 && <p className="note">{t.rejected(pend.rejected)}</p>}
-    {!pend && !svcDown ? <p className="load" aria-busy="true">…</p> : none && fresh && !look ? <><First {...{ t, safe }} /><Address t={t} value={safe.address} note={t.ready.address} /></> : none && !svcDown ? <div className="empty"><h3>{t.pay.empty}</h3><p>{look ? t.pay.emptyLook : t.pay.emptyD}</p>{look && <Btn second onClick={() => go(safe.address, 'history')}>{t.pay.seeHistory}</Btn>}</div> : <div className="rows">{pend?.items.map((i) => <Row key={i.hash} {...{ t, safe }} item={i} />)}</div>}</section>;
+    {!pend && !svcDown ? <p className="load" aria-busy="true">…</p> : none && fresh && !look ? <><First {...{ t, safe }} /><Fund {...{ t, safe, refresh, ...p }} /></> : none && !svcDown ? <div className="empty"><h3>{t.pay.empty}</h3><p>{look ? t.pay.emptyLook : t.pay.emptyD}</p>{look && <Btn second onClick={() => go(safe.address, 'history')}>{t.pay.seeHistory}</Btn>}</div> : <div className="rows">{pend?.items.map((i) => <Row key={i.hash} {...{ t, safe }} item={i} />)}</div>}</section>;
 }
 
 /** The link for the others carries the whole payment, so it opens even when Safe's service is down. Only a very long list goes by its number. */
@@ -86,7 +87,7 @@ function Tx({ t, safe, hash, packed, wallet, onWallet, refresh, pend, host, look
   if (!real || past) return <section className="page"><h1>{item === 'down' ? t.tx.down : t.tx.gone}</h1>{item === 'down' && <p className="lead">{t.tx.downD}</p>}<div className="acts">{item === 'down' && <Btn onClick={() => { askAgain(); setItem(undefined); load(); }}>{t.retry}</Btn>}<Btn second={item === 'down'} onClick={() => go(safe.address)}>{t.tabs.pay}</Btn></div></section>;
   const ok = usable(what), stamp = stampOf(d), missing = safe.threshold - real.signatures.length, next = A.isNext(safe, real), mine = wallet && real.signatures.some((s) => s.owner === wallet.address), owner = wallet && safe.owners.includes(wallet.address);
   const signs = safe.upgraded.includes(wallet?.address) ? t.up.sign : t.tx.sign, sign = async () => { if (await task.run((st) => A.ownerSign(safe, real.tx, wallet, !real.listed, st, real.local ? real.signatures : []), 'owner')) load(); };
-  const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); if (r.ran && what.actions.some((a) => a.kind === 'install')) go(safe.address, 'ready'); else setDone({ ...r, safe, item: real, what, rule: r.ran && !!runs && stamp !== 'approved' }); } refresh(); };
+  const finish = async (fn) => { const r = await task.run(fn); if (r) { setAsk(null); if (r.ran && what.actions.some((a) => a.kind === 'install')) go(safe.address, 'ready'); else setDone({ ...r, safe, item: real, what, rule: r.ran && !!runs && stamp !== 'approved' }); setTimeout(refresh, 4000); } refresh(); }; // asked twice: another X Layer server may be a few blocks behind
   const approve = (signer) => finish((st) => A.approve(safe, real, signer, wallet, st));
   const useKey = (then) => (key.kind !== 'phrase' ? then({ by: 'phone', key }) : setAsk({ kind: 'phrase', then: (phrase) => then({ by: 'phone', key, phrase }) }));
   const needs = safe.on && stamp !== 'approved' && !runs, rule = (a) => a.kind === 'budget' || a.kind === 'order', warn = what.actions.some((a) => isControl(a) && a.kind !== 'install' && !rule(a)), standing = what.actions.some((a) => rule(a) && !isStop(a));
@@ -144,14 +145,15 @@ function New({ t, safe, ...p }) {
   const [token, setToken] = useState(() => (safe.usdt || !safe.okb ? tokenAt(USDT0) : OKB)), [who, setWho] = useState(''), [rep, setRep] = useState(''), [until, setUntil] = useState(() => isoIn(365)), [now, setNow] = useState(true), [have, setHave] = useState(null);
   // A token chosen by its address is not among the balances read with the Safe yet.
   useEffect(() => { let on = true; setHave(token ? (token.address ? safe.holds[token.address] ?? null : safe.okb) : null); if (token?.address && safe.holds[token.address] === undefined) A.balanceIn(token.address, safe.address).then((n) => on && setHave(n), () => {}); return () => { on = false; }; }, [token, safe]);
-  const { rows, bad, vague } = useMemo(() => (token ? A.readPayments(who, token) : { rows: [], bad: [], vague: [] }), [who, token]), sum = rows.reduce((s, r) => s + r.amount, 0n), over = have !== null && sum > have, dup = new Set(rows.map((r) => r.to)).size !== rows.length, self = rows.some((r) => r.to === safe.address), atToken = token?.address && rows.some((r) => r.to === token.address);
-  const valid = token && rows.length && !bad.length && !vague.length && !atToken && !(over && (now || !rep)) && (!rep || until >= isoIn(0));
+  const { rows, bad, vague, comma } = useMemo(() => (token ? A.readPayments(who, token) : { rows: [], bad: [], vague: [], comma: [] }), [who, token]), sum = rows.reduce((s, r) => s + r.amount, 0n), over = have !== null && sum > have, dup = new Set(rows.map((r) => r.to)).size !== rows.length, self = who.toLowerCase().includes(safe.address.toLowerCase()), top = token && have !== null && have > 0n && (self || over), atToken = token?.address && rows.some((r) => r.to === token.address);
+  const valid = token && rows.length && !bad.length && !vague.length && !comma.length && !atToken && !(over && (now || !rep)) && (!rep || until >= isoIn(0));
   const erc = token?.address ? token : null, calls = useMemo(() => (valid ? [...(now || !rep ? A.paymentCalls(rows, erc) : []), ...(rep ? [A.ruleCall(rows, erc, rep, until)] : [])] : null), [valid, rows, token, rep, until, now]);
   return <section className="page make"><h1>{t.make.h}</h1>
     <Currency {...{ t, safe, token }} onToken={setToken} />{token && have !== null && <p className="fine">{t.make.have(about(have, token))}</p>}
+    {token && have === 0n && <Fund {...{ t, safe, token, ...p }} />}
     <label htmlFor="who">{t.make.who}</label><p className="fine" id="whoD">{t.make.whoD}</p><textarea id="who" rows="5" value={who} onChange={(e) => setWho(e.target.value)} placeholder={'0x…, 250'} aria-describedby="whoD" spellCheck="false" autoComplete="off" />
-    {bad.length > 0 && <p className="oops" role="alert">{t.make.bad(bad)}</p>}{vague.length > 0 && <p className="oops" role="alert">{t.make.vague(vague)}</p>}{rows.length > 0 && !bad.length && !vague.length && <p className="sum">{t.make.sum(rows.length, money(sum, token))}</p>}{dup && <p className="note">{t.make.dup}</p>}{self && <p className="note">{t.make.self}</p>}{atToken && <p className="oops" role="alert">{t.make.atToken}</p>}{over && (now || !rep) && <p className="oops" role="alert">{t.make.over}</p>}
-    {token && have !== null && (have === 0n || over) && (now || !rep) && <Address t={t} value={safe.address} note={t.make.fund(nameOf(token))} />}
+    {bad.length > 0 && <p className="oops" role="alert">{t.make.bad(bad)}</p>}{vague.length > 0 && <p className="oops" role="alert">{t.make.vague(vague)}</p>}{comma.length > 0 && <div className="note"><p>{t.make.comma(comma[0].line)}</p><div className="acts"><Btn second onClick={() => setWho(who.split(/\r?\n/).map((l, i) => { const at = l.lastIndexOf(comma[0].was); return i === comma[0].line - 1 ? l.slice(0, at) + comma[0].now + l.slice(at + comma[0].was.length) : l; }).join('\n'))}>{t.make.use(comma[0].now)}</Btn></div></div>}{rows.length > 0 && !bad.length && !vague.length && !comma.length && <p className="sum">{t.make.sum(rows.length, money(sum, token))}</p>}{dup && <p className="note">{t.make.dup}</p>}{self && <p className="note">{t.make.self}</p>}{atToken && <p className="oops" role="alert">{t.make.atToken}</p>}{over && (now || !rep) && <p className="oops" role="alert">{t.make.over}</p>}
+    {top && <Fund {...{ t, safe, token, ...p }} />}
     {safe.on && <><label htmlFor="rep">{t.make.repeat}</label><select id="rep" value={rep} onChange={(e) => setRep(e.target.value)}><option value="">{t.make.no}</option>{C.PERIODS.map((x) => <option key={x} value={x}>{t.rules.per(t.period[x])}</option>)}</select>
       {rep && <div className="two"><div><label htmlFor="until">{t.make.until}</label><input id="until" type="date" min={isoIn(0)} value={until} onChange={(e) => setUntil(e.target.value)} /></div><label className="tick-row"><input type="checkbox" checked={now} onChange={(e) => setNow(e.target.checked)} />{t.make.now}</label><p className="fine">{rows.length > 1 ? t.make.repeatMany : t.make.repeatOne}{now && ` ${t.make.extra}`}</p></div>}</>}
     <Propose {...{ t, safe, ...p }} calls={calls} label={t.make.sign} busy={!calls} /></section>;

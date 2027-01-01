@@ -173,6 +173,16 @@ export const confirmTx = (hash, signature) => post(`/v1/multisig-transactions/${
 /** Would this call succeed right now? Throws Reverted with the contract's own reason. */
 export const preflight = (to, data) => rpc('eth_call', [{ to, data }, 'latest']);
 export const feesHere = () => purseBalance(rpc);
+/** Waits until X Layer has a sent transaction in a block. */
+export async function settled(hash, onStage = () => {}) {
+  onStage('waiting');
+  for (let i = 0; i < 60; i++) {
+    const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
+    if (r) { if (r.status !== '0x1') throw new Reverted('failed on chain'); return { hash }; }
+    await new Promise((x) => setTimeout(x, 1500));
+  }
+  throw Object.assign(new Error('unconfirmed'), { hash });
+}
 /**
  * Sends a call for Countersign, or an execTransaction for a Safe. The fee comes from this device's purse, or else from the connected wallet.
  * @returns { hash }. Throws Reverted when the chain says no, or Error('needs wallet').
@@ -188,13 +198,7 @@ export async function deliver(to, data, wallet, onStage = () => {}) {
     if (!net.dev) { const [gas, price, have] = await Promise.all([rpc('eth_estimateGas', [{ from: wallet.address, to, data }]), rpc('eth_gasPrice'), rpc('eth_getBalance', [wallet.address, 'latest'])].map((x) => x.then(BigInt, () => null))); if (gas && price && have !== null && have < gas * price) throw new Error('needs wallet'); }
     onStage('wallet'); hash = await wallet.send(to, data);
   }
-  onStage('waiting');
-  for (let i = 0; i < 60; i++) {
-    const r = await rpc('eth_getTransactionReceipt', [hash]).catch(() => null);
-    if (r) { if (r.status !== '0x1') throw new Reverted('failed on chain'); return { hash }; }
-    await new Promise((x) => setTimeout(x, 1500));
-  }
-  throw Object.assign(new Error('unconfirmed'), { hash });
+  return settled(hash, onStage);
 }
 
 /**

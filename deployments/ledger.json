@@ -1,6 +1,6 @@
 {
  "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
- "read": 80000906,
+ "read": 80001512,
  "safes": {
   "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
    "protected": "2026-12-31",
@@ -122,12 +122,14 @@
   "0x22DA104f43aa760cE3287DB9074Ece44343A0cF2": {
    "from": "0x44f09F814F4Ef36D4d7Eaca91Cceb6C016DC396b",
    "protected": "2027-01-01",
-   "approvals": {},
+   "approvals": {
+    "2027-01-01": 1
+   },
    "regular": 0,
    "exits": 0,
    "left": "",
    "tx": "0x92efebc0897b7e7f667d31f6ee9d954ef16c4948675041fe0a3b8f3034971f0e"
   }
  },
- "at": "2027-01-01T02:19Z"
+ "at": "2027-01-01T02:29Z"
 }
