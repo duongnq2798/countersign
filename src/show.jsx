@@ -57,10 +57,11 @@ const Valid = ({ when, t }) => when && <motion.b initial={{ opacity: 0 }} animat
  * It is the same sheet through every scene; only what is written on it changes.
  * `made` is false while the Safe itself does not exist yet (the mainnet demo makes it on the first press).
  * order: { id, to, amount, label?, attack?, signed?, counter?, stamp?, torn?, traced?, slow? }
+ * `signers`: what stands under the owners' lines, when there are not exactly two. `rows`: who can have the money.
  */
-export function Order({ t, demo, order, on: turned, made = true, funds, pen, money: M = Money, unit = 'USDT0' }) {
+export function Order({ t, demo, order, on: turned, made = true, funds, pen, money: M = Money, unit = 'USDT0', signers = [t.key(1), t.key(2)], rows = ['thief', 'supplier'] }) {
   const root = useRef(null), on = turned && made, third = turned;
-  const narrow = useMedia('(max-width:620px)'), tight = useMedia('(max-width:900px)'), names = { thief: [t.thief, demo && short(demo.thief)], supplier: [t.supplier, demo && short(demo.supplier)], change: [t.thisSafe, demo && short(demo.safe)] };
+  const narrow = useMedia('(max-width:620px)'), tight = useMedia('(max-width:900px)'), names = { thief: [t.thief, demo && short(demo.thief)], supplier: [t.supplier, demo?.supplier && short(demo.supplier)], change: [t.thisSafe, demo && short(demo.safe)] };
   const change = order.to === 'change', refused = order.stamp === 'refused', pulling = order.signed && !order.stamp && order.to !== 'supplier';
   const status = !order.signed ? '' : !order.stamp ? t.pending : t.waiting, [name, address] = names[order.to];
   const pose = order.torn ? (narrow ? { x: 4, y: 12, rotate: 0.9 } : tight ? { x: 11, y: -2, rotate: 0.5 } : { x: 17, y: -3, rotate: 0.7 }) : refused ? { x: [5, -5, 3, 0], y: 0, rotate: 0 } : pulling ? { x: narrow ? 0 : 9, y: narrow ? 7 : 0, rotate: narrow ? 0 : 0.4 } : { x: 0, y: 0, rotate: 0 };
@@ -71,7 +72,7 @@ export function Order({ t, demo, order, on: turned, made = true, funds, pen, mon
       <div className="stub">
         <Lines side="safe" sheet={size?.[0]} lines={lines} on={on} />
         <div className="held" data-clear><span>{t.inSafe}</span><b><M value={funds.safe} /></b><i>{unit}</i></div>
-        <dl data-clear>{[['thief', t.withThief], ['supplier', t.withSupplier]].map(([k, l]) => <div key={k} className={`${k} ${funds[k] ? 'has' : ''}`}><dt>{l}</dt><dd><M value={funds[k]} /></dd></div>)}</dl>
+        <dl data-clear>{[['thief', t.withThief], ['supplier', t.withSupplier]].filter(([k]) => rows.includes(k)).map(([k, l]) => <div key={k} className={`${k} ${funds[k] ? 'has' : ''}`}><dt>{l}</dt><dd><M value={funds[k]} /></dd></div>)}</dl>
         <span className="mono stub-id" data-clear>Safe {demo ? short(demo.safe) : '…'}</span>
       </div>
       <motion.div className="face" initial={false} animate={pose} transition={refused ? { duration: 0.22, delay: HIT } : order.torn ? { type: 'spring', bounce: 0.12, duration: 0.6 } : settle}>
@@ -82,14 +83,14 @@ export function Order({ t, demo, order, on: turned, made = true, funds, pen, mon
           <div className="o-amt" data-clear><small>{change ? t.action : t.amount}</small>{order.label ? <strong className="o-label">{order.label}</strong> : <strong className="big"><M value={order.amount} /> <i>{unit}</i></strong>}</div>
         </div>
         <div className="o-lines">
-          {[1, 2].map((i) => <div key={i} className="o-line"><div className="ink">{order.signed && <Sign key={order.id} i={i - 1} after={(i - 1) * 0.38} />}</div><span data-clear>{t.key(i)}<Valid when={order.signed && order.stamp && order.attack !== 'signed'} t={t} /></span></div>)}
+          {signers.map((name, i) => <div key={i} className="o-line"><div className="ink">{order.signed && <Sign key={order.id} i={i} after={i * 0.38} />}</div><span data-clear>{name}<Valid when={order.signed && order.stamp && order.attack !== 'signed'} t={t} /></span></div>)}
           {!third && <p className="no-third" data-clear>{t.none}</p>}
           <AnimatePresence initial={false}>{third && <motion.div key="third" className={`o-line third ${refused ? 'bad' : ''}`} initial={{ opacity: 0, clipPath: 'inset(0 100% 0 0)' }} animate={{ opacity: 1, clipPath: 'inset(-20px -20px -20px -20px)' }} exit={{ opacity: 0 }} transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}>
             <div className="ink" data-seal><Cross />{order.counter ? order.traced ? <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="#5a1fe0" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg> : <Sign key={order.id + 'c'} i={2} ink="#5a1fe0" time={order.slow ? SLOW : undefined} /> : pen && order.to === 'supplier' ? <Traced pen={pen} word={status} /> : <em data-clear>{status}</em>}</div><span data-clear>{t.counter}<Valid when={order.counter && order.stamp} t={t} /></span>
           </motion.div>}</AnimatePresence>
         </div>
         <AnimatePresence>
-          {order.stamp && <motion.div key={order.id + order.stamp} className={`stamp ${order.stamp} ${order.to === 'thief' ? 'taken' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.4, opacity: { duration: 0.12 }, rotate: { duration: HIT }, scale: { duration: 0.4, times: [0, 0.45, 1], ease: [[0.6, 0, 0.9, 0.5], 'easeOut'] } }}>{refused ? t.refused : change ? t.accepted : t.paid}</motion.div>}
+          {order.stamp && <motion.div key={order.id + order.stamp} className={`stamp ${order.stamp} ${order.attack ? 'taken' : ''}`} initial={{ opacity: 0, scale: 1.8, rotate: -11 }} animate={{ opacity: 1, scale: [1.8, 0.94, 1], rotate: -4 }} exit={{ opacity: 0, transition: { duration: 0.15 } }} transition={{ duration: 0.4, opacity: { duration: 0.12 }, rotate: { duration: HIT }, scale: { duration: 0.4, times: [0, 0.45, 1], ease: [[0.6, 0, 0.9, 0.5], 'easeOut'] } }}>{refused ? t.refused : change ? t.accepted : t.paid}</motion.div>}
         </AnimatePresence>
       </motion.div>
     </div>

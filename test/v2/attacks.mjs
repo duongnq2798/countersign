@@ -102,7 +102,7 @@ const plant={to:M,op:1,d:f('plant',[M])};
 await K.run('module hidden before setup',[K.at(T0),['ok','create',K.PF,K.create],['ok','enroll',G,P1.enroll()],['ok','old delegatecall hides a module',S,await K.exec(plant,0n)],['ok','install succeeds: module invisible',S,await K.exec(K.install(P1),1n)],
  [K.is150?'module refused':'ok',(K.is150?'ATTACK hidden module steals':'KNOWN LIMIT hidden module still steals, level says 1'),M,f('go',[S,THIEF])],['ok','level',G,g('level',[S]),r=>BigInt(r)===(K.is150?2n:1n)]]);
 const FS='0x00000000000000000000000000000000000fa4e0',FP=K.policy(1,[a],paper,FS),dup=K.policy(2,[a,a],paper),home='0x00000000000000000000000000000000000b0d0e';
-const other=K.policy(1,[a],paper,V.getAddress('0x4dff9b5b0143e642a3f63a5bcf2d1c328e600bf8'));
+const other=K.policy(1,[a],paper,V.getAddress('0xc6231f23ed545e226f15bba502fbc3f89720a19f'));
 await K.run('setup abuse',[...setup,['ok','enroll fake Safe',G,FP.enroll()],['UnknownSafe','ATTACK contract that imitates a Safe',FS,V.encodeFunctionData({abi:K.out.t.FakeSafe.abi,functionName:'go',args:[G,FP.addr]})],
  ['BadPolicy','ATTACK one phone enrolled twice for 2-of-2',G,dup.enroll()],['BadSignature','unproven phone key',G,K.policy(1,[b],paper).enroll(paper,[evil])],['BadSignature','unproven paper key',G,K.policy(1,[b],paper).enroll(evilPaper)],
  ['ok','enroll twice is harmless',G,P.enroll()],[['GS013','0x','BadPolicy'],'ATTACK home-made policy contract',S,await K.exec(K.install({addr:home}),0n)],['ok','other enroll',G,other.enroll()],[['GS013','0x','BadPolicy'],'ATTACK policy of another Safe',S,await K.exec(K.install(other),0n)],

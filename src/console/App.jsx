@@ -249,6 +249,7 @@ function Safety({ t, safe, wallet, onWallet, sigs, host, refresh, look }) {
       {!look && x.usable && <Propose {...{ t, safe, wallet, onWallet, host }} nonce={safe.nonce} calls={x.newPolicy === zeroAddress ? [A.removeCalls(safe).at(-1)] : A.changeKeysCall(x.newPolicy)} label={t.safety.finish} />}</div>}
     {net.bot && <article><h2>{t.safety.alerts}</h2><p>{t.safety.alertsD}</p><div className="acts"><a className="go" href={`https://t.me/${net.bot}?start=${safe.address}`} target="_blank" rel="noreferrer">{t.safety.alertsGo}</a></div></article>}
     <article><h2>{t.safety.keys}</h2>{safe.policy && <><p>{t.safety.phones(safe.policy.phones.length)}. {key ? t.safety.here : t.safety.nothere}</p><h3>{t.safety.words}</h3><CheckWords policy={safe.policy.address} /></>}{!look && <div className="acts"><Btn second onClick={() => go(safe.address, 'setup')}>{t.safety.change}</Btn></div>}</article>
+    {safe.on && <p className="fine"><a href={`/safe/${safe.address}${location.search}`}>{t.safety.page}</a></p>}
     {safe.level === 1 && <article className="mind"><h2>{t.state.older(safe.version)}</h2><p>{t.state.partial}</p></article>}
     <OwnersPanel {...{ t, safe }} />
     {!look && <article><h2>{t.fees.h}</h2><Fees t={t} /></article>}
