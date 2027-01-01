@@ -1,6 +1,6 @@
 // The apps' only contact with the outside: X Layer, and Safe's transaction service. Both servers are
 // treated as untrusted: whatever they say is recomputed or re-checked by core/ before anyone sees it.
-import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeFunctionData, getAddress, parseAbi, zeroAddress } from 'viem';
+import { decodeErrorResult, decodeEventLog, decodeFunctionResult, encodeEventTopics, encodeFunctionData, getAddress, parseAbi, toHex, zeroAddress } from 'viem';
 import live from './addresses.json';
 import { NetworkError } from '../chain.js';
 import * as C from '../../core/countersign.js';
@@ -65,6 +65,16 @@ export async function loadPolicy(address) {
   // Only a key set that was found is remembered: a node one block behind may not have it yet.
   if (!policies.has(address)) { const p = C.readPolicy(net.core, address, await rpc('eth_getCode', [address, 'latest'])); if (!p) return null; policies.set(address, p); }
   return policies.get(address);
+}
+export const blockNow = async () => Number(BigInt(await rpc('eth_blockNumber')));
+/** The newest key set published for this Safe since block `from`, and where to go on looking. Anyone can publish one, so the person compares the check words. */
+export async function keysPublished(safe, from) {
+  const head = await blockNow(), topics = encodeEventTopics({ abi: C.abi, eventName: 'Enrolled', args: { safe } });
+  for (let at = from; at <= head; at += 100) { // X Layer's nodes answer for 100 blocks at a time
+    const logs = await rpc('eth_getLogs', [{ address: net.core, topics, fromBlock: toHex(at), toBlock: toHex(Math.min(at + 99, head)) }]);
+    if (logs.length) return { policy: getAddress(`0x${logs.at(-1).topics[2].slice(-40)}`), from };
+  }
+  return { policy: '', from: Math.max(from, head - 20) }; // the other node may be a few blocks behind
 }
 /** Tokens that are not on our list, as the chain describes them. Kept while the page is open. */
 export const book = new Map();

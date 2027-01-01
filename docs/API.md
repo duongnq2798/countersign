@@ -141,4 +141,4 @@ curl https://countersignpq.com/api/live
 | 503 | `busy`, `empty`, `price`, `net` | Hourly or daily limit reached, wallet low, fees high, or X Layer not answering |
 | 500 | `net` | Something unexpected. Try again |
 
-The limits are 80 transactions an hour and 400 a day, counted on the chain. More in the [security model](SECURITY.md#the-mainnet-demo-and-the-wallet-that-pays-for-it).
+The limits are 240 transactions an hour and 600 a day, counted on the chain. More in the [security model](SECURITY.md#the-mainnet-demo-and-the-wallet-that-pays-for-it).

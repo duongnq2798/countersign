@@ -6,8 +6,9 @@ import { describe } from '../../core/decode.js';
 import { readPayments } from '../../core/payments.js';
 import { toProofPart } from '../../core/okx.js';
 import { approvedSignature, ownerSignatures, packSignatures, plainTx, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
-import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, loadOne, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
+import { Reverted, approveOnChain, balanceIn, book, confirmTx, deliver, freeNumber, blockNow, loadOne, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, rpc, settleAll, settled } from './net.js';
 import { remember } from './unlisted.js';
+import { newPurse, purseAddress } from './purse.js';
 import { job, signWith } from './vault.js';
 
 export { balanceIn, freeNumber, readPayments };
@@ -47,7 +48,7 @@ export async function approve(safe, item, signer, wallet, onStage) {
   if (next && !enough(safe, item)) item = await loadOne(safe, item.hash, item, true).catch(() => null) || item;
   const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
-  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now };
+  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now, item };
 }
 /** Blocks approval by phone. It does not stop a payment that fits a rule approved earlier: owners can send that without any approval. */
 export async function refuse(safe, hash, signer, wallet, onStage) { onStage('signing'); return deliver(net.core, C.encode('refuse', [safe.address, hash, await prove(safe, 'refuse', hash, signer)]), wallet, onStage); }
@@ -145,6 +146,19 @@ export async function proveKeys(safe, { words, paper, key, phrase }) {
 export function planSafe(owners, threshold) {
   const salt = toHex(crypto.getRandomValues(new Uint8Array(32)));
   return { owners, threshold, salt, safe: N.safeAddress(owners[0], salt) };
+}
+/** What the computer gives a phone that makes the keys: 0.0002 OKB, for publishing them and for about 50 approvals. */
+export const PHONE_FEES = 200_000_000_000_000n;
+/** A plan whose keys a phone will make. The phone's fee purse is a new key with no say over anything. */
+export const planForPhone = async (plan) => ({ ...plan, policy: '', enroll: '0x', phone: { key: newPurse().key, from: await blockNow(), paid: false } });
+export async function payPhone({ phone }, wallet, onStage) {
+  const to = purseAddress(phone.key), holds = async () => BigInt(await rpc('eth_getBalance', [to, 'latest']));
+  onStage('checking');
+  if (await holds() >= PHONE_FEES) return true; // sent already, and the answer was lost
+  const have = BigInt(await rpc('eth_getBalance', [wallet.address, 'latest']));
+  if (have <= PHONE_FEES) throw new Error('wallet short');
+  onStage('wallet');
+  return settled(await wallet.send(to, '0x', toHex(PHONE_FEES)), onStage);
 }
 /** The first owner signs, and one transaction creates the Safe, adds the other owners, publishes the keys and turns Countersign on. */
 export async function openSafe({ owners, threshold, salt, safe, policy, enroll }, wallet, onStage) {

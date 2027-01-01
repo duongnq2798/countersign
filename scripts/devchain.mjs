@@ -3,7 +3,7 @@
 // except eth_call. Also stands in for Safe's transaction service. Test keys are made at start and live in memory.
 // With UPGRADED=1 the third owner is an account that took OKX's post-quantum upgrade: it approves on-chain and signs with ML-DSA.
 import http from 'node:http';
-import { concat, decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionData, encodeFunctionResult, getAddress, getContractAddress, hashTypedData, keccak256, pad, parseAbi, parseTransaction, recoverTransactionAddress, toHex, zeroAddress, zeroHash } from 'viem';
+import { concat, decodeAbiParameters, decodeFunctionData, encodeAbiParameters, encodeEventTopics, encodeFunctionData, encodeFunctionResult, getAddress, getContractAddress, hashTypedData, keccak256, pad, parseAbi, parseTransaction, recoverTransactionAddress, toFunctionSelector, toHex, zeroAddress, zeroHash } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { compile, inputFor } from './compile.mjs';
 import { okxTypedData } from '../core/countersign.js';
@@ -63,15 +63,16 @@ async function send({ from: sender, to, data = '0x', value }) {
   const [r] = await replay([one]), hash = keccak256(concat([toHex(crypto.getRandomValues(new Uint8Array(32))), data.slice(0, 74)]));
   if (r.ok) steps.push(tick(clock()), one);
   const logs = op ? [{ address: EP, topics: encodeEventTopics({ abi: epAbi, eventName: 'UserOperationEvent', args: { userOpHash: zeroHash, sender: op.sender, paymaster: zeroAddress } }), data: encodeAbiParameters(['uint256', 'bool', 'uint256', 'uint256'].map((type) => ({ type })), [op.nonce, r.ok, 0n, r.gas]) }] : [];
-  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs });
+  txs.set(hash, { transactionHash: hash, status: r.ok || op ? '0x1' : '0x0', gasUsed: toHex(r.gas), blockNumber: toHex(++height), effectiveGasPrice: '0x1312d01', from: sender, to, data, logs, ret: r.ret });
   console.log(r.ok ? 'done   ' : 'FAILED ', op ? 'free' : 'paid', one.data.slice(0, 10), 'to', one.to, String(r.gas), r.ok ? '' : r.ret.slice(0, 10));
   return hash;
 }
-const funded = new Map();
+const funded = new Map(), [ENROLLED] = encodeEventTopics({ abi: parseAbi(['event Enrolled(address indexed safe,address indexed policy)']) }), ENROLL = toFunctionSelector('enroll(bytes,bytes)');
 const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
   dev_sent: async () => [...txs.keys()],
   dev_okxSign: async ([digest]) => okxSign(digest),
+  dev_sign: async ([hash, n]) => { proposals.get(hash).confirmations.push({ signature: await privateKeyToAccount(owners[n - 1].key).sign({ hash }) }); return true; }, // an owner on another device
   dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),
@@ -83,7 +84,7 @@ const methods = {
   eth_sendTransaction: async ([t]) => send(t), eth_sendRawTransaction: async ([raw]) => { const t = parseTransaction(raw); return send({ ...t, from: await recoverTransactionAddress({ serializedTransaction: raw }) }); },
   eth_getTransactionReceipt: async ([h]) => txs.get(h) || null, eth_getTransactionByHash: async ([h]) => txs.get(h) || null,
   // Enough for the pages that look for the transaction of one Safe: any successful one that mentions it.
-  eth_getLogs: async ([q]) => (q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
+  eth_getLogs: async ([q]) => (q.topics?.[0] === ENROLLED ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.startsWith(ENROLL) && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber, topics: [ENROLLED, q.topics[1], x.ret] })) : q.address?.toLowerCase() === CORE.toLowerCase() && q.topics?.[1] ? [...txs.values()].filter((x) => x.status === '0x1' && x.data.toLowerCase().includes(q.topics[1].slice(26).toLowerCase())).map((x) => ({ transactionHash: x.transactionHash, blockNumber: x.blockNumber })) : []),
 };
 // ---- Safe's transaction service, only the parts the app uses
 let serviceIs = 'up';

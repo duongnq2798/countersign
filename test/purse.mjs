@@ -1,7 +1,7 @@
 // The fee purse never pays twice and never sends what it cannot afford.
 import { keccak256, parseTransaction } from 'viem';
 const mem = new Map(); globalThis.localStorage = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v) };
-const { purse, sendFromPurse } = await import('../src/console/purse.js');
+const { newPurse, purse, sendFromPurse, takePurse } = await import('../src/console/purse.js');
 let ok = 0, all = 0; const is = (n, v) => { all++; if (v) ok++; console.log(`${v ? 'pass' : 'FAIL'} ${n}`); };
 const T = '0x' + '11'.repeat(20);
 const net = (o = {}) => { const s = { sent: [], tries: 0 }; return Object.assign(async (m, p) => {
@@ -19,4 +19,13 @@ n = net({ fail: 'nonce too low', known: true }); h = await sendFromPurse(n, T, '
 n = net({ fail: 'already known' }); is('already known counts as sent', (await sendFromPurse(n, T, '0x')) && n.s.tries === 1);
 n = net({ fail: 'nonce too low' }); await sendFromPurse(n, T, '0x'); is('a stale number is read again', n.s.sent.length === 1 && parseTransaction(n.s.sent[0]).nonce === 6);
 n = net({ fail: 'transaction underpriced', times: 9 }); is('any other refusal is reported', await sendFromPurse(n, T, '0x').then(() => false, () => n.s.tries === 1));
+// A purse that came with a code from the computer.
+const mine = purse().address, gift = newPurse(), line = () => JSON.parse(mem.get('countersign/2/fees/next') || '[]'), rich = (a) => { const r = net(); return Object.assign(async (m, p) => (m === 'eth_getBalance' ? (p[0] === a ? '0x5af3107a4000' : '0x0') : r(m, p)), { s: r.s }); };
+takePurse('0x12'); takePurse('nonsense'); takePurse(undefined); is('a damaged key is not taken', purse().address === mine && !line().length);
+takePurse(gift.key); takePurse(gift.key); is('a purse in use stays in use, and the same gift is taken once', purse().address === mine && line().length === 1);
+n = rich(mine); is('the one in use pays while it can', (await sendFromPurse(n, T, '0x')) && purse().address === mine);
+n = rich(gift.address); is('the next one pays when it is empty', (await sendFromPurse(n, T, '0x')) && purse().address === gift.address && n.s.sent.length === 1);
+n = rich(mine); is('the first is still there if it was not empty after all', (await sendFromPurse(n, T, '0x')) && purse().address === mine && line().length === 1);
+is('with both empty nothing is sent and both are kept', (await sendFromPurse(net({ balance: '0x0' }), T, '0x')) === null && line().length === 1);
+mem.clear(); takePurse(gift.key); is('on a new phone the gift is the purse', purse().address === gift.address && !line().length);
 console.log(`purse ${ok}/${all} passed`); if (ok !== all) process.exit(1);

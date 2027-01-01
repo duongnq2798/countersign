@@ -7,7 +7,8 @@ import { Field } from '../guard.jsx';
 import * as A from './actions.js';
 import { draftOf, drafts, dropDraft, keepDraft } from './drafts.js';
 import { TOKENS } from '../../core/tokens.js';
-import { loadPolicy, loadSafe, switchedOff } from './net.js';
+import { keysPublished, loadPolicy, loadSafe, switchedOff } from './net.js';
+import { takePurse } from './purse.js';
 import { Fund } from './Fund.jsx';
 import { CheckWords } from './Order.jsx';
 import { Btn, Hand, NoWallet, Status, atTitle, coarse, go, hold, link, linesOf, useTask } from './ui.jsx';
@@ -104,20 +105,57 @@ function Owners({ t, wallet, onWallet, onDone, busy }) {
   const [more, setMore] = useState(['']), [need, setNeed] = useState(2), [off, setOff] = useState(false), [show, setShow] = useState(false), last = useRef(null);
   useEffect(() => { let on = true; setOff(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOff(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
   const filled = more.map((x) => x.trim()).filter(Boolean), bad = more.map((x) => x.trim() && !isAddress(x.trim(), { strict: /[a-f]/.test(x.trim().slice(2)) && /[A-F]/.test(x.trim().slice(2)) })), owners = wallet && !bad.some(Boolean) ? [wallet.address, ...filled.map((x) => getAddress(x.toLowerCase()))] : null;
-  const count = filled.length + 1, threshold = Math.min(need, count), problem = owners ? ownersProblem(owners, threshold) : '', ready = owners && !problem && !off;
+  const byPhone = () => (ready ? onDone(owners, threshold, true) : setShow(true)), count = filled.length + 1, threshold = Math.min(need, count), problem = owners ? ownersProblem(owners, threshold) : '', ready = owners && !problem && !off;
   return <form className="owners" onSubmit={(e) => { e.preventDefault(); if (ready) onDone(owners, threshold); else setShow(true); }}>
     <h1>{t.create.h}</h1><p className="lead">{t.create.d}</p>
     <div className="owner"><span className="nr">1</span><div><b>{t.create.first}</b>{wallet ? <code>{wallet.address}</code> : <p className="fine">{t.create.connectD}</p>}</div><Btn second={!wallet} quiet={!!wallet} onClick={onWallet}>{wallet ? t.create.another : t.wallet}</Btn></div>
     {off && <p className="note strong">{t.create.switched}</p>}
-    {more.map((v, i) => <div className="owner" key={i}><span className="nr">{i + 2}</span><div><label htmlFor={`o${i}`}>{t.create.owner(i + 2)}</label><input id={`o${i}`} ref={i === more.length - 1 ? last : null} value={v} onChange={(e) => setMore(more.map((x, j) => (j === i ? e.target.value : x)))} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!bad[i]} aria-describedby={bad[i] ? `b${i}` : undefined} />{bad[i] && <p className="oops" id={`b${i}`}>{t.start.bad}</p>}</div>{more.length > 1 && <Btn quiet aria-label={t.create.removeN(i + 2)} onClick={() => setMore(more.filter((_, j) => j !== i))}>{t.create.remove}</Btn>}</div>)}
+    {more.map((v, i) => <div className="owner" key={i}><span className="nr">{i + 2}</span><div><label htmlFor={`o${i}`}>{t.create.owner(i + 2)}</label><input id={`o${i}`} ref={i === more.length - 1 ? last : null} value={v} onChange={(e) => setMore(more.map((x, j) => (j === i ? e.target.value : x)))} placeholder="0x…" autoComplete="off" autoCapitalize="none" spellCheck="false" aria-invalid={!!bad[i]} aria-describedby={bad[i] ? `b${i}` : undefined} />{bad[i] ? <p className="oops" id={`b${i}`}>{t.start.bad}</p> : i === 0 && !v && <p className="fine">{t.create.who}</p>}</div>{more.length > 1 && <Btn quiet aria-label={t.create.removeN(i + 2)} onClick={() => setMore(more.filter((_, j) => j !== i))}>{t.create.remove}</Btn>}</div>)}
     {more.length < MAX_OWNERS - 1 && <div><Btn quiet onClick={() => { setMore([...more, '']); setTimeout(() => last.current?.focus()); }}>{t.create.add}</Btn></div>}
     {(problem === 'twice' || problem === 'address') && <p className="oops" role="alert">{t.create.problem[problem]}</p>}
     <fieldset className="seg"><legend>{t.create.need}</legend>{count > 5 ? <select aria-label={t.create.need} value={threshold} onChange={(e) => setNeed(Number(e.target.value))}>{Array.from({ length: count }, (_, i) => <option key={i} value={i + 1}>{t.create.of(i + 1, count)}</option>)}</select> : Array.from({ length: count }, (_, i) => <button type="button" key={i} aria-pressed={threshold === i + 1} onClick={() => setNeed(i + 1)}>{t.create.of(i + 1, count)}</button>)}<p className="fine">{t.create.plus(threshold)}</p></fieldset>
     {count === 1 && <p className="note">{t.create.alone}</p>}{count > 1 && threshold === count && <p className="note">{t.create.all(count)}</p>}
     {show && !ready && <p className="oops" role="alert">{!wallet ? t.create.connectD : off ? t.create.switched : t.create.problem.address}</p>}
     <div className="acts"><button className="go" disabled={busy}>{t.setup.begin}</button></div>
-    {!coarse() && <Hand t={t} url={link('new')} note={t.create.onPhone} />}
+    {!coarse() && <div className="aside"><h2>{t.byPhone.h}</h2><p>{t.byPhone.d}</p><div className="acts"><Btn quiet busy={busy} onClick={byPhone}>{t.byPhone.go}</Btn></div></div>}
   </form>;
+}
+/**
+ * On the computer, while a phone makes the keys: its fees, the code to scan, then the comparison. The phone publishes only public
+ * keys, and this page finds them on X Layer. The code carries the Safe's future address and the phone's small purse, nothing else.
+ */
+function ByPhone({ t, wallet, onWallet, draft, found, onKeys }) {
+  const task = useTask(t), [paid, setPaid] = useState(draft.phone.paid), [policy, setPolicy] = useState(found || ''), [slow, setSlow] = useState(false), [no, setNo] = useState(false);
+  useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [paid, policy, no]);
+  useEffect(() => {
+    if (!paid || policy) return;
+    let on = true, from = draft.phone.from, next;
+    const look = async () => {
+      if (!document.hidden) try { const r = await keysPublished(draft.safe, from); if (!on) return; setSlow(false); if (r.policy && await loadPolicy(r.policy)) return on && setPolicy(r.policy); if (!r.policy) from = r.from; } catch { if (on) setSlow(true); }
+      if (on) next = setTimeout(look, 3000);
+    };
+    look();
+    return () => { on = false; clearTimeout(next); };
+  }, [paid, policy, draft.safe]);
+  const pay = () => task.run(async (st) => { await A.payPhone(draft, wallet, st); keepDraft({ ...draft, phone: { ...draft.phone, paid: true } }); setPaid(true); }, 'checking'), again = () => { dropDraft(draft.safe); go('new'); };
+  return <section className="page setup"><Steps names={t.byPhone.steps} at={policy ? 2 : 1} />
+    {no ? <><h1>{t.byPhone.no}</h1><p className="lead">{t.byPhone.noD}</p><div className="acts"><Btn onClick={again}>{t.byPhone.noGo}</Btn><Btn quiet onClick={() => setNo(false)}>{t.back}</Btn></div></>
+      : policy ? <><h1>{t.byPhone.same}</h1><p className="lead">{t.byPhone.sameD}</p><CheckWords policy={policy} /><div className="acts"><Btn onClick={() => onKeys(policy)}>{t.byPhone.yes}</Btn><Btn quiet onClick={() => setNo(true)}>{t.byPhone.no}</Btn></div></>
+        : !paid ? <><h1>{t.byPhone.pay}</h1><p className="lead">{t.byPhone.payD}</p><div className="acts"><Btn busy={task.busy} onClick={wallet ? pay : onWallet}>{wallet ? t.byPhone.payGo : t.wallet}</Btn></div><Status t={t} task={task} /></>
+          : <><h1>{t.byPhone.scan}</h1><p className="lead">{t.byPhone.scanD}</p><Hand t={t} url={link('phone', draft.safe, draft.phone.key)} note={t.byPhone.note} /><div className="status" aria-live="polite"><p className="work"><i />{slow ? t.byPhone.slow : t.byPhone.wait}</p></div></>}
+  </section>;
+}
+/** On the phone: the keys for a Safe that a computer is about to create. */
+export function PhoneKey({ t, safe, a1, a2 }) {
+  const [begun, setBegun] = useState(false), [on, setOn] = useState(false), task = useTask(t), policy = a1 === 'done' ? a2 : '';
+  useEffect(() => { if (/^0x[0-9a-f]{64}$/i.test(a1)) try { takePurse(a1); } catch { /* a private window; making the key says so */ } }, [a1]);
+  useEffect(() => { if (!policy || on) return; const look = () => !document.hidden && loadSafe(safe).then((s) => s?.on && s.policy.address === policy && setOn(true), () => {}), i = setInterval(look, 4000); look(); return () => clearInterval(i); }, [policy, on, safe]);
+  if (!policy && !/^0x[0-9a-f]{64}$/i.test(a1 || '')) return <section className="page"><h1>{t.phone.bad}</h1></section>;
+  if (on) return <section className="page setup"><h1>{t.phone.done}</h1><p className="lead">{t.phone.doneD}</p><div className="acts"><Btn onClick={() => go(safe)}>{t.ready.go}</Btn></div></section>;
+  if (policy) return <section className="page setup"><Steps names={t.phone.steps} at={3} /><h1>{t.phone.ready}</h1><p className="lead">{t.phone.readyD}</p><CheckWords policy={policy} /><div className="status" aria-live="polite"><p className="work"><i />{t.phone.wait}</p></div>
+    <details className="again"><summary>{t.phone.stuck}</summary><Hand t={t} url={link('new', safe, policy)} note={t.phone.stuckD} /></details></section>;
+  if (!begun) return <section className="page setup"><Steps names={t.phone.steps} at={0} /><h1>{t.phone.h}</h1><p className="lead">{t.phone.d}</p>{ios() && <p className="note strong">{t.setup.ios}</p>}<div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div></section>;
+  return <section className="page setup"><KeyMaker {...{ t, task }} address={safe} names={t.phone.steps} at={0} onStep={() => setBegun(false)} onKeys={async (k, st) => { onward('phone', safe, 'done', await A.publishKeys({ address: safe }, k, null, st)); }} /></section>;
 }
 /** Everything is ready: one signature and one transaction. This screen can be closed and opened again. */
 function Opening({ t, wallet, onWallet, draft }) {
@@ -126,18 +164,19 @@ function Opening({ t, wallet, onWallet, draft }) {
   // owner can turn protection on there, so a protected Safe is this one, even with newer keys.
   useEffect(() => { let on = true; loadSafe(draft.safe).then((s) => on && s?.on && (s.policy.address === draft.policy ? finished() : (dropDraft(draft.safe), go(draft.safe))), () => {}); return () => { on = false; }; }, [draft.safe]);
   const open = () => task.run(async (st) => { await A.openSafe(draft, wallet, st); finished(); }, 'owner');
-  return <section className="page setup"><Steps names={t.create.steps} at={4} /><h1>{t.create.review}</h1><p className="lead">{t.create.reviewD}</p>
+  return <section className="page setup"><Steps names={draft.phone ? t.byPhone.steps : t.create.steps} at={draft.phone ? 3 : 4} /><h1>{t.create.review}</h1><p className="lead">{t.create.reviewD}</p>
     <dl className="facts"><div><dt>{t.create.address}</dt><dd><code>{draft.safe}</code><p className="fine">{t.create.notYet}</p></dd></div><div><dt>{t.create.owners}</dt><dd>{draft.owners.map((o, i) => <code key={o}>{o}{i === 0 && ` · ${t.create.you}`}</code>)}</dd></div><div><dt>{t.create.need}</dt><dd>{t.create.of(draft.threshold, draft.owners.length)}, {t.create.plusShort}</dd></div><div><dt>{t.safety.words}</dt><dd><CheckWords policy={draft.policy} /></dd></div></dl>
     {moved && <p className="note strong">{t.create.moved(short(draft.owners[0]))}</p>}
     <div className="acts">{moved ? <Btn onClick={onWallet}>{t.wallet}</Btn> : <Btn busy={task.busy} onClick={open}>{t.create.go}</Btn>}</div><p className="fine">{t.create.fee} {t.create.saved}</p>
     <Status t={t} task={task} />
     <details className="again"><summary>{t.create.again}</summary><p>{t.create.againD}</p><Btn quiet busy={task.busy} onClick={() => { dropDraft(draft.safe); go('new'); }}>{t.create.againGo}</Btn></details></section>;
 }
-/** @param at a Safe whose keys were already made on this device */
-export function Create({ t, wallet, onWallet, at }) {
-  const task = useTask(t), [plan, setPlan] = useState(null), names = t.create.steps, draft = useMemo(() => (at ? draftOf(at) : null), [at]), waiting = useMemo(() => (at ? [] : drafts()), [at]);
+/** @param at a Safe whose keys exist, or are being made on a phone  @param found the key set, when the phone's own link names it */
+export function Create({ t, wallet, onWallet, at, found }) {
+  const task = useTask(t), [plan, setPlan] = useState(null), names = t.create.steps, [kept, setKept] = useState(0), draft = useMemo(() => (at ? draftOf(at) : null), [at, kept]), waiting = useMemo(() => (at ? [] : drafts()), [at]);
+  if (draft && !draft.policy) return <ByPhone {...{ t, wallet, onWallet, draft }} found={isAddress(found || '') ? getAddress(found) : ''} onKeys={(policy) => { keepDraft({ ...draft, policy }); setKept(kept + 1); }} />;
   if (draft) return <Opening {...{ t, wallet, onWallet, draft }} />;
-  if (!plan) return <section className="page setup"><Steps names={names} at={0} /><Unfinished t={t} list={waiting} />{coarse() && !wallet && !window.ethereum && <div className="note"><NoWallet t={t} /></div>}<Owners {...{ t, wallet, onWallet }} onDone={(owners, threshold) => setPlan(A.planSafe(owners, threshold))} /></section>;
+  if (!plan) return <section className="page setup"><Steps names={names} at={0} /><Unfinished t={t} list={waiting} />{coarse() && !wallet && !window.ethereum && <div className="note"><NoWallet t={t} /></div>}<Owners {...{ t, wallet, onWallet }} busy={task.busy} onDone={(owners, threshold, phone) => { const p = A.planSafe(owners, threshold); if (!phone) return setPlan(p); task.run(async () => { const d = await A.planForPhone(p); keepDraft(d); go('new', d.safe); }, 'checking'); }} /><Status t={t} task={task} /></section>;
   return <section className="page setup"><KeyMaker {...{ t, task, names }} at={1} address={plan.safe} onStep={() => setPlan(null)} onKeys={async (k, st) => { if (k.key.kind !== 'passkey') st('signing'); keepDraft({ ...plan, ...await A.proveKeys(plan.safe, k) }); onward('new', plan.safe); }} /></section>;
 }
 /** New Safes whose keys exist and that still have to be created. */
@@ -145,7 +184,7 @@ export function Unfinished({ t, list }) {
   const [made, setMade] = useState([]), left = list.filter((d) => !made.includes(d.safe));
   // One may have been created after all, by a transaction whose answer this page never saw.
   useEffect(() => { let on = true; for (const d of list) loadSafe(d.safe).then((s) => { if (s?.on) { dropDraft(d.safe); if (on) setMade((m) => [...m, d.safe]); } }, () => {}); return () => { on = false; }; }, [list]);
-  return left.length > 0 && <div className="safes"><h2>{t.start.unfinished}</h2>{left.map((d) => <button type="button" key={d.safe} onClick={() => go('new', d.safe)}><code>{d.safe}</code><span>{t.start.finish}</span></button>)}</div>;
+  return left.length > 0 && <div className="safes"><h2>{t.start.unfinished}</h2>{left.map((d) => <button type="button" key={d.safe} onClick={() => go('new', d.safe)}><code>{d.safe}</code><span>{d.policy ? t.start.finish : t.byPhone.left}</span></button>)}</div>;
 }
 
 /**
