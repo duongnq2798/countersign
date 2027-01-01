@@ -1,0 +1,43 @@
+# What happened on X Layer mainnet
+
+Every line links to its transaction. All of it is our own testing. None of it is counted as use by other people.
+
+To check it without opening the links: `npm ci && npm run verify`. It needs no key and sends nothing.
+
+## The contracts
+
+| | |
+|---|---|
+| Countersign, version 2 | [`0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e`](https://www.oklink.com/x-layer/address/0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e), [source on Sourcify](https://repo.sourcify.dev/196/0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e) |
+| Its handler for signed messages | [`0x580751f25640C985474ee3162886DD9979C93562`](https://www.oklink.com/x-layer/address/0x580751f25640C985474ee3162886DD9979C93562), [source on Sourcify](https://repo.sourcify.dev/196/0x580751f25640C985474ee3162886DD9979C93562) |
+
+`node scripts/deploy-v2.mjs --check` proves that both were created from the source in this repository.
+
+## Our test Safes
+
+The first five steps are from [`0x0fd93e1e27B2599207726e59456E13b76645c4da`](https://www.oklink.com/x-layer/address/0x0fd93e1e27B2599207726e59456E13b76645c4da), the last one made [`0xc6231f23ED545e226f15BBA502fbC3f89720a19f`](https://www.oklink.com/x-layer/address/0xc6231f23ED545e226f15BBA502fbC3f89720a19f).
+
+| Step | Fee, OKB |
+|---|---|
+| Two stolen owner keys try to pay: [refused](https://www.oklink.com/x-layer/tx/0xb264f2212e6e5d8a1ce5e80bf8a6e155fbfe0fd88df41c59de020bbd33a239a9) | 0.00000163 |
+| [Approved with ML-DSA-65 and paid](https://www.oklink.com/x-layer/tx/0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630), one transaction | 0.00000335 |
+| [Approved with the paper key and paid](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2), one transaction | 0.00000697 |
+| [A weekly budget approved](https://www.oklink.com/x-layer/tx/0xc9c4333cf59e0e339f77530048a58ed2ecdb5b2034adea58f0548b326c517c8c) | 0.00000376 |
+| [Paid inside that budget](https://www.oklink.com/x-layer/tx/0xdcd7c355ccdc835604698a0f1c73ee364f987b4e15d4fd79cb1b73d82d40d6d8), nobody asked again | 0.00000190 |
+| [A new Safe, protected from its first block](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad): created, two owners, approval keys and Countersign, one transaction | 0.00002284 |
+
+The first of these Safes began with [version 1](../deployments/196.json) and [moved to version 2](https://www.oklink.com/x-layer/tx/0x0ed3ad48d6ba7338c522fb3ac4fc4fb014a62a51aefa24da8683c281975b315a) with one approved transaction.
+
+## Three runs of the public demo
+
+In a row, through [the page anyone can use](https://countersignpq.com/live), on 31 December 2026.
+
+| Run | Safe created and protected | Theft: take the money | Theft: remove Countersign | Approved with ML-DSA-65 and paid |
+|---|---|---|---|---|
+| 1 | [created](https://www.oklink.com/x-layer/tx/0x20244af94c58ea35bda7e1f54635d85265ce533f36dc3e544d0a214e0383fad4) | [refused](https://www.oklink.com/x-layer/tx/0xc7502871393fa1017e37ff07d7a48bc00362bd517a3c6731b6b5873e804c9a84) | [refused](https://www.oklink.com/x-layer/tx/0x6dd18d30326fdbc4cea0a5d7f24f0ddce516f5d9f8e5ee82a48e107584acc0e0) | [paid](https://www.oklink.com/x-layer/tx/0x57d44fae6b11bff41433dacece16ff9e59ffe32c4d8652dbb851b9f1cc781b15) |
+| 2 | [created](https://www.oklink.com/x-layer/tx/0xd305c2c34e8d7739679a655bb3a1956be1d0dc4cd574d53810815c08ecf82716) | [refused](https://www.oklink.com/x-layer/tx/0x22ed524b7fa3e2e68d9ec8efb23192e9ac68e8ebfb8c02cdb53b9c72c6f23692) | [refused](https://www.oklink.com/x-layer/tx/0x79ba01c31c399363583606feae193015a1becd106c85471b0440466bdd40b0bf) | [paid](https://www.oklink.com/x-layer/tx/0xcaf74937e1d9a96f43df0007d6a5c5602dd5d8b0cdf43f7bcd79d8781745292e) |
+| 3 | [created](https://www.oklink.com/x-layer/tx/0xb2482b587a08900a49f9ed812851f4e011c82ac8d8bcdcbc61b788c6b17130e3) | [refused](https://www.oklink.com/x-layer/tx/0x5882bb778f6e776733ee7056a6dbbdfef49c9647e7c63af7d88463f5605c992a) | [refused](https://www.oklink.com/x-layer/tx/0x8c8bac98c47fba65711cdb4401f0f4572e25d24d4462d7c521af90514a2bb018) | [paid](https://www.oklink.com/x-layer/tx/0xbbd86f6315f8f00f309f64881a2f0f846a69f59c13376eac185f804f2e2a36ed) |
+
+## Who uses it
+
+`npm run ledger` reads every Safe on the live contract and sorts it into three groups: protected by accounts that are not ours, made by the public demo, and ours. The list of our own accounts is at the top of [`scripts/ledger.mjs`](../scripts/ledger.mjs).

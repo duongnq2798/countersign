@@ -15,6 +15,7 @@
     "test:words": "node test/words.mjs",
     "test:service": "node test/service.mjs",
     "ledger": "node scripts/ledger.mjs",
+    "diagrams": "node scripts/diagrams.mjs",
     "test:app": "node test/app-engine.mjs && node test/purse.mjs",
     "test:v2": "node test/v2/attacks.mjs 1.4.1 && node test/v2/rules.mjs 1.4.1 && node test/v2/timing.mjs 1.4.1 && node test/v2/core-match.mjs 1.4.1 && node test/v2/gasless.mjs && node test/upgraded-owner.mjs",
     "test:v2:mutants": "node test/v2/mutants.mjs",

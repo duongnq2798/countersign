@@ -20,15 +20,7 @@ Together the two groups can do anything. Alone, each can only delay the other, a
 
 ## Parts
 
-```mermaid
-flowchart LR
-  O[Owners' wallets] -- ordinary signatures --> S[Safe transaction service]
-  S -- untrusted --> P[Phone: decodes, shows, signs]
-  P -- ML-DSA-65 proof --> C[Countersign]
-  C -- execTransaction --> SAFE[The team's Safe]
-  SAFE -- checkTransaction --> C
-  C -- verify --> X[X Layer precompiles 0x…0100 and 0x…0101]
-```
+![Owners and the approver use the app in their browser. The app sends one transaction to Countersign on X Layer, which asks the precompiles whether the signature is valid and lets the Safe pay.](diagrams/system-architecture.svg)
 
 - **Countersign** is the Safe's guard and, on Safe 1.5.0, its module guard. It has no owner, no upgrade path and no pause.
 - **CountersignHandler** answers ERC-1271 questions. A signed message counts only with owners and an approver together. Without this, owner keys alone could move USDT0 by signature, without any Safe transaction.
@@ -83,7 +75,7 @@ An account can turn its ordinary key off. X Layer keeps that in its EoaPolicy co
 - **It never receives a private key.** Owner and approval keys are made in the visitor's page. When a visitor chooses to approve on their own phone, the QR code carries that run's approval key to it. The app never does that with a real key.
 - **It sends a theft whether or not it is about to succeed.** Only one with wrong owner signatures, or for a Safe that is not in a running demo, is turned away. The page reads the result from X Layer, not from our server.
 - **Losses are capped by the chain.** Before each step the server reads how many transactions its wallet sent in the last hour and day, and stops at 80 and 400. It also stops when the wallet runs low or fees jump. A limit per visitor is kept in memory only, so it is a courtesy, not a defence: someone determined can use up the hour's runs for everybody. The page then says so and points to the simulation.
-- It keeps no list of visitors and logs no addresses or requests. The hosting company sees them as it does for any site.
+- It stores nothing about visitors and logs no addresses or requests. A count for each address stays in memory for about an hour. The hosting company sees them as it does for any site.
 
 ## Known limits
 

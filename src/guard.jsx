@@ -55,7 +55,7 @@ export function Field({ n }) {
   const at = useRef(null), [size, setSize] = useState(null);
   useLayoutEffect(() => {
     const el = at.current.parentElement;
-    return watch([el], () => setSize(same(read(el))));
+    return watch([el], () => { const now = read(el); setSize(now.w && now.h ? same(now) : null); }); // no size yet: it is in a dialog that is still closed
   }, []);
   const lines = useMemo(() => { if (!size) return null; const shape = { cut: 0, length: size.w, across: size.h }; return { plain: weave(null, shape), own: n && weave(n, shape) }; }, [n, size?.w, size?.h]);
   return <div ref={at} className={`sheet ${n ? 'guarded' : ''}`}><Lines side="order" sheet={size} lines={lines} on={!!n} /></div>;

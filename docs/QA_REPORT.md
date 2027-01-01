@@ -150,6 +150,12 @@ Run again: all 25 steps of the app, now with money put in from a wallet, and the
 
 Made again with the paper of the payment order as its head. Tried at 926, 375 and 320 pixels with made-up wallets: a wallet that answers late after another was pressed is ignored, a closed request is named and can be tried again, a row says when it waits for the wallet, Escape and a press outside close it, and a browser without a wallet is told what to do. All 25 steps of the app passed again.
 
+## 1 January 2027: diagrams and documents
+
+Six diagrams are drawn by `npm run diagrams`. Each was opened as a picture, and a script looked for words that overlap or leave their box. Three independent readers compared them and the documents with the code; what they found wrong was corrected. Every transaction named in the documents was looked up on X Layer, 23 of 23 with the outcome that is stated. The steps to install, build and start were followed in a clean copy.
+
+The same round found that the new wallet dialog drew its lines before it was open, which left errors in the browser's console on the public site. That is fixed and checked on a production build.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |
