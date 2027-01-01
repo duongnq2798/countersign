@@ -72,7 +72,7 @@ It proves that the live contracts come from this source, that X Layer's post-qua
 
 Source verified on Sourcify, exact match: [Countersign](https://repo.sourcify.dev/196/0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e), [handler](https://repo.sourcify.dev/196/0x580751f25640C985474ee3162886DD9979C93562). To check it yourself, `node scripts/deploy-v2.mjs --check` proves that both were created from the source in this repository.
 
-What happened in our own test Safe ([`0x0fd93e1e27B2599207726e59456E13b76645c4da`](https://www.oklink.com/x-layer/address/0x0fd93e1e27B2599207726e59456E13b76645c4da)). It is ours, not a user's:
+What happened in our own test Safe ([`0x0fd93e1e27B2599207726e59456E13b76645c4da`](https://www.oklink.com/x-layer/address/0x0fd93e1e27B2599207726e59456E13b76645c4da)). It is ours, not a user's. The last line is a second test Safe of ours, [`0xc6231f23ED545e226f15BBA502fbC3f89720a19f`](https://www.oklink.com/x-layer/address/0xc6231f23ED545e226f15BBA502fbC3f89720a19f):
 
 | Step | Fee, OKB |
 |---|---|
@@ -81,6 +81,7 @@ What happened in our own test Safe ([`0x0fd93e1e27B2599207726e59456E13b76645c4da
 | [Approved with the paper key and paid](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2), one transaction | 0.00000697 |
 | [A weekly budget approved](https://www.oklink.com/x-layer/tx/0xc9c4333cf59e0e339f77530048a58ed2ecdb5b2034adea58f0548b326c517c8c) | 0.00000376 |
 | [Paid inside that budget](https://www.oklink.com/x-layer/tx/0xdcd7c355ccdc835604698a0f1c73ee364f987b4e15d4fd79cb1b73d82d40d6d8), nobody asked again | 0.00000190 |
+| [A new Safe, protected from its first block](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad): created, two owners, approval keys and Countersign, one transaction | 0.00002284 |
 
 Three runs in a row of the public mainnet demo, 31 December 2026. They are our own test runs, not users:
 

@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { decodeEventLog, encodeFunctionData, getAddress, toFunctionSelector, toHex, parseAbi, recoverAddress } from 'viem';
 import * as C from '../core/countersign.js';
 import { health } from '../core/pqc.js';
+import { FACTORY } from '../core/create.js';
 import { safeTxHash } from '../core/safe-tx.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../deployments/${f}`, import.meta.url))), live = read('v2-196.json'), story = read('test-safe-v2-196.json'), CORE = live.countersign.address, SAFE = getAddress(story.safe), began = Date.now();
@@ -49,6 +50,16 @@ for (const [start, label, want] of [['Approve with ML-DSA', 'approved with ML-DS
 }
 is('that Safe is protected right now', BigInt(await rpc('eth_call', [{ to: CORE, data: C.encode('level', [SAFE]) }, 'latest'])) > 0n);
 
-script('4. A Safe whose owner took OKX’s post-quantum upgrade keeps working (simulated on live contracts, nothing sent)', 'test/upgraded-owner.mjs');
+{
+  const { safe, tx } = read('opened-safe-196.json'), r = await rpc('eth_getTransactionReceipt', [tx]), from = (a) => r.logs.filter((l) => getAddress(l.address) === getAddress(a));
+  console.log(`\n4. A Safe that was protected from its first block: ${safe} (ours, not a user’s)`);
+  const made = from(FACTORY).some((l) => l.topics[1]?.slice(26).toLowerCase() === safe.slice(2).toLowerCase()), on = from(CORE).some((l) => { try { const e = decodeEventLog({ abi: C.abi, data: l.data, topics: l.topics }); return e.eventName === 'Protected' && e.args.safe === safe; } catch { return false; } });
+  is('one transaction created it and turned Countersign on', r.status === '0x1' && made && on, tx);
+  const see = async (functionName) => BigInt(await rpc('eth_call', [{ to: safe, data: encodeFunctionData({ abi: safeAbi, functionName }) }, 'latest']).then((x) => (functionName === 'getOwners' ? `0x${words(x)[1]}` : x)));
+  is('it has two owners and needs both', await see('getOwners') === 2n && await see('getThreshold') === 2n);
+  is('it is protected right now', BigInt(await rpc('eth_call', [{ to: CORE, data: C.encode('level', [safe]) }, 'latest'])) > 0n);
+}
+
+script('5. A Safe whose owner took OKX’s post-quantum upgrade keeps working (simulated on live contracts, nothing sent)', 'test/upgraded-owner.mjs');
 console.log(`\n${n - bad}/${n} checks passed in ${Math.round((Date.now() - began) / 1000)} s`);
 process.exit(bad ? 1 : 0);

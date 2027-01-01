@@ -105,10 +105,14 @@ Run after the last fix:
 | Core, Safe's service, demo engine, fee wallet, alerts | 121/121, 17/17, 19/19, 9/9, 106/106 |
 | Contract on Safe 1.4.1 and 1.5.0: attacks, rules, timing, core match | 264/264, 471/471, 28/28, 26/26 on each |
 | Fees paid by others, upgraded owners | 22/22, 36/36 |
-| Live contracts: `npm run verify`, demo server | 50/50, 25/25 |
+| Live contracts: `npm run verify`, demo server | 50/50 (53/53 with the new Safe), 25/25 |
 | Production build: whole demo at 1440x900 and 375x812, keyboard only, a phone slowed six times, old links, a stranger's frame, the app's pages at 390 and 1100 px | Completed, no script errors, no sideways scrolling |
 
-The contracts did not change, so their 45 broken variants were not run again. **Creating a Safe was tried in simulation against the live contracts and on the private copy, not yet with a transaction on mainnet.**
+The contracts did not change, so their 45 broken variants were not run again. Creating a Safe was then done on mainnet.
+
+**On X Layer mainnet, the same day:** [one transaction](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad) through the public page created our own test Safe `0xc6231f23ED545e226f15BBA502fbC3f89720a19f` with two owners, its approval keys and Countersign, for 0.0000228 OKB. The ready screen came 3.8 seconds after the button. Read back from two nodes: Safe 1.5.0, 2 of 2 owners, no modules, and Countersign as guard, module guard and fallback handler. A payment with both genuine owner signatures and no approval is refused with `PostQuantumApprovalRequired()`; with the guard taken away in the simulation, the same signatures go through. That payment was simulated, not sent. The wallet in this run was a test program, not a wallet app.
+
+This run also found a mistake in `npm run ledger`: only the first address in its list of our own accounts was recognised. It is fixed. The counts given before were right, because no other account on that list had switched on protection for another Safe.
 
 ## What was run on 31 December, before Next.js
 

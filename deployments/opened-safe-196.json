@@ -1,0 +1,9 @@
+{
+  "chainId": 196,
+  "safe": "0xc6231f23ED545e226f15BBA502fbC3f89720a19f",
+  "countersign": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
+  "note": "Our own test Safe, not a user’s. Made through the public page on 1 January 2027: one signature, one transaction.",
+  "tx": "0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad",
+  "gas": 1142245,
+  "fee": "0.000022844901142245"
+}
