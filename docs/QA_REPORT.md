@@ -168,7 +168,7 @@ A new Safe can now get its key from a phone: the computer shows a code, the phon
 | On iPhone the advice to use the Home Screen led nowhere, because that app starts empty | The link can be copied and pasted there |
 | The computer's search for the key could start over without end after a long break | It goes on where it stopped. Tried with a day of blocks and a server that keeps refusing |
 
-All 18 replayed cases pass, with two or three separate browsers. The same round made Countersign explain 17 common requests to contracts that a Safe runs, such as a new owner or new code. Each is shown as a request with a warning, never as a promise of what the contract will do.
+All 18 replayed cases pass, with two or three separate browsers. It was then done once for real on mainnet, by hand, with a real phone and an ordinary browser wallet. The phone [published its key](https://www.oklink.com/x-layer/tx/0x82680f0c11b979d7c4f06687b7d646696909e2ba2a9046ccdde6c738549de0a7) and paid the fee itself. 25 seconds later the wallet [created the protected Safe](https://www.oklink.com/x-layer/tx/0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53). That Safe is ours, not a user's. The same round made Countersign explain 17 common requests to contracts that a Safe runs, such as a new owner or new code. Each is shown as a request with a warning, never as a promise of what the contract will do.
 
 The checker on the front page had turned away 392 of the 2,412 Safes we found on X Layer, 16%, because they run another official build of the same three versions. Those five builds have now passed the attack and rule suites too, 264/264 and 471/471 each, and the checker accepts them.
 
@@ -197,6 +197,6 @@ Run on the same day, before the last site changes, which did not touch the code 
 
 ## Not checked
 
-- A real phone or a real screen reader. Phone sizes were emulated in Chrome.
+- More than one real phone, or a real screen reader. Other phone sizes were emulated in Chrome.
 - Safari and Firefox.
 - A released OKX Wallet in the app.

@@ -11,7 +11,7 @@ const FILE = new URL('../deployments/ledger.json', import.meta.url), { core, pay
 const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'], v2 = JSON.parse(readFileSync(new URL('../deployments/v2-196.json', import.meta.url)));
 // Our test Safes, and the accounts we send from: the one that deployed the contracts, and the test Safe's owners (added below, from X Layer).
 // Any other Safe or account we use for a test on the live contract must be added here before it is used.
-const OURS = ['0x0fd93e1e27B2599207726e59456E13b76645c4da', '0xc6231f23ED545e226f15BBA502fbC3f89720a19f', '0x22DA104f43aa760cE3287DB9074Ece44343A0cF2', '0xca7425F218566A7823a7967Ee23eE6E0F7C14f2D'].map((a) => getAddress(a)), STEP = 100, AT_ONCE = 8;
+const OURS = ['0x0fd93e1e27B2599207726e59456E13b76645c4da', '0xc6231f23ED545e226f15BBA502fbC3f89720a19f', '0x22DA104f43aa760cE3287DB9074Ece44343A0cF2', '0xd87644902E8551078fEA0882c25EfeDA111B1F28', '0xca7425F218566A7823a7967Ee23eE6E0F7C14f2D'].map((a) => getAddress(a)), STEP = 100, AT_ONCE = 8;
 async function rpc(method, params) {
   let last;
   for (let i = 0; i < 7; i++) {
@@ -39,7 +39,8 @@ for (const l of logs) {
   if (e.eventName === 'Left') s.left = day;
 }
 const owners = parseAbi(['function getOwners() view returns (address[])']);
-OURS.push(...decodeFunctionResult({ abi: owners, functionName: 'getOwners', data: await rpc('eth_call', [{ to: OURS[0], data: encodeFunctionData({ abi: owners, functionName: 'getOwners' }) }, 'latest']) }));
+// The owners of our Safes are ours too, so a Safe that one of them makes later is never counted as somebody else's.
+for (const safe of OURS.slice(0, 4)) OURS.push(...decodeFunctionResult({ abi: owners, functionName: 'getOwners', data: await rpc('eth_call', [{ to: safe, data: encodeFunctionData({ abi: owners, functionName: 'getOwners' }) }, 'latest']) }));
 for (const s of Object.values(state.safes)) { delete s.group; if (s.protected && !s.from) s.from = getAddress((await rpc('eth_getTransactionByHash', [s.tx])).from); }
 const groupOf = (safe, s) => (OURS.includes(getAddress(safe)) || OURS.includes(s.from) ? 'ours' : s.from === getAddress(payer) ? 'demo' : 'others');
 state.read = head; state.at = new Date().toISOString().slice(0, 16) + 'Z'; writeFileSync(FILE, `${JSON.stringify(state, null, 1)}\n`);
