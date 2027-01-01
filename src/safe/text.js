@@ -23,7 +23,7 @@ export const text = glue({
   },
   why: {
     version: 'It runs code that we have not tested. We tested every official build of Safe 1.3.0, 1.4.1 and 1.5.0 on X Layer.', silent: 'One of our questions about it got no answer.',
-    modules: 'It has a module, an add-on that can move money without owner signatures. We do not know what that module allows.', guard: 'It has a guard of another maker, an add-on that checks each payment. We do not know what that one stops.', old: 'It uses our first test version of Countersign. This page knows only the current one.',
+    modules: 'It has a module, an add-on that can move money without owner signatures. We do not know what that module allows.', guard: 'It has a guard of another maker, an add-on that checks each payment. We do not know what that one stops.', old: 'It uses an old test version of Countersign. This page knows only the current one.',
     upgraded: 'Some of its owners turned their ordinary key off, as after OKX’s post-quantum upgrade. The ordinary keys that are left are not enough to pay.', contracts: 'Some of its owners are contracts, and the ordinary keys among the owners are not enough to pay. It depends on who controls those contracts.',
   }, needs: (n, m) => `For a payment it asks for ${n} of its ${m} ${m === 1 ? 'owner' : 'owners'}.`,
   holds: 'It holds', nothing: 'none of the tokens this page reads', mute: (l) => `${l} did not answer, so ${l.includes(',') ? 'those balances are' : 'that balance is'} unknown.`, others: 'OKB and nine well-known tokens are read. It may hold others.', rest: (l, n) => (n ? `${l} and ${n} more` : l), explorer: 'See it on the explorer',
