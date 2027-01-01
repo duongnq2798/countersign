@@ -50,14 +50,23 @@ async function openRequest({ pq, core, handler, owners, salt, safe, pub, policy 
     signatures: await signAll(owners, safeTxHash(safe, L.installTx(core, handler, safe, policy.address))),
   };
 }
+/** Only this answer is the lock's. A theft can also fail because the payment ran in the same moment and used up its number; that says nothing about the lock. */
+export const locked = (x) => x?.ok === false && x.reason === 'PostQuantumApprovalRequired';
+/** Why a failed call failed: it is run again at that same block. Empty when X Layer does not say. */
+const reasonAt = (rpc, call, block) => rpc('eth_call', [call, block]).then(() => '', (e) => e.reason || '');
 /** What both stories share once the Safe is there: robbing it with two real owner keys, and seeing that it has paid. */
 const robbery = ({ rpc, ask, core, owners, safe, thief, payer }) => ({
   safe, thief, payer, owners: owners.map((o) => ({ key: o.key, address: o.account.address })),
-  /** Sends a real transaction with two real owner signatures. `reason` is read by running it again at that same block. */
-  async steal(kind) {
-    const tx = L.theftTx(kind, { safe, thief }), signatures = await signAll(owners, safeTxHash(safe, tx)), sent = await ask({ do: 'steal', kind, safe, thief, signatures });
-    const r = await outcome(rpc, sent.tx), again = [{ from: payer, to: safe, data: C.execCall(tx, signatures) }, r.block];
-    const reason = r.ok ? '' : await rpc('eth_call', again).then(() => '', (e) => e.reason || '');
+  /** Sends a real transaction with two real owner signatures. `sent` is told its hash at once, before X Layer has answered. */
+  async steal(kind, sent = () => {}) {
+    const { tx } = await ask({ do: 'steal', kind, safe, thief, signatures: await signAll(owners, safeTxHash(safe, L.theftTx(kind, { safe, thief }))) });
+    sent(tx);
+    return this.read(kind, tx);
+  },
+  /** What a theft that was sent has come to, and why. */
+  async read(kind, tx, within) {
+    const r = await outcome(rpc, tx, within), call = L.theftTx(kind, { safe, thief });
+    const reason = r.ok ? '' : await reasonAt(rpc, { from: payer, to: safe, data: C.execCall(call, await signAll(owners, safeTxHash(safe, call))) }, r.block);
     return { ...r, kind, reason, left: await balance(rpc, safe, r.block) };
   },
   /** Null until the payment has run, whoever approved it. */
@@ -168,25 +177,35 @@ export function openLock({ rpc, ask, pq, core, handler, code }) {
 export const newSeeds = () => ({ ml: bytesToHex(random(32)), slh: bytesToHex(random(48)) });
 
 /**
- * Finds a refused theft of this Safe. A failed transaction leaves no event, so this watches how many transactions the demo wallet
- * has sent, and looks into the block where that number changed. Each question names its block: a machine that is behind gives an error, not an old number.
+ * Finds a theft of this Safe that the lock refused. A failed transaction leaves no event, so this watches how many transactions the demo wallet
+ * has sent, and looks into every block where that number changed, oldest first. A phone that slept goes on where it stopped, a few blocks at a time.
+ * Each question names its block: a machine that is behind gives an error, not an old number. Then nothing counts as searched.
  * @param from the block the Safe was opened in  @returns a function to call again and again; it gives the hash, or null
  */
 export function thefts({ rpc, safe, payer, from }) {
-  let seen = null;
-  const sent = async (block) => Number(BigInt(await rpc('eth_getTransactionCount', [payer, toHex(block)])));
+  let seen = null, later = []; // `seen`: all is searched up to this block. `later`: blocks asked about already, so that the next search starts closer
+  const sent = async (block) => { const n = Number(BigInt(await rpc('eth_getTransactionCount', [payer, toHex(block)]))); later.push({ at: block, n }); return n; };
+  const is = (x, y) => x?.toLowerCase() === y.toLowerCase();
   return async () => {
     const head = BigInt(await rpc('eth_blockNumber')); if (!seen) { const at = from ? BigInt(from) : head > 300n ? head - 300n : 0n; seen = { at, n: await sent(at) }; }
     if (head <= seen.at) return null;
     const n = await sent(head);
-    for (let k = n; k > seen.n && k > n - 6; k--) {
-      let lo = seen.at, hi = head; // the count reaches k in the block `hi` and not yet in `lo`
-      while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if ((await sent(mid)) >= k) hi = mid; else lo = mid; }
-      const block = await rpc('eth_getBlockByNumber', [toHex(hi), true]), tx = block?.transactions?.find((x) => x.from.toLowerCase() === payer.toLowerCase() && x.to?.toLowerCase() === safe.toLowerCase());
-      if (!block) throw new Error('no block yet');
-      if (tx && !(await outcome(rpc, tx.hash)).ok) return tx.hash;
+    for (let i = 0; i < 3 && n > seen.n; i++) {
+      let lo = seen.at, hi = head; // the next one was sent after `lo`, and not later than `hi`
+      for (const x of later) if (x.n > seen.n) { if (x.at < hi) hi = x.at; } else if (x.at > lo) lo = x.at;
+      while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if ((await sent(mid)) > seen.n) hi = mid; else lo = mid; }
+      const block = await rpc('eth_getBlockByNumber', [toHex(hi), true]); if (!block?.transactions) throw new Error('no block yet');
+      const own = block.transactions.filter((x) => is(x.from, payer)); if (!own.length) { seen = null; later = []; throw new Error('the numbers do not fit together'); } // start over
+      for (const x of own) {
+        if (!is(x.to, safe)) continue;
+        const r = await outcome(rpc, x.hash), reason = r.ok ? '' : await reasonAt(rpc, { from: payer, to: safe, data: x.input }, r.block);
+        if (locked({ ...r, reason })) return x.hash;
+        if (!r.ok && !reason) throw new Error('no reason yet');
+      }
+      const all = later.find((x) => x.at === hi)?.n ?? (await sent(hi)); // one block can hold several
+      seen = { at: hi, n: all }; later = later.filter((x) => x.at > hi);
     }
-    seen = { at: head > 3n ? head - 3n : 0n, n }; // a few blocks of overlap, in case the two answers came from different machines
+    if (n === seen.n) { const back = head - 3n; if (back > seen.at) seen = { at: back, n }; later = []; } // a few blocks of overlap, in case the newest number came from a machine that is behind
     return null;
   };
 }

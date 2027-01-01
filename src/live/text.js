@@ -20,23 +20,28 @@ export const text = {
   },
   /** The same steps when the approval key is on the visitor's own phone. */
   far: {
-    rob: { t: 'Your phone is the lock. Rob the Safe.', d: 'The phone made the approval key, and it was never on this computer. Here you have both owner keys. Pick a way.' },
+    rob: { t: 'Your phone is the lock. Rob the Safe.', d: 'The phone that scanned the code made the approval key, and this computer never had it. Here you have both owner keys. Pick a way.' },
+    /** After "Copy the link": then the link may have been opened anywhere, also on this computer. So it says only what this page knows. */
+    linkRob: { t: 'The lock is on. Rob the Safe.', d: 'The approval key was made where you opened the link, and this page never had it. Here you have both owner keys. Pick a way.' },
     sameRob: { t: 'The lock is in your other tab. Rob the Safe.', d: 'You opened the code in this same browser, so the approval key was made on this device too. Here you have both owner keys. Pick a way.' },
     pay: { t: 'Now be the owner', d: 'The same two keys signed a payment that gives the money back to our demo wallet. Slide on your phone to approve it. This page shows the result.' },
+    /** The key may be in another tab here, or in any browser the link was opened in. */
+    tabPay: { t: 'Now be the owner', d: 'The same two keys signed a payment that gives the money back to our demo wallet. Slide in the tab that holds the approval key. This page shows the result.' },
   },
-  why: { drain: 'Both owner signatures are real and X Layer still said no. The transaction is on the chain as failed, and the money is where it was.', guard: 'The owner keys cannot switch Countersign off by themselves. All they can do is announce it in public and wait.' },
-  code: 'Reason given by the contract', noCode: 'X Layer did not say why. Open the transaction to see it.',
+  why: { drain: 'Both owner signatures are real and X Layer still said no. The transaction is on the chain as failed, and the money is where it was.', guard: 'The owner keys cannot switch Countersign off by themselves. All they can do is announce it in public and wait.', open: 'The transaction is on the chain as failed, and the money is where it was. This page is asking X Layer why.', other: 'The transaction is on the chain as failed, and the money is where it was. This is not the answer we expected.' },
+  code: 'Reason given by the contract', noCode: 'No reason yet. Open the transaction to see it.',
   next: 'Next: approve a payment', again: 'Start over', busy: { open: 'Creating your Safe on X Layer…', steal: 'Sending the theft to X Layer…', pay: 'Sending to X Layer…', check: 'Checking the demo wallet…' },
   scan: {
     h: 'Scan with your phone', label: 'Code that opens this demo on your phone', d: 'The two owner keys are in this code, because in this story they are already stolen. The approval key is not: your phone makes it.', wait: 'Waiting for your phone…', copy: 'Copy the link instead',
     slow: 'X Layer did not answer. This page keeps asking.',
   },
-  wait: { h: 'Approve it on your phone', d: 'It shows this payment now. Slide there.', wait: 'Waiting for your phone…', note: 'Still waiting for the theft there? Press “Show the payment”. If that tab was closed, its key is gone: start over, or use one on this page.' },
+  wait: { h: 'Approve it on your phone', d: 'Slide there. If the phone does not show the payment yet, press “Show the payment” on it.', wait: 'Waiting for your phone…', note: 'Was that tab closed on the phone? Then its key is gone. Start over, or use one on this page.' },
+  tabWait: { h: 'Approve it in the tab that holds the key', d: 'Slide there. If that tab does not show the payment yet, press “Show the payment” in it.', wait: 'Waiting for the other tab…', note: 'Was that tab closed? Then its key is gone. Start over, or use one on this page.' },
   keep: {
     h: 'Keep the proof', said: 'I had both owner keys. X Layer still refused.', saidPaid: 'I approved a real payment with a post-quantum key.', d: 'The link holds the Safe’s address and your transactions. No key is in it.',
     copy: 'Copy the link', share: 'Share', copied: 'Copied', cannot: 'Please copy it by hand', last: 'Your last attempt', lastD: 'See what X Layer answered',
   },
-  log: 'Your transactions on X Layer', open: 'Open', failed: 'Failed on-chain', done: 'Done',
+  log: 'Your transactions on X Layer', open: 'Open', failed: 'Failed on-chain', done: 'Done', sent: 'Sent. Waiting for X Layer’s answer', race: 'Failed on-chain. The payment went through at the same moment, so this says nothing about the lock',
   names: { open: 'Create the Safe, publish its keys, turn Countersign on', drain: 'Theft: send everything to the thief', guard: 'Theft: remove Countersign', pay: 'Payment approved with ML-DSA-65' },
   phoneLog: (bytes, ms) => `${bytes}-byte signature, made in ${ms} ms`, total: (n) => `Fees so far: ${n} OKB, paid by our demo wallet`,
   safe: 'Your Safe', payer: 'Demo wallet', honest: 'We pay for these runs and count them as demos, not as users.',
@@ -44,13 +49,14 @@ export const text = {
     off: 'The mainnet demo is not switched on yet.', empty: 'The demo wallet has run out of OKB.', busy: 'The demo has reached its limit for now. Please come back later.', price: 'X Layer’s fees are unusually high right now, so the demo is paused.', net: 'X Layer or our server did not answer.',
     then: 'You can still see an earlier theft that X Layer refused, or run the same attack as a simulation.', proof: 'See the refused theft', sim: 'Run the simulation',
   },
-  err: { net: 'X Layer or our server did not answer. Try again.', slow: 'X Layer is taking longer than usual. Try again in a moment.', visitor: 'You have run this many times in the last hour. Please come back later.', late: 'This Safe is over 30 minutes old, so we no longer pay its fees. Start over to get a new one.', done: 'This payment has already gone through.', bad: 'Our server did not accept this step. Start over to get a new Safe.' },
+  err: { net: 'X Layer or our server did not answer. Try again.', slow: 'X Layer is taking longer than usual. Try again in a moment.', visitor: 'You have run this many times in the last hour. Please come back later.', late: 'This Safe is over 30 minutes old, so we no longer pay its fees. Start over to get a new one.', done: 'This payment has already gone through.', bad: 'Our server did not accept this step. Start over to get a new Safe.', race: 'The payment went through at the same moment, so this theft says nothing about the lock.' },
   /** An earlier kind of code, which carried the approval key. */
   phonePage: { h: 'Approve this payment?', d: 'From the demo Safe on your computer. This is X Layer mainnet.', from: 'From', done: 'Approved. Look at your computer.', already: 'This payment has already gone through.', bad: 'This code is damaged. Scan it again.', load: 'Opening…', see: 'See it on X Layer' },
   /** The page that makes the approval key, on the visitor's own phone. */
   lock: {
-    h: 'Make this phone the lock', d: 'The code you scanned holds both owner keys of a new Safe: in this story they are already stolen. The approval key is not in it. This phone makes it now and keeps it.', b: 'Make the key on this phone',
-    note: 'X Layer mainnet. No wallet. We pay the fees.', safe: 'The Safe', busy: { keys: 'Making the key…', open: 'Opening the Safe on X Layer…' },
+    h: 'Make this phone the lock', d: 'This code holds both owner keys of a new Safe: in this story they are already stolen. The approval key is not in it. This phone makes it now and keeps it.', b: 'Make the key on this phone',
+    note: 'X Layer mainnet. No wallet. We pay the fees.', safe: 'The Safe', busy: { check: 'Checking the demo wallet…', keys: 'Making the key…', open: 'Opening the Safe on X Layer…' },
+    big: 'This looks like a computer. If it is the one that shows the code, open the code on your phone instead, so that the key is on another device.',
     same: 'This is the browser that shows the code', sameD: 'Scan the code with your phone, so that the key is made there. You can also make it here, but then it is on the same device as the stolen keys.', sameB: 'Make the key here anyway',
     made: 'The key is made, the Safe is not open yet', madeD: 'This phone keeps the key. Press again to open the Safe with it.', madeB: 'Open the Safe',
     holds: 'This phone holds the only approval key', holdsD: 'Now rob the Safe on the computer. You have both owner keys there.', kept: 'The key stays in this tab and is sent to nobody. Close the tab and it is gone.', show: 'Show the payment', opened: 'See the Safe being made',

@@ -47,6 +47,8 @@ export function Slide({ label, press, tapLabel, onDone, disabled, buttonRef, pen
         onPointerDown={(e) => { if (disabled || e.button || !e.nativeEvent.isTrusted) return; /* Motion fakes this event for the Enter key */ x.stop(); moved.current = false; from.current = e.clientX - x.get(); e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerMove={(e) => { if (from.current === null) return; const v = at(e); if (v > 6) moved.current = true; x.set(v); }} onPointerUp={drop}
         onPointerCancel={() => { from.current = null; animate(x, 0, spring); }}
+        // A key still held from the button before must not approve.
+        onKeyDown={(e) => { if (e.repeat && e.key === 'Enter') e.preventDefault(); }}
         // Keyboard and screen readers click without a pointer (detail 0). A tap must be repeated, so a stray one does nothing.
         onClick={(e) => { if (disabled || moved.current) return; e.detail === 0 || armed ? finish() : setArmed(true); }}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>

@@ -184,8 +184,8 @@ Until now the computer made the demo's approval key and could pass it to a phone
 
 | Tried | Result |
 |---|---|
-| The whole story, three times | From the press on the phone to a protected Safe 5.0 to 5.2 seconds on the phone; the computer went on 0.1 to 0.7 seconds later. From the slide to "Paid" on the computer 1.5 to 2.2 seconds, 0.6 to 0.7 seconds after our server had answered the phone |
-| A phone on a slow line with a processor four times slower | Protected after 6.9 to 10.1 seconds |
+| The whole story, four times, after the fixes below | From the press on the phone to a protected Safe 4.1 to 4.7 seconds on the phone; the computer went on about 1 second later. From the slide to "Paid" on the computer 1.3 to 2.5 seconds, 0.2 to 1.1 seconds after our server had answered the phone |
+| A phone on a slow line with a processor four times slower | Protected after 5.7 to 10.1 seconds |
 | The code scanned twice, two phones at the same moment | One holds the key. The other says that the key was already made |
 | The computer reloaded at the code, after the theft, and while it waits for the approval | It goes on where it was |
 | The phone reloaded with the key, and with a key whose Safe was not open yet | The same key is used |
@@ -195,6 +195,20 @@ Until now the computer made the demo's approval key and could pass it to a phone
 | Our server refuses the phone, or cannot be reached | The phone says so and keeps its key for the next try. The computer calls nothing protected |
 | X Layer silent while the computer waits | It says so and keeps asking |
 | A damaged code, an older code with a key in it | The damaged one is named, the older one still works |
+
+An independent attack on this change then found the following. Each was reproduced, fixed and tried again in the browser on 2 January 2027.
+
+| Found | Now |
+|---|---|
+| A double click, or Enter held down, on "Next: approve a payment" pressed "Use one on this page" and threw the visitor's Safe away | At the payment step that is a small link in another place, and the heading has the focus. Tried with second clicks after 0.18 and 0.7 seconds at five widths, and with Enter held |
+| With the run on one page, Enter held down on the same button also approved the payment. The slide in the app is the same one | A held key no longer approves |
+| A theft sent at the same moment as the payment failed for another reason (`GS026`), was called refused by the lock, and went into the link | Only the contract's own reason counts |
+| "It was never on this computer" was said although a copied link may be opened on the same computer | Said for a scanned code only |
+| A phone that slept through more than six other transactions never found the theft | It searches every block where the demo wallet sent something, oldest first |
+| A reload while X Layer gave no receipts lost the theft | What was answered is kept in the tab. What was not is asked for again |
+| One old answer made the phone say that its Safe was not open | After it was seen open, only the payment changes that |
+| The start gave no sign while our server was asked | The button says so, and an early press is kept |
+| A made-up code could show a stranger's address as the demo wallet while our server was silent | No key is made until our server has named the wallet |
 
 ## What was run on 31 December, before Next.js
 

@@ -42,9 +42,9 @@ export function often(work, ms, silent = () => {}) {
   return stop;
 }
 
-export function Copy({ value, label, className = 'quiet' }) {
+export function Copy({ value, label, className = 'quiet', onCopy }) {
   const [was, setWas] = useState('');
-  const go = async () => { let x = 'copied'; try { await navigator.clipboard.writeText(value); } catch { x = 'cannot'; } setWas(x); setTimeout(() => setWas(''), 2500); };
+  const go = async () => { onCopy?.(); let x = 'copied'; try { await navigator.clipboard.writeText(value); } catch { x = 'cannot'; } setWas(x); setTimeout(() => setWas(''), 2500); };
   return <button type="button" className={className} onClick={go}><span aria-live="polite">{was ? t.keep[was] : label}</span></button>;
 }
 /** The end of a run, to keep and to send: one sentence and one link with public things in it. */
@@ -53,7 +53,7 @@ export function Keep({ run }) {
   return (
     <div className="keep">
       <div><h3>{k.h}</h3><p className="said">{said}</p><a href={url} className="mono">{url.replace(/^https?:\/\//, '')}</a><p className="fine">{k.d}</p></div>
-      <div className="acts"><Copy value={url} label={k.copy} className="go" />{navigator.share && <button type="button" className="quiet" onClick={() => navigator.share({ text: said, url }).catch(() => {})}>{k.share}</button>}</div>
+      <div className="acts"><Copy value={url} label={k.copy} className="go" />{navigator.share && <button type="button" className="quiet" onClick={() => navigator.share({ text: said.replaceAll('\u00a0', ' '), url }).catch(() => {})}>{k.share}</button>}</div>
     </div>
   );
 }

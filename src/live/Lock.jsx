@@ -1,13 +1,15 @@
 // The mainnet demo on the visitor's own phone. Lock: the phone makes the approval key and keeps it. Ticket: an older code, which carried one.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { EXPLORER, net, rpc } from '../console/net.js';
 import { Logo } from '../frame.jsx';
 import { SIGNS, Slide, Tick } from '../parts.jsx';
 import { workerPq } from '../show.jsx';
 import { newSeeds, openLock, openTicket, readCode, readTicket } from './engine.js';
-import { madeHere, phoneKey, shown } from './keep.js';
+import { madeHere, phoneKey, remember, shown } from './keep.js';
 import { Keep, Okb, ask, devOnly, often, say, t, wordFor } from './site.jsx';
 
+/** A link can also be opened on a computer. Then the page must not call itself a phone. */
+const hand = matchMedia('(pointer: coarse)').matches, honest = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\b([Tt])his phone\b/g, '$1his device') : honest(v)])), words = hand ? t.lock : honest(t.lock);
 const Page = ({ children }) => <main className="real-phone" id="main"><p className="logo"><Logo /></p><div className="card">{children}</div></main>;
 const Tx = ({ tx, children }) => <a href={`${EXPLORER}tx/${tx}`} target="_blank" rel="noreferrer">{children}</a>;
 /** What is about to be signed, as both kinds of page show it. */
@@ -17,11 +19,16 @@ const Asked = ({ job, busy, error, onDone }) => <>
   <Slide label={busy ? t.busy.pay : t.phone.slide} press={t.phone.press} tapLabel={t.phone.tap} onDone={onDone} disabled={busy} /></>;
 
 export function Lock({ code }) {
-  const p = t.lock, it = useMemo(() => readCode(code), [code]), [job, setJob] = useState(null), [at, setAt] = useState(null), [door, setDoor] = useState(null), [key, setKey] = useState(() => phoneKey.read(code));
-  const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [mute, setMute] = useState(false), [theft, setTheft] = useState(null), [asked, setAsked] = useState(false), [tx, setTx] = useState(null), head = useRef(null), same = it && shown.is(it.safe);
+  const p = words, it = useMemo(() => readCode(code), [code]), [job, setJob] = useState(null), [at, setAt] = useState(null), [door, setDoor] = useState(null), [key, setKey] = useState(() => phoneKey.read(code));
+  const [busy, setBusy] = useState(''), [err, setErr] = useState(''), [mute, setMute] = useState(false), [theft, setTheft] = useState(key?.theft || null), [asked, setAsked] = useState(false), [tx, setTx] = useState(key?.paid || null), head = useRef(null), gate = useRef(null), same = it && shown.is(it.safe);
   const fail = (w) => setErr(p.err[w] || say(w) || p[w]);
 
-  const enter = () => { setErr(''); ask().then(setDoor, () => setDoor({ ready: false, why: 'net' })); };
+  /** What is learned later is kept beside the key, so a reload shows it again. */
+  const keepKey = (more) => { const k = { ...phoneKey.read(code), ...more }; if (k.ml) { phoneKey.write(k); setKey(k); } };
+  /** Our server names the wallet that pays. The code must name the same one before a key is made or anything is signed. */
+  const enter = () => { setErr(''); setDoor(null); gate.current = ask().catch(() => ({ ready: false, why: 'net' })).then((d) => { setDoor(d); return d; }); };
+  /** X Layer answers from several machines, and one may be behind. Once the Safe was seen open with this key, only "paid" comes after it. */
+  const heard = useCallback((s) => setAt((was) => (s !== 'paid' && (was === 'mine' || was === 'paid') ? was : s === 'none' && phoneKey.read(code)?.opened ? 'mine' : s)), [code]);
   useEffect(() => {
     if (!it) return; enter();
     let on = true; const pq = workerPq(), j = openLock({ rpc, ask, pq, core: net.core, handler: net.handler, code });
@@ -31,21 +38,24 @@ export function Lock({ code }) {
   // Everything below follows from what X Layer says, so a reload, a second phone or a lost answer all end up in the right place.
   useEffect(() => {
     if (!job || at === 'paid' || at === 'other') return;
-    return often(async (alive) => { const s = await job.look(); if (alive()) { setAt(s); if (s !== 'none') setErr((e) => (at === 'mine' ? e : '')); } return s === 'paid' || s === 'other'; }, busy === 'open' ? 800 : at === 'mine' ? 4000 : 2500, setMute);
+    return often(async (alive) => { const s = await job.look(); if (alive()) { heard(s); if (s !== 'none') setErr((e) => (at === 'mine' ? e : '')); } return s === 'paid' || s === 'other'; }, busy === 'open' ? 800 : at === 'mine' ? 4000 : 2500, setMute);
   }, [job, at, busy]);
   useEffect(() => {
     if (!job || at !== 'mine' || theft) return;
-    const seek = job.thefts(key?.from); return often(async (alive) => { const h = await seek(); if (h && alive()) setTheft(h); return !!h; }, 1000);
+    const seek = job.thefts(key?.from); return often(async (alive) => { const h = await seek(); if (h && alive()) { setTheft(h); keepKey({ theft: h }); } return !!h; }, 1000);
   }, [job, at, theft]);
   // A screen that goes dark would miss the theft. Where a phone does not allow this, the button still works.
   useEffect(() => { if (at !== 'mine') return; let lock; const hold = () => document.visibilityState === 'visible' && navigator.wakeLock?.request('screen').then((l) => { lock = l; }, () => {}); hold(); document.addEventListener('visibilitychange', hold); return () => { document.removeEventListener('visibilitychange', hold); lock?.release().catch(() => {}); }; }, [at]);
 
   const open = async () => {
     setBusy('open'); setErr('');
-    try { await job.open(); setAt(await job.look()); } catch (e) { console.warn(e); const s = await job.look().catch(() => 'none'); if (s === 'none') fail(wordFor(e)); else setAt(s); } finally { setBusy(''); }
+    // A good receipt, or our server's word that the Safe is open with exactly this key: both mean that this key is the lock.
+    try { await job.open(); keepKey({ opened: true }); heard('mine'); } catch (e) { console.warn(e); const s = await job.look().catch(() => 'none'); if (s === 'none') fail(wordFor(e)); else heard(s); } finally { setBusy(''); }
   };
   const make = async () => {
-    if (busy) return; setBusy('keys'); setErr('');
+    if (busy) return; setBusy('check'); setErr('');
+    const d = await gate.current; if (!d.ready || d.payer !== it.payer) return setBusy(''); // the page shows why
+    setBusy('keys');
     try {
       const k = phoneKey.read(code) || { code, ...newSeeds(), from: await rpc('eth_blockNumber') };
       try { await job.use(k); } catch (e) { console.warn(e); setBusy(''); return fail('cannot'); }
@@ -55,23 +65,24 @@ export function Lock({ code }) {
   };
   const pay = async () => {
     setBusy('pay'); setErr('');
-    try { const r = await job.approve(); setTx(r.tx); setAt('paid'); } catch (e) { console.warn(e); if ((await job.look().catch(() => '')) === 'paid') setAt('paid'); else fail(wordFor(e)); } finally { setBusy(''); }
+    try { const r = await job.approve(); setTx(r.tx); setAt('paid'); keepKey({ paid: r.tx }); } catch (e) { console.warn(e); if ((await job.look().catch(() => '')) === 'paid') setAt('paid'); else fail(wordFor(e)); } finally { setBusy(''); }
   };
 
-  const wrong = !it || (door?.payer && door.payer !== it.payer), closed = door && !door.ready && door.why !== 'net';
+  const wrong = !it || (door?.payer && door.payer !== it.payer), closed = door && !door.ready;
   const view = wrong ? 'bad' : at === 'paid' || at === 'other' ? at : at === 'mine' ? (theft || asked ? 'pay' : 'holds') : !job || !at ? 'load' : busy ? 'ask' : key ? 'made' : closed ? 'closed' : 'ask';
   const shownAs = useRef(view); useEffect(() => { if (shownAs.current !== view && ['holds', 'pay', 'paid', 'other'].includes(view)) head.current?.focus({ preventScroll: true }); shownAs.current = view; }, [view]);
+  useEffect(() => { if (at === 'paid' && (tx || theft)) remember({ safe: it.safe, theft, paid: tx }); }, [at, tx, theft]);
   const error = err && <p className="oops" role="alert">{err}</p>, quiet = mute && <p className="note" role="status">{p.slow}</p>;
   const away = <a className="quiet" href={`${location.pathname}${devOnly()}`}>{same ? t.pick.here : p.here}</a>, title = (words) => <h3 ref={head} tabIndex={-1}>{words}</h3>;
   return (
     <Page>
       {view === 'ask' || view === 'made' || view === 'closed' ? <>{title(view === 'made' ? p.made : same ? p.same : p.h)}<p className="intro-line">{view === 'made' ? p.madeD : same ? p.sameD : p.d}</p>
-        <dl><dt>{p.safe}</dt><dd><span className="mono">{it.safe}</span></dd></dl><p className="match">{p.note}</p>{quiet}
+        <dl><dt>{p.safe}</dt><dd><span className="mono">{it.safe}</span></dd></dl><p className="match">{p.note}</p>{!hand && !same && <p className="note">{p.big}</p>}{quiet}
         <div className="foot-acts">{view === 'closed' ? <><p className="oops" role="alert">{t.closed[door.why] || t.closed.net}</p><button type="button" className="go" onClick={enter}>{t.retry}</button></>
           : <>{error}<button type="button" className="go" aria-disabled={!!busy} onClick={() => !busy && (view === 'made' ? open() : make())}><span aria-live="polite">{busy ? p.busy[busy] : view === 'made' ? p.madeB : same ? p.sameB : p.b}</span></button></>}{!busy && away}</div></>
         : view === 'holds' ? <><div className="center" role="status"><span className="mark"><svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg></span>{title(same ? p.sameHolds : p.holds)}<p>{same ? p.sameHoldsD : p.holdsD}</p>{quiet}</div>
           <div className="foot-acts"><p className="note">{p.kept}</p><button type="button" className="quiet" onClick={() => setAsked(true)}>{p.show}</button></div></>
-          : view === 'pay' ? <>{title(theft ? p.felt : p.ask)}<p className="intro-line" role="status">{theft ? (same ? p.sameFelt : p.feltD) : p.askD} {theft && <Tx tx={theft}>{t.phonePage.see}</Tx>}</p><Asked job={job} busy={!!busy} error={error} onDone={pay} /></>
+          : view === 'pay' ? <>{title(theft ? p.felt : p.ask)}<p className="intro-line" role="status">{theft ? (same ? p.sameFelt : p.feltD) : p.askD} {theft && <Tx tx={theft}>{t.closed.proof}</Tx>}</p><Asked job={job} busy={!!busy} error={error} onDone={pay} /></>
             : <div className="center" role="status">{view === 'paid' && <Tick />}{title(view === 'paid' ? (tx ? t.phonePage.done : t.phonePage.already) : view === 'other' ? p.other : t.phonePage[view])}{view === 'other' && <p>{p.otherD}</p>}{tx && <p><Tx tx={tx}>{t.phonePage.see}</Tx></p>}{error || (view === 'load' && quiet)}
               {(view === 'other' || view === 'bad' || (view === 'load' && (mute || err))) && away}</div>}
       {view === 'paid' && (tx || theft) && <Keep run={{ safe: it.safe, theft, paid: tx }} />}

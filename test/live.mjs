@@ -8,7 +8,7 @@ import * as C from '../core/countersign.js';
 import * as L from '../core/live.js';
 import { safeTxHash } from '../core/safe-tx.js';
 import { LIMITS, chainRpc, makeLive } from '../relay/live.js';
-import { makeFar, makeRun, newCode, newSeeds, openLock, openTicket, readCode, readTicket } from '../src/live/engine.js';
+import { locked, makeFar, makeRun, newCode, newSeeds, openLock, openTicket, readCode, readTicket, thefts } from '../src/live/engine.js';
 import { pq } from '../src/pq.js';
 
 const PARTS = ['visit', 'refuse', 'limits', 'phone'], part = process.argv[2];
@@ -119,18 +119,43 @@ is('a second phone cannot approve', (await why(two.approve())) === 'bad' && !(aw
 is('no theft is reported before there is one', (await seek()) === null);
 const other = await makeRun({ rpc, ask, pq, core, handler, payer }); await other.open(); await other.steal('drain');
 is('nor another visitor’s', (await seek()) === null);
-const theft = await desk.steal('drain');
+let told; const theft = await desk.steal('drain', (tx) => { told = tx; });
 is('the theft with both owner keys is refused', !theft.ok && theft.reason === 'PostQuantumApprovalRequired' && theft.left === L.LOAN);
+is('its hash is known before X Layer has answered, and it can be read again later', told === theft.tx && await (async () => { const x = await desk.read('drain', told); return locked(x) && x.tx === told && x.fee === theft.fee; })());
 is('the phone finds exactly that transaction', (await seek()) === theft.tx);
-is('also when it starts to look later', (await one.thefts(from)()) === theft.tx && (await one.thefts()()) === theft.tx);
+const rounds = async (go) => { for (let i = 0; i < 8; i++) { const h = await go(); if (h) return h; } return null; }; // a few blocks at a time
+is('also when it starts to look later', (await rounds(one.thefts(from))) === theft.tx && (await rounds(one.thefts())) === theft.tx);
+// the phone slept while many others used the demo wallet
+{ for (let i = 0; i < 9; i++) await rpc('eth_sendTransaction', [{ from: payer, to: '0x00000000000000000000000000000000000f9999', data: '0x' }]); is('and after many other transactions', (await rounds(one.thefts(from))) === theft.tx); }
 is('not paid yet', !(await desk.paid()) && (await desk.approved()) === null);
 const paid = await one.approve();
+{ const x = await desk.read('drain', theft.tx); is('a theft that fails because the payment ran first is not called refused by the lock', !x.ok && x.reason === 'GS026' && !locked(x), x.reason); } // the private chain runs it again at its newest state
+is('only the lock’s own answer counts', locked({ ok: false, reason: 'PostQuantumApprovalRequired' }) && [{ ok: true, reason: '' }, { ok: false, reason: '' }, { ok: false }, { reason: 'PostQuantumApprovalRequired' }, { ok: false, reason: 'GS026' }, null].every((x) => !locked(x)));
 is('the phone approves and the loan goes back', paid.ok && paid.left === 0n && paid.bytes === 3309);
 is('the computer sees the payment and finds its transaction', (await desk.paid()) && (await desk.left()) === 0n && (await desk.approved()).tx === paid.tx && (await desk.ready()).paid);
 is('the phone knows it is over', (await one.look()) === 'paid' && (await two.look()) === 'paid' && (await why(one.approve())) === 'done');
 const all = [...a.sent, ...b.sent, ...pc.sent].join().toLowerCase(), secret = [mine.ml, mine.slh, ...it.owners.map((o) => o.key), bytesToHex(bytes.subarray(0, 32))].map((x) => x.slice(2).toLowerCase());
 is('no private key, no seed and not the code itself ever goes to our server', all.length > 20000 && secret.every((x) => !all.includes(x)));
 is('and the code holds nothing of the approval key', !bytes.toString('hex').includes(mine.ml.slice(2, 18)) && !bytes.toString('hex').includes(r.key.slice(2, 18)));
+// ---- the search for the theft, on a made-up chain: what is in which block, and machines that are behind
+{ const A = '0x' + 'a'.repeat(40), S = '0x' + '5'.repeat(40), hx = (i) => toHex(i, { size: 32 });
+  const world = (list, o = {}) => { let asked = 0; const w = { head: 1000, silent: false, whole: 0, get asked() { return asked; } }; // list: [block, to, ok, reason]
+    w.rpc = async (m, p) => { asked++; if (w.silent) throw new Error('silent'); if (m === 'eth_blockNumber') return toHex(w.head);
+      if (m === 'eth_getTransactionCount') { if (o.behind && Number(p[1]) > w.head - 2 && asked % 3 === 0) throw new Error('header not found'); return toHex(list.filter((x) => x[0] <= Number(p[1])).length + 40); }
+      if (m === 'eth_getBlockByNumber') { w.whole++; return { transactions: [{ from: S, to: S, hash: hx(999) }, ...list.map((x, i) => ({ from: A.toUpperCase().replace('0X', '0x'), to: x[1], hash: hx(i), input: toHex(i), block: x[0] })).filter((x) => x.block === Number(p[0]))] }; }
+      if (m === 'eth_getTransactionReceipt') { const x = list[Number(p[0])]; return { status: x[2] ? '0x1' : '0x0', gasUsed: '0x1', effectiveGasPrice: '0x1', blockNumber: toHex(x[0]) }; }
+      if (m === 'eth_call') throw Object.assign(new Error('x'), { reason: list[Number(p[0].data)][3] }); throw new Error(m); };
+    w.find = async (rounds = 60) => { const go = thefts({ rpc: w.rpc, safe: S, payer: A, from: toHex(100) }); for (let i = 0; i < rounds; i++) { const h = await go().catch(() => null); if (h) return Number(h); w.head++; } return null; }; return w; };
+  const PQ = 'PostQuantumApprovalRequired', O = '0x' + '9'.repeat(40), others = (n, at) => Array.from({ length: n }, (_, i) => [at + i * 7, O, true]);
+  is('found behind 60 others, none of them skipped', (await world([[110, S, false, PQ], ...others(60, 120)]).find()) === 0 && (await world([...others(60, 120), [900, S, false, PQ]]).find()) === 60);
+  is('found in a block with others of ours', (await world([[500, O, true], [500, S, false, PQ], [500, O, true], [501, O, true]]).find()) === 1);
+  is('found when some machines are behind', (await world([...others(5, 980), [1003, S, false, PQ]], { behind: true }).find()) === 5);
+  is('a theft that failed because the payment ran first is not reported', (await world([[300, S, true], [300, S, false, 'GS026']]).find()) === null);
+  is('nor one whose reason nobody gives', (await world([[300, S, false, '']]).find(5)) === null);
+  is('a later theft is found after one that proves nothing', (await world([[300, S, false, 'GS026'], [420, S, false, PQ]]).find()) === 1);
+  { const w = world([[300, O, true], [1002, S, false, PQ]]), go = thefts({ rpc: w.rpc, safe: S, payer: A, from: toHex(100) }); await go(); w.silent = true; w.head = 1010; await go().catch(() => {}); w.silent = false; is('silence counts as nothing searched', Number(await go()) === 1); }
+  { const w = world(others(1, 300)), go = thefts({ rpc: w.rpc, safe: S, payer: A, from: toHex(100) }); await go(); const was = w.asked; for (let i = 0; i < 10; i++) { w.head += 2; await go(); } is('waiting costs two small questions each time', w.asked - was === 20 && w.whole === 1, `${w.asked - was} ${w.whole}`); }
+}
 // ---- the same phone against the live contracts and live state, read-only
 { const real = chainRpc('https://rpc.xlayer.tech'); let body; const live = openLock({ rpc: real, ask: async (b) => { body = b; throw new Error('kept'); }, pq: a.pq, core: L.CORE, handler: L.HANDLER, code }); await live.use(mine); await live.open().catch(() => {});
   const call = L.openCall({ ...body, core: L.CORE, handler: L.HANDLER }); is('mainnet would accept what the phone sends', (await real('eth_call', [{ from: payer, to: call.to, data: call.data, value: toHex(call.value), gas: '0x2625a0' }, 'latest', { [payer]: { balance: toHex(10n ** 16n) } }])).length > 66); }
@@ -143,8 +168,14 @@ is('and the code holds nothing of the approval key', !bytes.toString('hex').incl
   is('the link is the Safe’s address and two hashes', K.resultPath({ ...run, key: mine.ml, owners: desk.owners }) === `/safe/${desk.safe}#theft=${theft.tx}&paid=${paid.tx}`);
   K.remember({ ...run, code, key: mine.ml }); is('the last run keeps those three and nothing else', JSON.stringify(K.lastRun()) === JSON.stringify(run) && [...localStorage.m.values()].join() === JSON.stringify(run));
   localStorage.setItem('countersign/live/last', JSON.stringify({ safe: 'javascript:alert(1)', theft: theft.tx })); is('a changed note is not made into a link', K.lastRun() === null); localStorage.setItem('countersign/live/last', '{'); is('nor a broken one', K.lastRun() === null);
+  K.remember({ safe: desk.safe, paid: paid.tx }); K.remember({ safe: desk.safe, theft: theft.tx }); is('the two halves of one run are put together', JSON.stringify(K.lastRun()) === JSON.stringify(run));
+  K.remember({ safe: other.safe, paid: paid.tx }); is('and never those of two Safes', K.lastRun().safe === other.safe && !K.lastRun().theft);
+  for (let i = 0; i < 20; i++) K.shown.set(readCode(newCode(payer)).safe); const first = readCode(newCode(payer)).safe; K.shown.set(first); K.shown.set(other.safe); is('an older code of this browser is still known, and a strange one is not', K.shown.is(first) && K.shown.is(other.safe) && !K.shown.is(desk.safe) && !K.madeHere.is(first)); localStorage.setItem('countersign/live/shown', '"0x1"'); is('a broken note says nothing', !K.shown.is(first));
   K.phoneKey.write({ code, ...mine }); is('the phone’s key is for one code, in this tab only', K.phoneKey.read(code)?.ml === mine.ml && K.phoneKey.read(newCode(payer)) === null && ![...localStorage.m.values()].join().includes(mine.ml));
-  K.desk.write({ code, at: Date.now() - 31 * 60000, log: [] }); is('the computer does not pick up a run our server no longer pays for', K.desk.read(L.SESSION) === null); K.desk.write({ code, at: Date.now(), log: [] }); is('but a newer one it does', K.desk.read(L.SESSION).code === code); }
+  K.desk.write({ code, at: Date.now() - 31 * 60000, log: [] }); is('the computer does not pick up a run our server no longer pays for', K.desk.read(L.SESSION) === null); const log = [{ name: 'guard', tx: told, left: 1n }, { name: 'drain', ...theft }]; K.desk.write({ code, at: Date.now(), log }); const back = K.desk.read(L.SESSION); is('but a newer one it does', back.code === code);
+  is('with what X Layer had answered, and what it had not', back.log.length === 2 && back.log[0].tx === told && back.log[0].ok === undefined && locked(back.log[1]) && back.log[1].fee === theft.fee && back.log[1].block === theft.block);
+  // a second click must not press what the next step puts there: every button that leads on goes through once()
+  const page = fs.readFileSync(new URL('../src/live/Live.jsx', import.meta.url), 'utf8'), plain = page.match(/<button[^>]*?onClick=\{[^}]*\}/g) || []; is('no button of the steps takes a second click', plain.every((b) => b.includes('{look}')) && !/goRef[^>]*useThis/.test(page), plain.join()); }
 // ---- a phone and a computer on two lines are two visitors, and the limit for each is as strict as before
 { const strict = makeLive({ key, rpc: raw, core, handler }), as = async (ip, b) => (await (await post(strict, b, { 'x-real-ip': ip })).json()).error, open = JSON.parse(a.sent[0]);
   for (let i = 0; i < LIMITS.visitor; i++) await as('9.9.9.1', open); is('a phone that has opened its share is stopped', (await as('9.9.9.1', open)) === 'visitor'); is('the computer beside it is not', (await as('9.9.9.2', { do: 'steal' })) === 'bad'); }

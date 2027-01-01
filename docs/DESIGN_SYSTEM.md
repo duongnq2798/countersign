@@ -77,7 +77,7 @@ One pair for every page of the site (`src/frame.jsx`, `src/frame.css`). All addr
 
 - One filled button per screen. It names what happens: "Steal 5,000 USDT0", not "Get started". The one exception is the start of the mainnet demo on a computer, where two ways of equal standing are offered: the visitor's own phone, or this page.
 - It stays in one place through the demo. On a phone it sits directly under the order.
-- The next step's button appears in the same place, so a double click counts once.
+- The next step's button appears in the same place, so a double click counts once. A finger's second tap cannot be told from a new one, so a button that throws something away never stands where the last one was. Where a step is only waiting, the heading gets the focus, not the way out.
 - It works from the first frame. A press before X Layer is connected is kept, not lost.
 
 ## Motion
