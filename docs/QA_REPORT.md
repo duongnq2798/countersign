@@ -130,6 +130,14 @@ Changed: the app asks for this device's own check and not for a phone or a USB k
 
 Tried with a simulated fingerprint reader: success, a refused check and a new try, a second window that is closed, and a device whose passkeys cannot hold a key. Not tried with a real fingerprint reader.
 
+## 1 January 2027: the first Safe made with a wallet app
+
+We made a Safe on mainnet with an ordinary browser wallet and a passphrase: `0x22DA104f43aa760cE3287DB9074Ece44343A0cF2`. It is ours, not a user's. The passkey did not work there, in a desktop browser on Windows, after several tries, so it may fail for others too. Passkeys have not been tried on a real phone yet.
+
+Changed: the passphrase is now the first way to lock a key, with a box to show what was typed; fingerprint or face is a second choice on the same screen. When a Safe is empty or holds too little, the payment form shows its address and a code to send money to. The narrow header's balances are in line with the address again.
+
+Run again: all 25 steps of the app, and the four passkey cases with a simulated reader.
+
 ## What was run on 31 December, before Next.js
 
 | Check | Result |

@@ -9,9 +9,9 @@ import { decodeEventLog, decodeFunctionResult, encodeFunctionData, getAddress, p
 import * as C from '../core/countersign.js';
 const FILE = new URL('../deployments/ledger.json', import.meta.url), { core, payer } = JSON.parse(readFileSync(new URL('../src/console/addresses.json', import.meta.url)));
 const NODES = ['https://rpc.xlayer.tech', 'https://xlayerrpc.okx.com'], v2 = JSON.parse(readFileSync(new URL('../deployments/v2-196.json', import.meta.url)));
-// Our test Safe, and the accounts we send from: the one that deployed the contracts, and the test Safe's owners (added below, from X Layer).
+// Our test Safes, and the accounts we send from: the one that deployed the contracts, and the test Safe's owners (added below, from X Layer).
 // Any other Safe or account we use for a test on the live contract must be added here before it is used.
-const OURS = ['0x0fd93e1e27B2599207726e59456E13b76645c4da', '0xc6231f23ED545e226f15BBA502fbC3f89720a19f', '0xca7425F218566A7823a7967Ee23eE6E0F7C14f2D'].map((a) => getAddress(a)), STEP = 100, AT_ONCE = 8;
+const OURS = ['0x0fd93e1e27B2599207726e59456E13b76645c4da', '0xc6231f23ED545e226f15BBA502fbC3f89720a19f', '0x22DA104f43aa760cE3287DB9074Ece44343A0cF2', '0xca7425F218566A7823a7967Ee23eE6E0F7C14f2D'].map((a) => getAddress(a)), STEP = 100, AT_ONCE = 8;
 async function rpc(method, params) {
   let last;
   for (let i = 0; i < 7; i++) {

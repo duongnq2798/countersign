@@ -30,9 +30,9 @@ const ios = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalo
  * onKeys({ words, paper, key, phrase }) runs when both exist. `other` is one more way to finish, shown under the last step.
  */
 function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
-  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [ask, setAsk] = useState(null), [miss, setMiss] = useState(0), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [byPhrase, setByPhrase] = useState(false), [failed, setFailed] = useState(false), made = useRef(null), asked = useRef(false), tapped = useRef(0);
+  const [step, setStep] = useState(1), [paper, setPaper] = useState(null), [ask, setAsk] = useState(null), [miss, setMiss] = useState(0), [pass, setPass] = useState(false), [phrase, setPhrase] = useState(''), [show, setShow] = useState(false), made = useRef(null), asked = useRef(false), tapped = useRef(0);
   const words = useMemo(() => paper?.words.split(' ') || [], [paper]);
-  useEffect(() => { canPasskey().then((x) => { setPass(x); setByPhrase(!x); }); if (!asked.current) { asked.current = true; task.run(() => job('paperNew')).then((p) => (p ? setPaper(p) : onStep?.(0))); } }, []);
+  useEffect(() => { canPasskey().then(setPass); if (!asked.current) { asked.current = true; task.run(() => job('paperNew')).then((p) => (p ? setPaper(p) : onStep?.(0))); } }, []);
   useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [step]);
   useEffect(() => { const stop = (e) => { if (hold.why) e.preventDefault(); }; hold.why = 'keys'; window.addEventListener('beforeunload', stop); return () => { hold.why = ''; window.removeEventListener('beforeunload', stop); }; }, []);
   const check = () => { setAsk(question(words, 0)); setMiss(0); setStep(2); };
@@ -52,8 +52,7 @@ function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
       if (kind === 'passkey') st('again');
       await onKeys({ words: paper.words, paper: paper.publicKey, key: made.current, phrase }, st);
     } catch (e) {
-      // Nobody may be stuck here with 24 words already written: the passphrase, which works in every browser, comes forward.
-      if (['no passkey', 'no unlock', 'no prf'].includes(e.message)) { setFailed(true); if (e.message === 'no prf') { setPass(false); setByPhrase(true); } }
+      if (e.message === 'no prf') setPass(false);
       throw e;
     }
   });
@@ -63,7 +62,11 @@ function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
       <div className="nth" aria-live="polite">{miss > 0 && <p className="oops">{t.setup.wrong(miss)}</p>}<p><b>{t.setup.which(ask.at + 1)}</b> <span>{t.setup.count(ask.part + 1, ASKS)}</span></p></div>
       <div className="pool" translate="no">{ask.options.map((w, i) => <button type="button" key={i} onClick={() => answer(w)}>{w}</button>)}</div>
       <div className="acts"><Btn quiet onClick={() => setStep(1)}>{t.setup.again}</Btn></div></>}
-    {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}{!byPhrase && ` ${t.setup.twice}`}</p>{byPhrase ? <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type="password" value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" minLength={12} /><p className="fine">{t.setup.phraseD}</p><div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => setByPhrase(false)}>{t.setup.pass}</Btn>}</div></form> : <div className="acts">{failed ? <><Btn busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn><Btn second busy={task.busy} onClick={() => finish('passkey')}>{t.setup.passAgain}</Btn></> : <><Btn busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn><Btn second busy={task.busy} onClick={() => setByPhrase(true)}>{t.setup.phrase}</Btn></>}</div>}{other?.(paper)}</>}
+    {step === 3 && <><h1>{coarse() ? t.setup.lock : t.setup.lockHere}</h1><p className="lead">{t.setup.lockD}</p>
+      {/* The passphrase comes first because it works in every browser. Fingerprint and face are there for who wants them. */}
+      <form onSubmit={(e) => { e.preventDefault(); finish('phrase'); }}><label htmlFor="ph">{t.setup.phraseL}</label><input id="ph" type={show ? 'text' : 'password'} value={phrase} onChange={(e) => { setPhrase(e.target.value); if (made.current?.kind === 'phrase') made.current = null; }} autoComplete="new-password" autoCapitalize="none" spellCheck="false" minLength={12} aria-describedby="phD" />
+        <label className="tick-row"><input type="checkbox" checked={show} onChange={(e) => setShow(e.target.checked)} />{t.setup.show}</label><p className="fine" id="phD">{t.setup.phraseD}</p>
+        <div className="acts"><button className="go" disabled={task.busy || phrase.length < 12}>{t.setup.publish}</button>{pass && <Btn quiet busy={task.busy} onClick={() => finish('passkey')}>{t.setup.pass}</Btn>}</div></form>{other?.(paper)}</>}
     <Status t={t} task={task} /></>;
 }
 
