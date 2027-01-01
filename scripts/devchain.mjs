@@ -72,6 +72,7 @@ const methods = {
   dev_info: async () => ({ core: CORE, handler: HANDLER, gasless: GASLESS, safe: SAFE, owners }),
   dev_sent: async () => [...txs.keys()],
   dev_okxSign: async ([digest]) => okxSign(digest),
+  dev_sign: async ([hash, n]) => { proposals.get(hash).confirmations.push({ signature: await privateKeyToAccount(owners[n - 1].key).sign({ hash }) }); return true; }, // an owner on another device
   dev_service: async ([state]) => { serviceIs = state; return true; }, // 'up', 'down' (answers 503), 'deaf' (takes nothing new) or 'silent' (never answers)
   dev_advance: async ([seconds]) => { skipped += Number(seconds); return clock(); },
   eth_chainId: async () => '0xc4', eth_getBlockByNumber: async (p) => ({ ...(await live('eth_getBlockByNumber', p)), timestamp: toHex(clock()) }), eth_call: async ([t, , o]) => (o ? live('eth_call', [t, 'latest', { ...overrides, ...o }]) : read(t.to, t.data || '0x', t.value)),

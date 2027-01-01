@@ -48,7 +48,7 @@ export async function approve(safe, item, signer, wallet, onStage) {
   if (next && !enough(safe, item)) item = await loadOne(safe, item.hash, item, true).catch(() => null) || item;
   const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
-  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now };
+  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now, item };
 }
 /** Blocks approval by phone. It does not stop a payment that fits a rule approved earlier: owners can send that without any approval. */
 export async function refuse(safe, hash, signer, wallet, onStage) { onStage('signing'); return deliver(net.core, C.encode('refuse', [safe.address, hash, await prove(safe, 'refuse', hash, signer)]), wallet, onStage); }
