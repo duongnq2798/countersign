@@ -25,7 +25,7 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 |---|---|---|
 | `npm run dev` | Site, demo and app, with reloading | |
 | `npm run build && npm start` | The version that is deployed, on port 4173 | |
-| `npm run verify` | Checks the live contracts, our transactions, and the first outside user's Safe and payment | Internet |
+| `npm run verify` | Checks the live contracts, our transactions, and the Safes and payments of two outside users | Internet |
 | `npm run market` | Counts the shared Safes on X Layer that are in use, and those with $1,000 or more | Internet |
 | `npm run ledger` | Counts every Safe on the live contract | Internet |
 | `npm run diagrams` | Draws the pictures in `docs/diagrams` again | |

@@ -53,6 +53,14 @@ export function recall(onFound) {
   window.addEventListener('eip6963:announceProvider', look); look();
   return stop;
 }
+/**
+ * What X Layer asks for a transaction today, for the wallet to start from. Left alone, a wallet may add a tip made for other chains:
+ * one added 1.5 gwei where the network wants 0.02, and its owner paid sixty times the fee. Nothing when the price is not known.
+ */
+async function feeNow() {
+  const price = await Promise.race([rpc('eth_gasPrice').then(BigInt), new Promise((r) => setTimeout(r, 4000))]).catch(() => null);
+  return price ? { maxFeePerGas: toHex(price * 2n), maxPriorityFeePerGas: toHex(price / 4n) } : {};
+}
 /** @param top the account the wallet itself shows first. It is another one when the person needed an owner that is not selected there. */
 function walletAt(w, address, top = address) {
   const ask = (method, params) => w.provider.request({ method, params });
@@ -70,7 +78,11 @@ function walletAt(w, address, top = address) {
   return {
     name: w.name, address,
     signTyped: async (d) => { await ready(); return ask('eth_signTypedData_v4', [address, json(d)]); },
-    send: async (to, data, value = '0x0') => { await ready(); return ask('eth_sendTransaction', [{ from: address, to, data, value, chainId: CHAIN }]); },
+    send: async (to, data, value = '0x0') => {
+      const [fee] = await Promise.all([feeNow(), ready()]), tx = { from: address, to, data, value, chainId: CHAIN };
+      // -32602: this wallet does not take a fee in this form. It says so before it shows anything, so it is asked once more without.
+      try { return await ask('eth_sendTransaction', [{ ...tx, ...fee }]); } catch (e) { if (e?.code !== -32602 || !fee.maxFeePerGas) throw e; return ask('eth_sendTransaction', [tx]); }
+    },
     /** Calls back when another account is chosen in the wallet, with null when it gives none any more. @returns a function that stops it */
     onAccount: (fn) => {
       const heard = (l) => { const list = valid(l); if (list.includes(address) && list[0] === top) return; if (list[0] !== address) fn(list[0] ? walletAt(w, list[0]) : null); };

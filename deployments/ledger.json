@@ -1,6 +1,6 @@
 {
  "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
- "read": 80092881,
+ "read": 80110638,
  "safes": {
   "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
    "protected": "2026-12-31",
@@ -195,10 +195,36 @@
     "tx": "0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883",
     "signers": "1"
    }
+  },
+  "0xf3aBd596F32a3b236F6c1F67A6ab63CE61F0dEcf": {
+   "from": "0xE1cC144ba8be9f79f4b24b3e17a2eF8C62F81cd3",
+   "protected": "2027-01-02",
+   "approvals": {},
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xb9ff9b8f9933ecff97151fa132443b8965c4d154987c0ab71a740d89325f362c"
+  },
+  "0x59f55d8e657D7139255c09578753EaA03988E2D8": {
+   "from": "0x194876FA774eC8A1a0d9cDC4802308453996345a",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xa55224fd736b8d66bf2c79f57494a472a4d43a91b9acf7d0495c64b962415454",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x4843d3d35863a540522656c869cf1a20e7ae032744d9b8f3e9952e927ac25242",
+    "signers": "1"
+   }
   }
  },
- "at": "2027-01-02T03:52Z",
+ "at": "2027-01-02T08:48Z",
  "outside": [
-  "0xae86507F54d817DDf59B610cd2A71FC6D1CD458E"
+  "0xae86507F54d817DDf59B610cd2A71FC6D1CD458E",
+  "0x59f55d8e657D7139255c09578753EaA03988E2D8"
  ]
 }

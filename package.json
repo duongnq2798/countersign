@@ -16,7 +16,7 @@
     "ledger": "node scripts/ledger.mjs",
     "market": "node scripts/market.mjs",
     "diagrams": "node scripts/diagrams.mjs",
-    "test:app": "node test/app-engine.mjs && node test/safe-page.mjs && node test/purse.mjs && node test/phone-keys.mjs && node test/second.mjs && node test/orders.mjs",
+    "test:app": "node test/app-engine.mjs && node test/safe-page.mjs && node test/purse.mjs && node test/phone-keys.mjs && node test/second.mjs && node test/wallet-fee.mjs && node test/orders.mjs",
     "test:v2": "node test/v2/attacks.mjs 1.4.1 && node test/v2/rules.mjs 1.4.1 && node test/v2/timing.mjs 1.4.1 && node test/v2/core-match.mjs 1.4.1 && node test/v2/gasless.mjs && node test/upgraded-owner.mjs",
     "test:v2:mutants": "node test/v2/mutants.mjs",
     "test:live": "node test/live.mjs",

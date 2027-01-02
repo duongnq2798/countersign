@@ -73,7 +73,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00003 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
-| **Check our claims** | `npm ci && npm run verify`: 118 checks against mainnet in under a minute, the first outside user's Safe and payment among them. No key, nothing is sent | Node.js |
+| **Check our claims** | `npm ci && npm run verify`: 121 checks against mainnet in under a minute, the Safes and payments of two outside users among them. No key, nothing is sent | Node.js |
 
 ## For reviewers
 
@@ -157,7 +157,17 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | Countersign | [`0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e`](https://www.oklink.com/x-layer/address/0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e) |
 | Its handler for signed messages | [`0x580751f25640C985474ee3162886DD9979C93562`](https://www.oklink.com/x-layer/address/0x580751f25640C985474ee3162886DD9979C93562) |
 
-**From someone else:**
+**From two other people.** The newest, on 2 January 2027, took 83 seconds from creating the Safe to the approved payment:
+
+| | When | Fee, OKB |
+|---|---|---|
+| [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0xa55224fd736b8d66bf2c79f57494a472a4d43a91b9acf7d0495c64b962415454), from their own wallet. The Safe is [`0x59f55d8e657D7139255c09578753EaA03988E2D8`](https://www.oklink.com/x-layer/address/0x59f55d8e657D7139255c09578753EaA03988E2D8) | 08:44:43 UTC | 0.00169 |
+| [They **put 0.0005 OKB in**](https://www.oklink.com/x-layer/tx/0x11920b046e0e0f48d0d0dd43b20343c1f748081e6c7d3ba63f44dedfafddd9d9), from the wallet that owns it | 08:45:30 UTC | 0.00004 |
+| [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x4843d3d35863a540522656c869cf1a20e7ae032744d9b8f3e9952e927ac25242): 0.0001 OKB, back to their own wallet. [Its receipt in the app](https://countersignpq.com/app#/0x59f55d8e657D7139255c09578753EaA03988E2D8/tx/0xb2f82bf0b75effd49f687088240f32e5b28348958af86bef2e359fab825938f5) | 08:46:06 UTC | 0.00025 |
+
+They paid every fee from their own wallet. That wallet added a tip of 1.5 gwei, about sixty times what X Layer asks. The app now proposes the network's own price to the wallet.
+
+The first, a day earlier:
 
 | | When | Fee, OKB |
 |---|---|---|
@@ -165,7 +175,7 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | [They **put 0.001 OKB in**](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from their own wallet | 1 January 2027, 17:15 UTC | paid by them |
 | [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306): 0.0005 OKB, accepted by X Layer's post-quantum verifier. [Its receipt in the app](https://countersignpq.com/app#/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E/tx/0x5ef6fabe558e7f6f2bec9aa446ad9bd0678c13a988bccb72b96bdef4f584825e) | 1 January 2027, 17:41 UTC | 0.00000411 |
 
-We invited this person. None of our accounts owns the Safe, made it or paid its fee. It is a Safe with one owner, and the payment went back to their own wallet: a first try. The fee came from the small fee key on their device. Our posts: [the Safe](https://x.com/countersign_pq/status/2139046360842485869), [the payment](https://x.com/countersign_pq/status/2139229220127822081).
+We invited both. None of our accounts owns these Safes, made them or paid their fees. Each has one owner, and each payment went back to that person's own wallet: a first try. The first person's fee came from the small fee key on their device. Our posts about the first: [the Safe](https://x.com/countersign_pq/status/2139046360842485869), [the payment](https://x.com/countersign_pq/status/2139229220127822081).
 
 **From our own test Safes:**
 

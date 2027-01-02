@@ -63,12 +63,15 @@ is('that Safe is protected right now', BigInt(await rpc('eth_call', [{ to: CORE,
 {
   const seen = async (tx) => Promise.all([rpc('eth_getTransactionByHash', [tx]), rpc('eth_getTransactionReceipt', [tx])]), says = (r, safe) => r.logs.filter((l) => getAddress(l.address) === CORE).map((l) => { try { return decodeEventLog({ abi: C.abi, data: l.data, topics: l.topics }); } catch { return null; } }).filter((e) => e?.args.safe === getAddress(safe));
   const byPhone = (r, safe) => r.status === '0x1' && says(r, safe).some((e) => e.eventName === 'Countersigned' && e.args.signers > 0n && !(e.args.signers >> 255n)), { payer } = JSON.parse(fs.readFileSync(new URL('../src/console/addresses.json', import.meta.url))), ours = new Set([payer, live.deployer, ...owners].filter(Boolean).map((a) => getAddress(a)));
-  const first = '0xae86507F54d817DDf59B610cd2A71FC6D1CD458E', open = '0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520', put = '0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344', paid = '0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306';
-  console.log(`\n5. The first Safe of somebody else: ${first} (a person we invited)`);
-  const [[to, ro], [tp, rp], [ta, ra]] = [await seen(open), await seen(put), await seen(paid)], who = getAddress(to.from);
-  is('one transaction created it and turned Countersign on, sent by none of our accounts', ro.status === '0x1' && says(ro, first).some((e) => e.eventName === 'Protected') && !ours.has(who), open);
-  is('0.001 OKB was put in, sent by none of our accounts', rp.status === '0x1' && getAddress(tp.to) === getAddress(first) && !ours.has(getAddress(tp.from)) && BigInt(tp.value) === 10n ** 15n, put);
-  is('a payment approved with ML-DSA-65 ran, its fee paid by none of our accounts', byPhone(ra, first) && !ours.has(getAddress(ta.from)), paid);
+  const people = [['0xae86507F54d817DDf59B610cd2A71FC6D1CD458E', 1000000n, '0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520', '0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344', '0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306'],
+    ['0x59f55d8e657D7139255c09578753EaA03988E2D8', 500000n, '0xa55224fd736b8d66bf2c79f57494a472a4d43a91b9acf7d0495c64b962415454', '0x11920b046e0e0f48d0d0dd43b20343c1f748081e6c7d3ba63f44dedfafddd9d9', '0x4843d3d35863a540522656c869cf1a20e7ae032744d9b8f3e9952e927ac25242']]; // the Safe, what was put in (in gwei), and the three transactions
+  for (const [i, [safe, gwei, open, put, paid]] of people.entries()) {
+    console.log(`\n5.${i + 1} A Safe of somebody else: ${safe} (a person we invited)`);
+    const [[to, ro], [tp, rp], [ta, ra]] = [await seen(open), await seen(put), await seen(paid)];
+    is('one transaction created it and turned Countersign on, sent by none of our accounts', ro.status === '0x1' && says(ro, safe).some((e) => e.eventName === 'Protected') && !ours.has(getAddress(to.from)), open);
+    is(`${Number(gwei) / 1e9} OKB was put in, sent by none of our accounts`, rp.status === '0x1' && getAddress(tp.to) === getAddress(safe) && !ours.has(getAddress(tp.from)) && BigInt(tp.value) === gwei * 10n ** 9n, put);
+    is('a payment approved with ML-DSA-65 ran, its fee paid by none of our accounts', byPhone(ra, safe) && !ours.has(getAddress(ta.from)), paid);
+  }
 
   const demo = '0x6F883bbB9c5AaC23d3770fF47DFda95D7f604a0d', theft = '0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a', good = '0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883';
   console.log(`\n6. The public demo with an iPhone as the lock: ${demo} (our own run; that it was an iPhone is our word)`);

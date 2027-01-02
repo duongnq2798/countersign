@@ -4,8 +4,9 @@ import { PHONE_FEES, walletHolds } from './actions.js';
 import { feesHere } from './net.js';
 import { CopyBtn, Fees, OKB, about } from './ui.jsx';
 
-/** Creating a Safe took 0.000023 to 0.000028 OKB on mainnet. The device's own small key keeps half as much again in reserve. */
-export const OPEN = 50_000_000_000_000n;
+/** Creating a Safe took 0.000023 to 0.000028 OKB on mainnet. The device's own small key keeps half as much again in reserve,
+ * and a wallet wants to see twice the price before it sends. */
+export const OPEN = 70_000_000_000_000n;
 /** With the key on a phone, the wallet fills the phone's small key first and then pays for the opening. */
 export const BY_PHONE = PHONE_FEES + OPEN;
 
