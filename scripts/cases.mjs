@@ -19,7 +19,7 @@ const transport = http(rehearse || 'https://rpc.xlayer.tech', { retryCount: 6, r
 const pub = createPublicClient({ chain, transport });
 if ((await pub.getChainId()) !== 196) throw new Error('Not X Layer mainnet.');
 const live = JSON.parse(fs.readFileSync(new URL('deployments/v2-196.json', root), 'utf8')), info = rehearse ? await pub.request({ method: 'dev_info', params: [] }) : null;
-const CORE = getAddress(info?.core || live.countersign), HANDLER = getAddress(info?.handler || live.handler), WOKB = '0xe538905cf8410324e03A5A23C1c177a474D59b2b';
+const CORE = getAddress(info?.core || live.countersign.address), HANDLER = getAddress(info?.handler || live.handler.address), WOKB = '0xe538905cf8410324e03A5A23C1c177a474D59b2b';
 if (!rehearse && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.deploy.');
 const account = privateKeyToAccount(rehearse ? generatePrivateKey() : process.env.DEPLOYER_KEY), wallet = createWalletClient({ account, chain, transport });
 if (rehearse) await pub.request({ method: 'dev_fund', params: [account.address, toHex(parseEther('1'))] });
@@ -116,15 +116,17 @@ const log = !rehearse && fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(out
 const save = () => { if (!rehearse) fs.writeFileSync(outFile, JSON.stringify(log, null, 2) + '\n'); };
 const plan = IDS.filter((id) => !only || only.split(',').includes(id)).map((id) => ({ id, t: S[id], steps: [ok('open', 'A Safe with three owners is created and protected, in one transaction', () => S[id].open()), ...cases[id](S[id])] }));
 const gasPrice = await pub.getGasPrice(), balance = await pub.getBalance({ address: account.address }), GAS = { open: 1_900_000n, fund: 40_000n, enroll: 900_000n, keep: 900_000n, switch: 450_000n };
+const why = (data) => { try { return decodeErrorResult({ abi: C.abi, data }).errorName; } catch { return `other: ${String(data).slice(0, 10)}`; } };
+const errorOf = (e) => why(e.walk?.((y) => typeof y.data === 'string' && y.data.startsWith('0x'))?.data), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!rehearse && !send) {
   let gas = 0n, n = 0;
   for (const { id, t, steps } of plan) { console.log(`\n${id}  ${t.safe}`); for (const s of steps) { const done = log.cases[id]?.steps[s.id]?.at; console.log(`  ${done ? 'done' : s.no ? 'NO  ' : 'yes '} ${s.name}`); if (!done) { gas += GAS[s.id] || 260_000n; n++; } } }
   const put = okb('0.00036');
+  const first = plan.find(({ id }) => !log.cases[id]), x = first && await first.t.open(), would = x && await pub.estimateGas({ account, ...x }).catch((e) => `FAIL ${errorOf(e)}`);
+  if (x) console.log(`\nAsked X Layer: making and protecting the first Safe would ${typeof would === 'bigint' ? `work, with ${would} gas` : would}.`);
   console.log(`\n${n} transactions, at most about ${formatEther(gas * gasPrice)} OKB in fees, plus ${formatEther(put)} OKB for the eight Safes, which pays accounts of ours.\nWallet ${account.address} has ${formatEther(balance)} OKB. Nothing was sent.${keys && !fs.existsSync(keyFile) ? ' The Safe addresses above are examples: the real keys are made with --send.' : ''}`);
   process.exit(0);
 }
-const why = (data) => { try { return decodeErrorResult({ abi: C.abi, data }).errorName; } catch { return `other: ${String(data).slice(0, 10)}`; } };
-const errorOf = (e) => why(e.walk?.((y) => typeof y.data === 'string' && y.data.startsWith('0x'))?.data), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const receipt = async (hash) => { for (let i = 0; ; i++) try { return await pub.waitForTransactionReceipt({ hash, pollingInterval: 700 }); } catch (e) { if (i > 20) throw e; await sleep(1500); } };
 const sabi = parseAbi(['function nonce() view returns (uint256)']);
 let spent = 0n;
