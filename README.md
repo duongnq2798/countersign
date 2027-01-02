@@ -162,7 +162,7 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | [They **put 0.001 OKB in**](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from their own wallet | 1 January 2027, 17:15 UTC | paid by them |
 | [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306): 0.0005 OKB, accepted by X Layer's post-quantum verifier. [Its receipt in the app](https://countersignpq.com/app#/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E/tx/0x5ef6fabe558e7f6f2bec9aa446ad9bd0678c13a988bccb72b96bdef4f584825e) | 1 January 2027, 17:41 UTC | 0.00000411 |
 
-We invited this person. None of our accounts owns the Safe, made it or paid its fee. The payment went back to their own wallet: it was their first try. The fee came from the small fee key on their device. [What we said about the Safe that day](https://x.com/countersign_pq/status/2139046360842485869).
+We invited this person. None of our accounts owns the Safe, made it or paid its fee. The payment went back to their own wallet: it was their first try. The fee came from the small fee key on their device. Our posts: [the Safe](https://x.com/countersign_pq/status/2139046360842485869), [the payment](https://x.com/countersign_pq/status/2139229220127822081).
 
 **From our own test Safes:**
 
