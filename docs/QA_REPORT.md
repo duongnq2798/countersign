@@ -239,6 +239,19 @@ Reviewers read the design as a thief would, used the app as a new tester, came b
 
 Every step of `test/ui/journey.js` ran on private copies of X Layer, on a computer's or a phone's screen size, and the second approver on both. The second approver has not been used on mainnet or with two real devices yet.
 
+## 2 January 2027: payments that need both approvers
+
+Three reviewers read the change, each from another side: what a stranger on the chain can do, what two people see on their screens, and whether anything that worked before changed. What they found was fixed before it went live, and the cases that matter most became tests:
+
+- **A copied signature.** Somebody could copy the first approver's signature to the next place with a later end, and the second device would have sent something the contract refuses. Each signature is now checked against the exact payment, keys and end that it is kept for.
+- **A spoilt place.** One cheap call to CreateX can make a place unusable while it still looks empty. Both devices now pass over such a place. Checked with a simulated call on X Layer.
+- **An approval without an end.** A first signature that claims to count for longer than the app ever gives is passed over.
+- **A payment decided meanwhile.** Before the first signature is kept, the contract is asked again, so nobody pays a fee for a payment that was just refused.
+- **Both slide at the same moment.** The screen says that both have approved and that one of them slides once more.
+- **A changed choice.** A second code no longer shows the words of the first one.
+
+`test/pair.mjs` has 35 checks. With simulated calls, the live contract accepts both signatures, refuses one alone and one given twice, and accepts one for a refusal. The walks `bothAdd`, `bothPay`, `bothRefuse`, `bothLate`, `bothAtOnce` and `bothSwitch` ran on private copies of X Layer, and so did every older walk after the change. No payment with both approvers has run on mainnet or with two real devices yet.
+
 ## Not checked
 
 - More than one real phone, or a real screen reader. Other phone sizes were emulated in Chrome.

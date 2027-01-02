@@ -11,8 +11,8 @@ export const readKey = (data) => (size(data || '0x') === KEY + SIG ? { publicKey
 
 /** Every key that is there signs for a new key set, so the app adds a second one and no third, and none next to an account whose key another wallet holds. */
 export const canAdd = (policy) => policy?.phones.length === 1 && policy.threshold === 1 && policy.phones[0].account === zeroAddress;
-/** The key set with both: the key that counts now and the new one. Either can approve. The paper key stays the same. */
-export const withSecond = (core, policy, publicKey) => makePolicy(core, { safe: policy.safe, threshold: 1, phones: [{ publicKey: policy.phones[0].publicKey }, { publicKey }], paper: policy.paper });
+/** The key set with both: the key that counts now and the new one. One of them can approve, or with `need` 2 only both together. The paper key stays the same. */
+export const withSecond = (core, policy, publicKey, need = 1) => makePolicy(core, { safe: policy.safe, threshold: need, phones: [{ publicKey: policy.phones[0].publicKey }, { publicKey }], paper: policy.paper });
 /** The key set with this one key only. */
 export const withOnly = (core, policy, publicKey) => makePolicy(core, { safe: policy.safe, threshold: 1, phones: policy.phones.filter((p) => p.publicKey === publicKey.toLowerCase()), paper: policy.paper });
 

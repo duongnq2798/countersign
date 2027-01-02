@@ -331,7 +331,7 @@ async function readRun(safe, { hash, tx }, chain) {
   const e = r.logs.filter((l) => getAddress(l.address) === net.core).map((l) => { try { return decodeEventLog({ abi: C.abi, data: l.data, topics: l.topics }); } catch { return null; } }).filter((x) => x && x.args.safe === safe.address);
   const signed = e.find((x) => x.eventName === 'Countersigned' && x.args.safeTxHash === hash)?.args.signers;
   base.moved = tokensMoved(safe.address, sendsOf(safe, tx), r.logs);
-  if (signed !== undefined) return { ...base, by: signed === 0n ? 'paper' : signed >> 255n ? 'earlier' : 'phone' };
+  if (signed !== undefined) { const by = signed === 0n ? 'paper' : signed >> 255n ? 'earlier' : 'phone'; return { ...base, by, ...(by === 'phone' && { seals: [...signed.toString(2)].filter((x) => x === '1').length }) }; } // one bit for each approver
   const exit = e.find((x) => x.eventName === 'EscapeUsed'); // also comes with Protected when the exit changed the keys, so it is asked first
   return { ...base, by: exit ? (exit.args.newPolicy === zeroAddress ? 'left' : 'exitKeys') : e.some((x) => x.eventName === 'RuleUsed') ? 'rule' : e.some((x) => x.eventName === 'Protected') ? 'on' : 'owners' };
 }

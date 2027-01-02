@@ -105,17 +105,17 @@ export function Setup({ t, safe, wallet }) {
     other={(paper) => okx && <div className="aside"><h2>{t.up.key}</h2><p>{t.up.keyD}</p>{safe.owners.includes(wallet.address) && <p className="note">{t.up.keyOwner}</p>}<div className="acts"><Btn quiet busy={task.busy} onClick={() => task.run(async (st) => { onward(safe.address, 'on', await A.publishOkx(safe, paper.words, paper.publicKey, wallet, st)); }, 'owner')}>{t.up.keyGo}</Btn></div></div>} /></section>;
 }
 export function TurnOn({ t, safe, policy, propose: Propose, ...p }) {
-  const [ok, setOk] = useState(undefined), [again, setAgain] = useState(0), [set, setSet] = useState(1);
+  const [ok, setOk] = useState(undefined), [again, setAgain] = useState(0), [set, setSet] = useState(1), [need, setNeed] = useState(1);
   // Fresh keys can be missing for a moment when another X Layer server answers, so ask a few times before saying so.
   useEffect(() => { let on = true; setOk(undefined); (async () => {
-    for (let i = 0; on && i < 5; i++) { if (i) await new Promise((r) => setTimeout(r, 2000)); const x = await loadPolicy(policy); if (x) { if (on) { setSet(x.phones.length); setOk(x.safe === safe.address && !(safe.on && x.phones.length > 1 && x.paper !== safe.policy.paper)); } return; } }
+    for (let i = 0; on && i < 5; i++) { if (i) await new Promise((r) => setTimeout(r, 2000)); const x = await loadPolicy(policy); if (x) { if (on) { setSet(x.phones.length); setNeed(x.threshold); setOk(x.safe === safe.address && !(safe.on && x.phones.length > 1 && x.paper !== safe.policy.paper)); } return; } }
     if (on) setOk(false);
   })().catch(() => on && setOk(null)); return () => { on = false; }; }, [policy, safe.address, again]);
   const calls = useMemo(() => (safe.on ? A.changeKeysCall(policy) : A.installCalls(safe, policy)), [safe, policy]);
   if (ok === undefined) return <p className="load" aria-busy="true">…</p>;
   if (!ok) return <section className="page"><h1>{ok === null ? t.net : t.setup.cannot}</h1>{ok === false && <p className="lead">{t.setup.cannotD}</p>}<div className="acts"><Btn onClick={() => setAgain(again + 1)}>{t.retry}</Btn></div></section>;
   const save = () => { const u = URL.createObjectURL(new Blob([A.builderFile(calls, 'Countersign')], { type: 'application/json' })), a = document.createElement('a'); a.href = u; a.download = 'countersign-setup.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
-  return <section className="page"><Steps names={set > 1 ? t.second.steps : t.setup.steps} at={3} /><h1>{set > 1 ? t.second.install : t.setup.install}</h1><p className="lead">{set > 1 ? t.second.installD : safe.on && safe.policy.phones.length > 1 ? t.second.removeD : safe.on ? t.setup.change : t.setup.installD(safe.threshold)}</p>{safe.on && <p className="note">{t.second.rules}</p>}<h2>{t.setup.ready}</h2><p>{t.setup.readyD}</p><CheckWords policy={policy} />
+  return <section className="page"><Steps names={set > 1 ? t.second.steps : t.setup.steps} at={3} /><h1>{set > 1 ? t.second.install : t.setup.install}</h1><p className="lead">{set > 1 ? (need > 1 ? t.pair.installD : t.second.installD) : safe.on && safe.policy.phones.length > 1 ? t.second.removeD : safe.on ? t.setup.change : t.setup.installD(safe.threshold)}</p>{safe.on && <p className="note">{t.second.rules}</p>}<h2>{t.setup.ready}</h2><p>{t.setup.readyD}</p><CheckWords policy={policy} />
     <Propose {...{ t, safe, ...p }} calls={calls} label={t.setup.propose} /><Hand t={t} url={link(safe.address, 'on', policy)} note={t.setup.sendOwner} /><Btn quiet onClick={save}>{t.setup.file}</Btn></section>;
 }
 

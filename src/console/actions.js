@@ -1,5 +1,5 @@
 // What a person can do, each as one function. Screens only collect input and show progress.
-import { hashTypedData, toHex, zeroAddress, zeroHash } from 'viem';
+import { getAddress, hashTypedData, toHex, zeroAddress, zeroHash } from 'viem';
 import * as C from '../../core/countersign.js';
 import * as N from '../../core/create.js';
 import { describe, isStop } from '../../core/decode.js';
@@ -9,7 +9,9 @@ import { readAnswer, toOwnerSignature, toProofPart } from '../../core/okx.js';
 import { approvedSignature, contractClaims, ownerSignatures, packSignatures, plainTx, readContract, safeTxHash, safeTxTypedData } from '../../core/safe-tx.js';
 import { checkRecord } from '../../core/safe-service.js';
 import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, didRun, executed, freeNumber, blockNow, learnFrom, loadOne, loadPending, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, ranAt, readMany, rpc, settleAll, settled, tokenAt } from './net.js';
+import { NetworkError } from '../chain.js';
 import { remember } from './unlisted.js';
+import { SHELF, findKept, isPair, keepCall, untilFor } from '../../core/pair.js';
 import { canAdd, packKey, readKey, sentBy, withOnly, withSecond } from '../../core/second.js';
 import { postFrom, purseAddress, purseBalance, newPurse, sendTo } from './purse.js';
 import { job, keyFor, signWith } from './vault.js';
@@ -49,25 +51,26 @@ export async function whoIs(safe, what) {
     return { one, list: out };
   } catch { return { one, unread: true }; }
 }
-/** Of these waiting payments, those that need the approval of whoever holds the key, and can get it. */
-export async function forMe(safe, items) {
+/** Of these waiting payments, those that need the approval of whoever holds this key, and can get it. */
+export async function forMe(safe, items, own) {
   if (!safe.on || !items.length) return [];
   const words = await readMany(items.map((i) => [C.abi, net.core, 'decision', [safe.address, i.hash]])), out = [];
   for (const [k, i] of items.entries()) {
     const d = words[k] === null ? null : C.readDecision(words[k], safe.now);
     if (!d || d.approved || d.refusedByPhone || d.refusedByPaper || !usable(explain(safe, i.tx))) continue;
     if (await canRunNow(safe, i) || await fitsLater(safe, i)) continue; // inside a rule that was approved earlier
+    if (isPair(safe.policy) && own) { const p = await partsOf(safe, i.hash); if (p.some((x) => x.publicKey === own.publicKey) && p.length < 2) continue; } // it waits for the other approver now
     out.push(i.hash);
   }
   return out;
 }
 /** For the screen a key holder opens on: the Safe, what waits in it, and what of that is for this device. Null when its key does not count there. */
 export async function deskOf(address, fresh) {
-  const safe = await loadSafe(address);
-  if (!safe?.on || !keyFor(safe.address, safe.policy)) return null;
+  const safe = await loadSafe(address), own = safe?.on && keyFor(safe.address, safe.policy);
+  if (!own) return null;
   // Whoever opens the app should not look at an empty page because Safe's service is slow. The next answer fills it in.
   const pend = await Promise.race([loadPending(safe, fresh), new Promise((r) => setTimeout(r, 4000, { items: [], down: true }))]);
-  return { safe, down: pend.down, items: pend.items, mine: await forMe(safe, pend.items) };
+  return { safe, down: pend.down, items: pend.items, mine: await forMe(safe, pend.items, own) };
 }
 
 /** Asks an OKX post-quantum account for its signature over typed data, and checks it here. The wallet shows its own confirmation. */
@@ -79,29 +82,73 @@ async function askOkx(wallet, typed) {
 /** The approver in this key set that is the connected OKX account, if any. */
 export const okxKeyFor = (policy, wallet) => { const p = wallet && policy?.phones.find((x) => x.account === wallet.address); return p ? { kind: 'okx', publicKey: p.publicKey, wallet } : null; };
 
-/** signer: { by: 'phone', key, phrase } or { by: 'paper', words } */
-async function prove(safe, action, subject, signer, days = 7) {
-  const validUntil = safe.now + days * DAY, typed = C.decisionTypedData(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action, subject, validUntil }), digest = hashTypedData(typed);
+// ------------------------------------------------------------------------------------------------ two approvers together
+/** What is kept on X Layer never changes, so it is read once. */
+const kept = new Map(), sound = new Map();
+const codeAt = async (a) => { if (!kept.has(a)) { const c = await rpc('eth_getCode', [a, 'latest']); if (!c || c === '0x') return '0x'; kept.set(a, c); } return kept.get(a); };
+const keptBy = (safe, hash, publicKey) => {
+  const of = { policy: safe.policy.address, generation: safe.generation, hash, publicKey };
+  return findKept(codeAt, of, safe.now, async ({ until, signature }) => { const digest = yesTo(safe, hash, until), id = publicKey + digest + signature; if (!sound.has(id)) sound.set(id, await job('phoneCheck', { publicKey, signature, digest })); return sound.get(id); });
+};
+/** What an approver signs for this payment. */
+const yesTo = (safe, hash, validUntil) => C.decisionDigest(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action: 'transaction', subject: hash, validUntil });
+/** The contract is not asked when a first signature is kept, so this asks it: may this payment still be approved, and by these keys? */
+async function stillOpen(safe, hash) {
+  const [word, state] = await readMany([[C.abi, net.core, 'decision', [safe.address, hash]], [C.abi, net.core, 'state', [safe.address]]]);
+  if (word === null || state === null) throw new NetworkError('incomplete answer');
+  const d = C.readDecision(word, safe.now);
+  if (d.refusedByPhone || d.refusedByPaper) throw new Reverted('Refused');
+  if (d.approved || getAddress(state[0]) !== safe.policy.address || Number(state[1]) !== Number(safe.generation)) throw new Error('decided');
+}
+/** Which of the two approvers have signed this payment so far, each signature checked here: [{ publicKey, until, signature }]. */
+export const partsOf = async (safe, hash) => (await Promise.all(safe.policy.phones.map(async ({ publicKey }) => { const { part } = await keptBy(safe, hash, publicKey); return part && { publicKey, ...part }; }))).filter(Boolean);
+/** Keeps this device's signature on X Layer for the other approver. */
+async function keepPart(safe, hash, publicKey, until, signature, wallet, onStage) {
+  for (let i = 0; ; i++) {
+    const { free } = await keptBy(safe, hash, publicKey);
+    if (free < 0) throw new Error('no place');
+    try { return await deliver(SHELF, keepCall({ policy: safe.policy.address, generation: safe.generation, hash, publicKey }, free, until, signature), wallet, onStage); } catch (e) { if (i > 2 || !(e instanceof Reverted)) throw e; } // somebody took the place a moment ago
+  }
+}
+
+/** signer: { by: 'phone', key, phrase } or { by: 'paper', words }  @param other the signature of the other approver, when both are needed: both sign for the same last moment */
+async function prove(safe, action, subject, signer, days = 7, other = null) {
+  const validUntil = other?.until || safe.now + days * DAY, typed = C.decisionTypedData(net.core, { safe: safe.address, policy: safe.policy.address, generation: safe.generation, action, subject, validUntil }), digest = hashTypedData(typed);
   if (signer.by === 'paper') return C.makeProof(safe.policy, validUntil, 'paper', await job('paperSign', { words: signer.words, digest }));
   if (signer.key.kind === 'okx') return C.makeProof(safe.policy, validUntil, 'phones', [await askOkx(signer.key.wallet, typed)]);
-  return C.makeProof(safe.policy, validUntil, 'phones', [{ publicKey: signer.key.publicKey, signature: await signWith(safe.address, signer.key, digest, signer.phrase) }]);
+  return C.makeProof(safe.policy, validUntil, 'phones', [{ publicKey: signer.key.publicKey, signature: await signWith(safe.address, signer.key, digest, signer.phrase) }, ...(other ? [other] : [])]);
 }
 /** A signature confirmed by an owner's account can expire or be undone, so those are asked about once more just before sending. */
 const again = async (safe, item) => (item.claims?.length ? (await settleAll(safe, [item], true))[0] : item);
-/** Approves one transaction. It also runs at once when the owners have signed and it is next in line; otherwise the approval is recorded. */
+/**
+ * Approves one transaction. It also runs at once when the owners have signed and it is next in line; otherwise the approval is recorded.
+ * Where both approvers are needed, the first one's signature is only kept for the other (`half`), and the second one's completes it.
+ */
 export async function approve(safe, item, signer, wallet, onStage) {
   onStage('signing');
   // The screen may be a moment old, and unlocking takes time. Whether it is this one's turn is asked before and after: a payment that
   // is already gone must not be approved again, and one whose turn it is must be sent and not only recorded.
   const turn = async () => { const n = await nonceNow(safe); if (item.tx.nonce < n) throw new Error('gone'); return item.tx.nonce === n; };
   await turn();
-  const proof = await prove(safe, 'transaction', item.hash, signer), next = await turn();
+  let other = null;
+  if (signer.by === 'phone' && isPair(safe.policy)) {
+    const me = signer.key.publicKey, theirs = (list) => list.find((p) => p.publicKey !== me) || null, parts = await partsOf(safe, item.hash), mine = parts.find((p) => p.publicKey === me), half = (part) => ({ ran: false, half: true, part, item });
+    other = theirs(parts);
+    if (!other) {
+      if (mine) return half(mine); // it went out before, and the answer was lost
+      const until = untilFor(safe.now), signature = await signWith(safe.address, signer.key, yesTo(safe, item.hash, until), signer.phrase);
+      await turn(); await stillOpen(safe, item.hash); other = theirs(await partsOf(safe, item.hash)); // the other one may have signed meanwhile: then this one completes it
+      if (!other) return { ...(await keepPart(safe, item.hash, me, until, signature, wallet, onStage)), ...half({ publicKey: me, until, signature }) };
+      onStage('signing');
+    }
+  }
+  const proof = await prove(safe, 'transaction', item.hash, signer, 7, other), next = await turn();
   // The last owner may have signed a moment ago, on another device.
   if (next && !enough(safe, item)) item = await loadOne(safe, item.hash, item, true).catch(() => null) || item;
   if (next) item = await again(safe, item);
   const now = next && enough(safe, item);
   const data = now ? C.encode('execute', [safe.address, item.hash, proof, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))]) : C.encode('approve', [safe.address, [item.hash], proof]);
-  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now, item };
+  return { ...(await deliver(net.core, data, wallet, onStage)), ran: now, both: !!other, item };
 }
 /** Blocks approval by phone. It does not stop a payment that fits a rule approved earlier: owners can send that without any approval. */
 export async function refuse(safe, hash, signer, wallet, onStage) { onStage('signing'); return deliver(net.core, C.encode('refuse', [safe.address, hash, await prove(safe, 'refuse', hash, signer)]), wallet, onStage); }
@@ -229,25 +276,28 @@ export async function proveKeys(safe, { words, paper, key, phrase }) {
 // ------------------------------------------------------------------------------------------------------ a second approver
 /** From the device's own small key it is less: enough for the new device to answer and for its first approvals. */
 const SHARE = 40_000_000_000_000n, KEEP = 60_000_000_000_000n;
+/** Where both must approve, keeping a first signature on X Layer costs about 0.00002 OKB, so the new device gets more. */
+const shareOf = (both) => (both ? 2n * SHARE : SHARE);
 /** Who can fill the new device's purse: the connected wallet, or else this device's own small key. */
-export const whoPays = async (wallet) => { const [mine, here] = await Promise.all([wallet ? rpc('eth_getBalance', [wallet.address, 'latest']).then(BigInt) : 0n, purseBalance(rpc)]); return mine > PHONE_FEES + 10n ** 13n ? 'wallet' : here >= SHARE + KEEP ? 'here' : ''; };
-export const askSecond = async () => ({ key: newPurse().key, from: await blockNow(), paid: false });
+export const whoPays = async (wallet, both) => { const [mine, here] = await Promise.all([wallet ? rpc('eth_getBalance', [wallet.address, 'latest']).then(BigInt) : 0n, purseBalance(rpc)]); return mine > PHONE_FEES + 10n ** 13n ? 'wallet' : here >= shareOf(both) + KEEP ? 'here' : ''; };
+/** @param both must both devices approve each payment, or is either one enough? */
+export const askSecond = async (both) => ({ key: newPurse().key, from: await blockNow(), paid: false, both: !!both });
 /** Puts a little OKB on the key inside the code. The new device needs no wallet then. */
-export async function payJoin({ key }, wallet, onStage) {
+export async function payJoin({ key, both }, wallet, onStage) {
   const to = purseAddress(key);
   onStage('checking');
-  if (BigInt(await rpc('eth_getBalance', [to, 'latest'])) >= SHARE / 2n) return true;
-  const by = await whoPays(wallet);
-  if (by === 'here') { const hash = await sendTo(rpc, to, SHARE); if (hash) return settled(hash, onStage); }
+  if (BigInt(await rpc('eth_getBalance', [to, 'latest'])) >= shareOf(both) / 2n) return true;
+  const by = await whoPays(wallet, both);
+  if (by === 'here') { const hash = await sendTo(rpc, to, shareOf(both)); if (hash) return settled(hash, onStage); }
   if (!wallet) throw new Error('needs wallet');
   if (by !== 'wallet') throw new Error('wallet short');
   onStage('wallet');
   return settled(await wallet.send(to, '0x', toHex(PHONE_FEES)), onStage);
 }
 /** On the new device: its key signs for the key set with both. */
-export async function joinSafe(safe, rec, phrase) {
+export async function joinSafe(safe, rec, phrase, pair) {
   if (!canAdd(safe.policy)) throw new Error('not one key');
-  const both = withSecond(net.core, safe.policy, rec.publicKey);
+  const both = withSecond(net.core, safe.policy, rec.publicKey, pair ? 2 : 1);
   return { policy: both.address, was: safe.policy.address, data: packKey(rec.publicKey, await signWith(safe.address, rec, C.enrollDigest(net.core, both), phrase)), sent: false };
 }
 export async function postJoin({ data }, key, onStage) {
@@ -260,12 +310,12 @@ export async function postJoin({ data }, key, onStage) {
   return settled(hash, onStage);
 }
 /** What the new device answered, checked here: the key, its signature, and the key set of both. Null while there is none. */
-export async function findJoin(safe, { key, from }) {
+export async function findJoin(safe, { key, from, both: pair }) {
   for await (const x of sentBy(rpc, purseAddress(key), from)) {
     const k = readKey(x.input);
     if (!k || k.publicKey === safe.policy.phones[0].publicKey) continue;
-    const both = withSecond(net.core, safe.policy, k.publicKey);
-    if (await job('phoneCheck', { ...k, digest: C.enrollDigest(net.core, both) })) return { ...k, policy: both.address };
+    const both = withSecond(net.core, safe.policy, k.publicKey, pair ? 2 : 1);
+    if (await job('phoneCheck', { ...k, digest: C.enrollDigest(net.core, both) })) return { ...k, policy: both.address, need: both.threshold };
   }
   return null;
 }
@@ -277,11 +327,11 @@ async function publishSet(safe, set, others, { words, key, phrase }, wallet, onS
   await deliver(net.core, C.enrollCall(set, await job('paperSign', { words, digest }), proofs), wallet, onStage);
   return set.address;
 }
-export const publishBoth = (safe, found, signer, wallet, onStage) => publishSet(safe, withSecond(net.core, safe.policy, found.publicKey), { [found.publicKey]: found.signature }, signer, wallet, onStage);
+export const publishBoth = (safe, found, signer, wallet, onStage) => publishSet(safe, withSecond(net.core, safe.policy, found.publicKey, found.need), { [found.publicKey]: found.signature }, signer, wallet, onStage);
 export const publishOnly = (safe, signer, wallet, onStage) => publishSet(safe, withOnly(net.core, safe.policy, signer.key.publicKey), {}, signer, wallet, onStage);
 /** Its address when it is on X Layer already, as it is when this key was alone before. Then nothing has to be signed or sent for it. */
 export const onlyHere = async (safe, key) => { const set = withOnly(net.core, safe.policy, key.publicKey); return await loadPolicy(set.address) ? set.address : ''; };
-export { canAdd };
+export { canAdd, isPair };
 
 /** The address a new Safe will have, worked out here. It comes from the first owner and a random number, so nobody can have used it. */
 export function planSafe(owners, threshold) {

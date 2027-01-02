@@ -78,11 +78,14 @@ When you make a payment, choose under **Pay again without asking** how often it 
 
 ## Add a second approver
 
-A second phone or computer that can approve too. If one is lost, or its holder is away, the other one still works. Either of the two can approve, refuse or object alone, so choose somebody you trust with that.
+A second phone or computer with an approval key of its own. You choose what it is for:
+
+- **Either one is enough.** A spare. If one device is lost, or its holder is away, the other one still approves. Either can also refuse or object alone, so choose somebody you trust with that.
+- **Both must approve.** Two people agree on every payment. One stolen or mistaken device pays nobody. If one device is lost, only the 24 words on paper can approve.
 
 You need the device that approves now, the paper with the 24 words, and the owners for one signature.
 
-1. On the device that approves now, open the Safe, then **Safety**, and press **Add a second approver**. Then press **Show the code**, or **Send 0.0002 OKB** if the fee comes from your wallet.
+1. On the device that approves now, open the Safe, then **Safety**, and press **Add a second approver**. Choose **Either one is enough** or **Both must approve**. Then press **Show the code**, or **Send 0.0002 OKB** if the fee comes from your wallet.
 2. Scan the code with the second device, or send its holder the link. There, press **Make my key** and choose a passphrase. There are no new 24 words: the same paper covers both.
 3. Both screens show seven words. Compare all seven. If the other person is somewhere else, read them to each other on a call. If all are the same, press **All seven are the same**.
 4. Type the 24 words and your passphrase, and press **Confirm the second approver**.
@@ -90,13 +93,23 @@ You need the device that approves now, the paper with the 24 words, and the owne
 
 Regular payments stop when the keys change. Approve those you still want again.
 
+### When both must approve
+
+1. The first approver slides to approve. Their screen says **You approved. Now the other approver** and shows a code.
+2. The second approver finds the payment in their list, or scans the code. It says that one approver has approved. They slide too, and the payment runs at once if the owners have signed.
+3. The receipt says **Approved by two keys**.
+
+Either of the two can refuse a payment alone. The first approval holds for at least 7 days, and the screen shows until when.
+
+To change between the two ways, press **Keep only this device as approver**, then add the other one again and choose.
+
 To go back to one, open **Safety** on the device that stays and press **Keep only this device as approver**. The owners sign. Then approve it with the paper key, which the other device cannot refuse.
 
 ## When something goes wrong
 
 | What happened | What to do |
 |---|---|
-| One of two approvers is lost | Press **Keep only this device as approver** under **Safety** on the other one, then add a new one |
+| One of two approvers is lost | Press **Keep only this device as approver** under **Safety** on the other one, and approve that with the 24 words. Then add a new one |
 | The only device is lost, or its passphrase is forgotten | Approve with the 24 words, and make new keys under **Safety** |
 | The paper is lost | Make new keys under **Safety** while you still have the device |
 | Both are lost | The owners announce an exit under **Safety**. It takes 7 to 30 days |

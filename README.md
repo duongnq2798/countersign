@@ -96,7 +96,8 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Plain words** | Each payment is decoded on your device. What cannot be fully explained cannot be approved | You see what a payment does, even if Safe's service or a link says something else |
 | **More than payments** | Signed messages need both kinds of key. On Safe 1.5.0 modules are blocked too | These are two other ways to move money out of a Safe |
 | **A key that is born on the phone** | Scan a code while creating the Safe. The phone makes its own key and keeps it. Seven words on both screens prove it is the right one | The computer with the owner's wallet never sees the approval key |
-| **A second approver** | Another phone or computer gets a key of its own by scanning a code. The paper key and the owners confirm it once, and then either device can approve. It can be removed again | A lost phone or a holiday does not stop the payments |
+| **A second approver** | Another phone or computer gets a key of its own by scanning a code. The paper key and the owners confirm it once. You choose: either device is enough, or both must approve | A lost phone or a holiday does not stop the payments. Or one person alone can never pay |
+| **Both must approve** | The first approver's ML-DSA-65 signature is kept on X Layer, at an address worked out from the payment itself. The second device finds it there, checks it and adds its own. The contract checks both in one call | One stolen device pays nobody, and no server of ours stands between the two. It costs about 0.00002 OKB more |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
 | **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
 | **Both screens say Paid** | The approver slides on the phone, and the order on the owner's screen gets its stamp by itself. In our tests the two were under a second apart | Nobody has to ask whether it went through |
@@ -104,13 +105,13 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Is this the right address?** | The order says whether this Safe has paid that address before. If it only looks like one you paid, both are shown in full with the difference marked | Look-alike addresses are a common way to steal a payment |
 | **A history you can check** | How each payment was allowed, read from its receipt | No need to trust our records |
 
-The contract also supports up to 8 approval keys with a threshold. The app handles one or two of them, and either one is enough.
+The contract supports up to 8 approval keys and any number that must agree. The app handles one or two of them.
 
 ## Who it is for, and how it earns
 
 **Teams that hold money together:** token projects and their treasuries, funds, and companies that pay people and suppliers from a Safe.
 
-**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, payments that need two approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans). Nobody has paid yet.
+**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, more than two approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans). Nobody has paid yet.
 
 **Do teams pay for this kind of thing?** Yes: [Safe Pro](https://safe.global/pricing) starts at 189 euros a month for two Safes.
 
@@ -261,9 +262,9 @@ The [security model](docs/SECURITY.md) says what each kind of thief can and cann
 
 | | |
 |---|---|
-| **Live** | Contracts, the app from the first owner to the last payment, a second approver, the demo on mainnet, regular payments, history |
+| **Live** | Contracts, the app from the first owner to the last payment, a second approver, payments that need both, the demo on mainnet, regular payments, history |
 | **Written, not switched on** | Telegram alerts for waiting payments and announced exits |
-| **Next** | An independent audit, before we suggest it for large amounts. Then payments that need two approvers together |
+| **Next** | An independent audit, before we suggest it for large amounts. Then more than two approvers |
 
 ## Contributing
 

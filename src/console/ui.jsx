@@ -84,12 +84,12 @@ export const Address = ({ t, value, note }) => <div className="hand"><Qr value={
 
 /** This device's own small balance for X Layer's fee. */
 const FEE_LOW = 30000000000000n;
-export function Fees({ t }) {
+export function Fees({ t, pair }) {
   const [have, setHave] = useState(null), me = useMemo(() => { try { return purse().address; } catch { return null; } }, []);
   useEffect(() => { let on = true; const look = () => !document.hidden && feesHere().then((b) => on && setHave(b)).catch(() => {}), i = setInterval(look, 5000); look(); return () => { on = false; clearInterval(i); }; }, []);
   if (!me) return null;
   return <div className="hand fees"><Qr value={me} label={t.qrAddress} /><div>
-    <p>{have === null ? t.fees.look : have < FEE_LOW ? t.fees.low : t.fees.ready}</p><code>{me}</code>{have !== null && <p>{t.fees.have(Number(formatUnits(have, 18)).toFixed(6))}</p>}<p className="fine">{t.fees.d}</p>
+    <p>{have === null ? t.fees.look : have < FEE_LOW ? t.fees.low(pair) : t.fees.ready}</p><code>{me}</code>{have !== null && <p>{t.fees.have(Number(formatUnits(have, 18)).toFixed(6))}</p>}<p className="fine">{t.fees.d}</p>
     <div className="acts"><CopyBtn second t={t} value={me} label={t.fees.copy} /></div></div></div>;
 }
 /** Leaving some screens would lose something. While `why` is set, turning to another page asks first. */

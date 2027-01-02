@@ -86,14 +86,24 @@ On Safe 1.5.0 there is a second way. The Safe can ask an owner's account whether
 
 ## A second approver
 
-The app can add one more device whose key may approve. The new key set has two ML-DSA-65 keys, the same paper key and a threshold of one, so either device is enough, also to refuse a payment or to object to an exit.
+The app can add one more device whose key may approve. The new key set has two ML-DSA-65 keys, the same paper key, and a threshold that is chosen then: one, so that either device is enough, or two, so that both must approve. In both cases one device is enough to refuse a payment or to object to an exit.
 
 - **The key is made on the new device** and never leaves it. The device hands over its public key and a signature in the data of one ordinary transaction on X Layer. No server of ours carries it.
 - **The code it scans holds no secret of the Safe**, only the Safe's address and a small key with a little OKB for fees. Someone who photographs the code can spend that OKB and can offer a key of their own. The seven check words then differ on the two screens, so compare all seven.
 - **Nobody can add a device quietly.** The paper key and the current approver's key must both sign the new key set. Then the owners sign the change, and it needs an approval like any payment. What the owners sign says how many approvers there will be.
-- **Each device is a full approver.** It is a spare, not one more lock. With two, a thief who has the owners' keys needs only one of them. Keep both away from the owners' wallets. Leaving a bad payment alone does not stop it, because the other approver can still approve it: refuse it.
+- **Where either is enough, each device is a full approver.** It is a spare, not one more lock. With two, a thief who has the owners' keys needs only one of them. Keep both away from the owners' wallets. Leaving a bad payment alone does not stop it, because the other approver can still approve it: refuse it.
 - **Either can approve a key change that removes the other.** One of them can also refuse its own removal, but a phone cannot refuse what the paper key approves. So approve a removal with the paper key.
 - **The typed paper words must match the paper key that X Layer shows** before this device's key signs anything. A server that lies about the current keys gets no signature this way.
+
+### When both must approve
+
+The contract takes both signatures in one call and checks each with X Layer's precompile. So the first signature has to reach the second device. It is kept on X Layer as the code of a small contract, put there by [CreateX](https://github.com/pcaversaccio/createx), a public factory with the same code on every chain. The address is worked out from the key set, the payment's hash and the key, so the second device looks in the right place by itself.
+
+- **Nothing kept there is secret.** It is one signature over one payment, until a fixed moment. It counts only together with the other key's.
+- **What is found there is checked before it counts.** Anyone can put something at such an address. A signature that is not by the other approver, for this payment and these keys, is passed over, and there are 8 places for each key and payment. Somebody who fills all 8 can keep the two devices from meeting for that payment. The paper key still approves it, or the owners cancel it and make a new one.
+- **The second signature is over the same payment and the same last moment.** The app shows the payment in full on both devices, and each works its hash out again.
+- **One stolen device approves nothing alone,** even together with the owners' keys. What both approved earlier, such as a regular payment, still runs without them. The paper key approves alone, so keep it away from both devices.
+- **With one device lost, only the paper key approves.** That is the price of needing both.
 - Changing keys ends regular payments and all approvals that were given and not yet used.
 
 ## Known limits
@@ -124,6 +134,7 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
 | `test/create.mjs` | A Safe opened and protected in one transaction: the promised address, the owners and threshold that were shown, thefts right after, wrong owner lists, and a stranger who opens the empty Safe first |
 | `test/core.mjs` | What a screen shows for a transaction, tokens that borrow a name, hashes, the paper key |
+| `test/pair.mjs` | Two approvers together: where a first signature is kept and what counts there, and that the live contract accepts both signatures and refuses one, one given twice, and accepts one for a refusal |
 | `test/second.mjs` | A second approver: the key sets, what the new device hands over, a stranger's key in its place, and finding it on X Layer when a server lags behind |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `test/ui/journey.js` | The real screens, on a private copy of X Layer |
