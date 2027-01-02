@@ -11,6 +11,7 @@ A second lock for a team's shared wallet on X Layer, OKX's blockchain.<br>It use
   <a href="https://countersignpq.com"><b>Rob a Safe in your browser</b></a> &nbsp;·&nbsp;
   <a href="https://countersignpq.com/live"><b>Rob a real one on mainnet</b></a> &nbsp;·&nbsp;
   <a href="https://countersignpq.com/app"><b>Open the app</b></a> &nbsp;·&nbsp;
+  <a href="https://youtu.be/yNEeNRB8yxY"><b>Watch the video</b></a> (94 s) &nbsp;·&nbsp;
   <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp;
   <a href="docs/SECURITY.md">Security model</a>
 </p>
@@ -68,6 +69,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 
 | | What happens | You need |
 |---|---|---|
+| [**Watch the video**](https://youtu.be/yNEeNRB8yxY) | 94 seconds, with English captions. The first theft in it is a simulation and the second is on mainnet. The app screens run on a private copy of X Layer | Nothing |
 | [**Rob a Safe on mainnet**](https://countersignpq.com/live) | You get a new Safe with money in it and both of its owner keys. Try to take the money. Then approve a payment. Half a minute, every step a real transaction, and we pay the fees. Your own phone can be the lock: scan a code, and the phone makes the approval key | Nothing |
 | [**Rob any Safe in a simulation**](https://countersignpq.com/#check) | Paste the address of a Safe on X Layer. It is robbed with its own owners, contracts and balance, today and with Countersign on. Nothing is sent. Its page has a link to send to the other owners | Nothing |
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00003 OKB |
