@@ -21,9 +21,11 @@ The first five steps are from [`0x0fd93e1e27B2599207726e59456E13b76645c4da`](htt
 |---|---|
 | Two stolen owner keys try to pay: [refused](https://www.oklink.com/x-layer/tx/0xb264f2212e6e5d8a1ce5e80bf8a6e155fbfe0fd88df41c59de020bbd33a239a9) | 0.00000163 |
 | [Approved with ML-DSA-65 and paid](https://www.oklink.com/x-layer/tx/0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630), one transaction | 0.00000335 |
-| [Approved with the paper key and paid](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2), one transaction | 0.00000697 |
-| [A weekly budget approved](https://www.oklink.com/x-layer/tx/0xc9c4333cf59e0e339f77530048a58ed2ecdb5b2034adea58f0548b326c517c8c) | 0.00000376 |
+| [Approved with the paper key and paid](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2), one transaction | 0.00000698 |
+| [A weekly budget approved](https://www.oklink.com/x-layer/tx/0xc9c4333cf59e0e339f77530048a58ed2ecdb5b2034adea58f0548b326c517c8c) | 0.00000377 |
 | [Paid inside that budget](https://www.oklink.com/x-layer/tx/0xdcd7c355ccdc835604698a0f1c73ee364f987b4e15d4fd79cb1b73d82d40d6d8), nobody asked again | 0.00000190 |
+| [A real phone makes its key and publishes the public half](https://www.oklink.com/x-layer/tx/0x82680f0c11b979d7c4f06687b7d646696909e2ba2a9046ccdde6c738549de0a7) | 0.00001810 |
+| [25 seconds later the owner's wallet creates the Safe with that key](https://www.oklink.com/x-layer/tx/0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53) | 0.00000814 |
 | [A new Safe, protected from its first block](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad): created, two owners, approval keys and Countersign, one transaction | 0.00002284 |
 
 The first of these Safes began with [version 1](../deployments/196.json) and [moved to version 2](https://www.oklink.com/x-layer/tx/0x0ed3ad48d6ba7338c522fb3ac4fc4fb014a62a51aefa24da8683c281975b315a) with one approved transaction.
@@ -56,4 +58,4 @@ Our own run on 2 January 2027. A computer showed the code. An iPhone scanned it 
 |---|---|---|---|
 | [`0xae86507F54d817DDf59B610cd2A71FC6D1CD458E`](https://www.oklink.com/x-layer/address/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E) | [1 January 2027, 16:59 UTC](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520), in one transaction | [0.001 OKB, 1 January 2027, 17:15 UTC](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from the owner's wallet | 1: [0.0005 OKB, 17:41 UTC, with ML-DSA-65](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306), back to the owner's own wallet |
 
-It belongs to a person we invited. None of our accounts owns it, made it or paid its fee. X Layer cannot prove who a person is, so that part is our word.
+It has one owner, a person we invited. None of our accounts owns it, made it or paid its fee. X Layer cannot prove who a person is, so that part is our word.

@@ -240,8 +240,6 @@ export async function loadOne(safe, hash, own, fresh = false, was = null) {
   return r && (await settleAll(safe, [r]))[0];
 }
 export async function safesOf(owner) { const r = await svcFetch(`${SERVICE}/v1/owners/${getAddress(owner)}/safes/`); if (!r.ok) throw new NetworkError(`HTTP ${r.status}`); return (await r.json()).safes.map((x) => getAddress(x)); }
-/** Executed transactions, newest first: the app finds standing rules in them and reads each from the chain. */
-export const ruleHistory = async (safe) => (await executed(safe)).results;
 /** The newest 100, and whether there are older ones. `behind`: X Layer already ran one that Safe's service does not list yet. */
 const lags = new Map();
 export async function executed(safe) {

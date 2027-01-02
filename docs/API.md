@@ -92,6 +92,7 @@ Two exceptions. An OKX account signs its own wrapper of the digest (`okxTypedDat
 | [`decode.js`](../core/decode.js) | What a transaction really does, in terms a screen can show |
 | [`receipt.js`](../core/receipt.js) | What a receipt proves: a real Safe, the call that was sent, and the token's own record that the money moved |
 | [`create.js`](../core/create.js) | A new Safe that is protected from its first block |
+| [`second.js`](../core/second.js) | A second approver: the key sets with and without it, and how its public key travels over X Layer |
 | [`pqc.js`](../core/pqc.js), [`paper.js`](../core/paper.js) | The two post-quantum keys, through X Layer's SDK |
 | [`okx.js`](../core/okx.js) | OKX post-quantum accounts as approvers, and as owners of a Safe 1.5.0 |
 

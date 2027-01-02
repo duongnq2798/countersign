@@ -39,7 +39,7 @@ export const totals = (actions) => sums(actions).map((x) => money(x.n, x.t));
 const drawn = new Map();
 export const linesOf = (safe) => { const key = safe?.on && safe.policy?.phones[0].publicKey; if (!key) return null; if (!drawn.has(key)) drawn.set(key, numbers(key)); return drawn.get(key); };
 
-export const say = (t, e) => t.err[e?.reason] || t.err[e?.message] || (e instanceof ServiceDown ? t.err.service : e instanceof NetworkError ? t.net : e?.code === 4001 || e?.name === 'NotAllowedError' ? t.err.user : /insufficient funds/i.test(e?.message || '') ? t.err['needs wallet'] : /24 words|checksum|wordlist|mnemonic/i.test(e?.message || '') ? t.err.words : t.err.other);
+export const say = (t, e) => t.err[e?.reason] || t.err[e?.message] || (e instanceof ServiceDown ? t.err.service : e instanceof NetworkError ? t.net : e?.code === -32002 ? t.err.pending : e?.code === 4100 ? t.err.unseen : e?.code === 4001 || e?.name === 'NotAllowedError' ? t.err.user : /insufficient funds/i.test(e?.message || '') ? t.err['needs wallet'] : /24 words|checksum|wordlist|mnemonic/i.test(e?.message || '') ? t.err.words : t.err.other);
 /** One action at a time, with its progress and its failure in plain words. */
 export function useTask(t) {
   const [s, set] = useState({ stage: '', error: '' }), alive = useRef(true);
@@ -72,7 +72,7 @@ export function useBeat(job, pace, on = true, later = false) {
 export const Said = ({ children }) => <p className="said" role="status" aria-live="polite">{children}</p>;
 export const Status = ({ t, task }) => <div className="status" aria-live="polite">{task.stage && <p className="work"><i />{t.stage[task.stage]}</p>}{task.error && <p className="oops" role="alert">{task.error}</p>}{task.fee && <Fees t={t} />}</div>;
 export const Btn = ({ quiet, second, busy, ...p }) => <button type="button" className={quiet ? 'quiet' : second ? 'go second' : 'go'} disabled={busy} {...p} />;
-export function CopyBtn({ t, value, label, ...p }) { const [ok, setOk] = useState(false); return <Btn {...p} onClick={async () => { await navigator.clipboard.writeText(value).catch(() => {}); setOk(true); setTimeout(() => setOk(false), 2000); }}>{ok ? t.copied : label}</Btn>; }
+export function CopyBtn({ t, value, label, ...p }) { const [ok, setOk] = useState(false), [by, setBy] = useState(false); return <><Btn {...p} onClick={async () => { try { await navigator.clipboard.writeText(value); setBy(false); setOk(true); setTimeout(() => setOk(false), 2000); } catch { setBy(true); } }}>{ok ? t.copied : label}</Btn>{by && <label className="byhand">{t.copyBy}<input readOnly value={value} autoFocus onFocus={(e) => e.target.select()} /></label>}</>; }
 export const Qr = ({ value, label }) => { const svg = useMemo(() => { try { return renderSVG(value, { border: 2, ecc: 'L' }); } catch { return ''; } }, [value]); return svg ? <div className="qr" role="img" aria-label={label} dangerouslySetInnerHTML={{ __html: svg }} /> : null; };
 
 /** @param qr what the code shows, when the link itself is too long for one. '' for none  @param big the code is what this screen is for */
@@ -117,9 +117,9 @@ export function NoWallet({ t, url = location.href }) {
   return <><p>{coarse() ? t.noWalletPhone : t.noWallet}</p><div className="acts">{coarse() && <a className="go" href={okx} target="_blank" rel="noreferrer">{t.inOkx}</a>}<CopyBtn second t={t} value={url} label={t.copy} /></div></>;
 }
 /** Collects what is needed to use a key: nothing for a passkey, a passphrase, or the 24 words. */
-export function Unlock({ t, kind, busy, onOk, onCancel }) {
+export function Unlock({ t, kind, busy, onOk, onCancel, onPaper, note }) {
   const [v, setV] = useState('');
   return <form className="unlock" onSubmit={(e) => { e.preventDefault(); const x = v; setV(''); onOk(x); }}><label htmlFor="u">{kind === 'paper' ? t.unlock.paper : t.unlock.phrase}</label>
-    {kind === 'paper' ? <><p className="fine">{t.unlock.paperD}</p><textarea id="u" rows="4" value={v} onChange={(e) => setV(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck="false" autoFocus /></> : <input id="u" type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="off" autoFocus />}
-    <div className="acts"><button className="go" disabled={busy || !v.trim()}>{t.unlock.ok}</button><Btn quiet busy={busy} onClick={onCancel}>{t.cancel}</Btn></div></form>;
+    {kind === 'paper' ? <>{note && <p>{note}</p>}<p className="fine">{t.unlock.paperD}</p><textarea id="u" rows="4" value={v} onChange={(e) => setV(e.target.value)} autoComplete="off" autoCapitalize="none" spellCheck="false" autoFocus /></> : <input id="u" type="password" value={v} onChange={(e) => setV(e.target.value)} autoComplete="off" autoFocus />}
+    <div className="acts"><button className="go" disabled={busy || !v.trim()}>{t.unlock.ok}</button><Btn quiet busy={busy} onClick={onCancel}>{t.cancel}</Btn>{onPaper && <Btn quiet busy={busy} onClick={() => { setV(''); onPaper(); }}>{t.tx.paper}</Btn>}</div></form>;
 }

@@ -38,7 +38,8 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 | `npm run test:alerts` | The alert service | |
 | `npm run test:v2:mutants` | Removes one defence at a time and expects the tests to fail | Internet, long |
 | `npm run test:words` | No text in the app is written over by another | |
-| `npm test`, `npm run test:1.3.0`, `npm run test:1.5.0` | Version 1, kept for the record | Internet |
+| `npm test` | The attack suite on the live contract's source, Safe 1.4.1. The first part of `test:v2` | Internet |
+| `npm run test:v1` | Version 1, not in use, kept for the record | Internet |
 
 The contract tests are read-only calls to X Layer with the real Safe contracts and the real precompiles. They send nothing.
 
@@ -62,6 +63,7 @@ Then open `http://localhost:5173/app?dev=http://127.0.0.1:8545`. The wallet list
 
 ## Before you send a change
 
+- `npm ci` may warn about `solc` and its helper `tmp`. They only compile contracts on a developer's computer and are in nothing that visitors load.
 - A change to a contract comes with an attack test, and `npm run test:v2:mutants` must still notice every removed defence.
 - A change to what a payment means goes into `core`, not into a screen.
 - Text in the app lives in `src/console/text.js`. Words on a screen say what happens, in the order it happens.

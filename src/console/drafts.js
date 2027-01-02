@@ -17,6 +17,12 @@ export function keepDraft(d) {
   if (!draftOf(d.safe)) throw new Error('storage');
 }
 export function dropDraft(safe) { try { localStorage.setItem(AT, JSON.stringify(drafts().filter((d) => d.safe !== safe))); } catch { /* it is only offered once more */ } }
+/** A second approver in the making. On the device that approves now: the small purse in the code, and from where to look for the answer. */
+const SECOND = 'countersign/second', JOINED = 'countersign/joined';
+const store = (at) => { const all = () => { try { return JSON.parse(localStorage.getItem(at)) || {}; } catch { return {}; } }; return { of: (safe) => all()[safe] || null, keep: (safe, v) => { const { [safe]: _, ...rest } = all(); localStorage.setItem(at, JSON.stringify(v ? { ...rest, [safe]: v } : rest)); } }; };
+export const asking = store(SECOND);
+/** On the new device: the key set that its key would belong to, and what it has to send. Only public parts. */
+export const joining = store(JOINED);
 /** On the phone: the key set it made for a new Safe, and whether it is on X Layer yet. Only public parts. What a link says about it does not count. */
 const MADE = 'countersign/made';
 const allMade = () => { try { return JSON.parse(localStorage.getItem(MADE)) || {}; } catch { return {}; } };

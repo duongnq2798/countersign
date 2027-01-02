@@ -84,6 +84,18 @@ On Safe 1.5.0 there is a second way. The Safe can ask an owner's account whether
 - The phone and the computer never talk to each other. Each of them watches X Layer: the computer sees that the Safe is protected and later that it has paid, and the phone finds the refused theft among the demo wallet's transactions. A failed theft counts as refused only if the contract's reason is `PostQuantumApprovalRequired`. One that failed because the payment ran at the same moment is shown as that, and does not go into the link. To our server they are two visitors.
 - It stores nothing about visitors and logs no addresses or requests. The page itself keeps the address and two transaction hashes of the last run in the visitor's browser, to offer them again. A count for each address stays in memory for about an hour. The hosting company sees them as it does for any site.
 
+## A second approver
+
+The app can add one more device whose key may approve. The new key set has two ML-DSA-65 keys, the same paper key and a threshold of one, so either device is enough, also to refuse a payment or to object to an exit.
+
+- **The key is made on the new device** and never leaves it. The device hands over its public key and a signature in the data of one ordinary transaction on X Layer. No server of ours carries it.
+- **The code it scans holds no secret of the Safe**, only the Safe's address and a small key with a little OKB for fees. Someone who photographs the code can spend that OKB and can offer a key of their own. The seven check words then differ on the two screens, so compare all seven.
+- **Nobody can add a device quietly.** The paper key and the current approver's key must both sign the new key set. Then the owners sign the change, and it needs an approval like any payment. What the owners sign says how many approvers there will be.
+- **Each device is a full approver.** It is a spare, not one more lock. With two, a thief who has the owners' keys needs only one of them. Keep both away from the owners' wallets. Leaving a bad payment alone does not stop it, because the other approver can still approve it: refuse it.
+- **Either can approve a key change that removes the other.** One of them can also refuse its own removal, but a phone cannot refuse what the paper key approves. So approve a removal with the paper key.
+- **The typed paper words must match the paper key that X Layer shows** before this device's key signs anything. A server that lies about the current keys gets no signature this way.
+- Changing keys ends regular payments and all approvals that were given and not yet used.
+
 ## Known limits
 
 - An approver who approves a bad payment is not protected. The app refuses to approve anything it cannot fully explain.
@@ -95,7 +107,7 @@ On Safe 1.5.0 there is a second way. The Safe can ask an owner's account whether
 - If owners signed a payment and never sent it, an approver alone can complete it. Cancel payments you no longer want.
 - While owners wait for an exit, they should sign no other payment, not even one inside a budget. A hostile approver can approve it, and an approved payment cancels the exit.
 - After an objection your team did not make, send one approved transaction or change keys within 30 days.
-- The site is a Next.js app. The server renders the front page and runs the relay that pays the fees of the mainnet demo; the app itself runs in the browser only. In the app, keys never leave the device, and what stands after `#` in a payment link never reaches our server. The three pages carry a content security policy with a fresh nonce; every other file, the key workers included, carries the same policy without one (`src/csp.mjs`, `proxy.js`).
+- The site is a Next.js app. The server renders the front page and the page of a Safe (`/safe/0x…`, so it sees that address), and runs the relay that pays the fees of the mainnet demo; the app itself runs in the browser only. In the app, keys never leave the device, and what stands after `#` in a payment link never reaches our server. The four pages carry a content security policy with a fresh nonce; every other file, the key workers included, carries the same policy without one (`src/csp.mjs`, `proxy.js`).
 - A page in a browser can be changed by whoever controls the site. The code is public and the build talks only to X Layer, Safe's service and, on the mainnet demo page, our own fee-paying server.
 
 ## Tests
@@ -112,6 +124,7 @@ Every check runs the real Safe contracts and the real precompiles, in read-only 
 | `test/v2/gasless.mjs` | The zero-fee route cannot be misused |
 | `test/create.mjs` | A Safe opened and protected in one transaction: the promised address, the owners and threshold that were shown, thefts right after, wrong owner lists, and a stranger who opens the empty Safe first |
 | `test/core.mjs` | What a screen shows for a transaction, tokens that borrow a name, hashes, the paper key |
+| `test/second.mjs` | A second approver: the key sets, what the new device hands over, a stranger's key in its place, and finding it on X Layer when a server lags behind |
 | `test/alerts.mjs` | The alert service: no missed or repeated alerts, and strangers cannot stop or drown them |
 | `test/ui/journey.js` | The real screens, on a private copy of X Layer |
 | `test/live.mjs` | The mainnet demo: a whole visit, a visit where a phone makes the approval key, a second phone with the same code, everything its server refuses to pay for, and its limits |

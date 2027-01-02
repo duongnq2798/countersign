@@ -90,16 +90,16 @@ export const text = glue({
     items: [
       ['Your Safe stays yours', 'Same address, same owners, same money. Owners sign the way they do now. Approve a payroll or a supplier budget once, and they pay it on time without asking again.'],
       ['The phone signs the exact payment', 'It uses ML-DSA-65, a NIST standard designed to resist quantum computers. X Layer checks that signature before any money moves. The lines on the order are drawn from this key, so every key has its own.'],
-      ['A lost phone is not the end', 'A paper key can approve. If every approval key is lost, the owners can still leave or set new keys after a public wait of 7 to 30 days. While you hold a key, every payment you approve cancels a waiting exit and starts the 30 days again.'],
+      ['A lost phone is not the end', 'A second approver can step in, and so can a paper key. If every approval key is lost, the owners can still leave or set new keys after a public wait of 7 to 30 days. While you hold a key, every payment you approve cancels a waiting exit and starts the 30 days again.'],
     ],
   },
   plans: {
     h: 'Protection costs 0\u00a0USDT.\nTeams pay for the work around it.', d: 'One Safe costs only X Layer’s network fee. If a team ever stops paying for a plan, its Safe stays protected and it can still leave.',
     now: 'Works today', soon: 'Coming next',
     items: [
-      ['One Safe', '0 USDT', '', 'For any team that holds money together.', ['A new Safe, or the one you have', 'Phone key and paper key', 'Payrolls and supplier budgets', 'Payment history', 'X Layer’s fee, about 0.000004 OKB per phone approval'], true],
-      ['Team', '49 USDT', 'a month, planned', 'For a team that pays people from a Safe.', ['Alerts when a payment waits or someone announces an exit', 'Several approvers in the app', 'Payroll history to download']],
-      ['Treasury', 'Talk to us', '', 'For funds and companies with many Safes.', ['All Safes on one screen', 'Help with setup and recovery drills', 'Terms agreed with each team']],
+      ['One Safe', '0 USDT', '', 'For any team that holds money together.', ['A new Safe, or the one you have', 'One or two approvers, and a paper key', 'Payrolls and supplier budgets', 'Payment history', 'X Layer’s fee, about 0.000004 OKB per phone approval'], true],
+      ['Team', '49 USDT', 'a month, planned', 'For a team that pays people from a Safe.', ['Alerts when a payment waits or someone announces an exit', 'Payments that need two approvers', 'Payroll history to download']],
+      ['Treasury', 'Talk to us', '', 'For funds and companies with many Safes.', ['All Safes of a company on one screen, for every owner', 'Help with setup and recovery drills', 'Terms agreed with each team']],
     ],
   },
   foot: 'Built for the X Layer post-quantum hackathon.',

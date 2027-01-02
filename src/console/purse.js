@@ -1,7 +1,7 @@
 // The fee purse: an ordinary key made on this device that holds a little OKB, so a phone can approve without a wallet app.
 // It pays X Layer's fee and has no say over any Safe: whatever it sends must be proven by the approval inside. It is kept
 // unencrypted on purpose, because nobody should have to unlock dust; whoever steals it gets that dust and nothing else.
-import { isHex, keccak256 } from 'viem';
+import { isHex, keccak256, toHex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 
 const SLOT = 'countersign/2/fees', NEXT = `${SLOT}/next`, isKey = (k) => isHex(k) && k.length === 66, pause = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -25,14 +25,18 @@ export async function sendFromPurse(rpc, to, data) {
   for (const me of [purse(), ...waiting().map((k) => privateKeyToAccount(k))]) { const sent = await payFrom(me, rpc, to, data); if (sent) return sent; }
   return null;
 }
-async function payFrom(me, rpc, to, data) {
+/** One transaction from such a key to itself. What counts is the data in it, which the other device reads. Null when the key does not hold enough. */
+export const postFrom = (key, rpc, data) => { const me = privateKeyToAccount(key); return payFrom(me, rpc, me.address, data); };
+/** Hands a part of this device's own small balance on, to the key in a code for another device. */
+export const sendTo = (rpc, to, value) => payFrom(purse(), rpc, to, '0x', value);
+async function payFrom(me, rpc, to, data, value = 0n) {
   const have = BigInt(await rpc('eth_getBalance', [me.address, 'latest']));
   if (!have) return null;
-  const [est, now] = await Promise.all([rpc('eth_estimateGas', [{ from: me.address, to, data }]), rpc('eth_gasPrice')]), gas = (BigInt(est) * 5n) / 4n, gasPrice = (BigInt(now) * 5n) / 4n;
-  if (have < gas * gasPrice) return null;
+  const [est, now] = await Promise.all([rpc('eth_estimateGas', [{ from: me.address, to, data, ...(value && { value: toHex(value) }) }]), rpc('eth_gasPrice')]), gas = (BigInt(est) * 5n) / 4n, gasPrice = (BigInt(now) * 5n) / 4n;
+  if (have < gas * gasPrice + value) return null;
   for (let i = 0; ; i++) {
     const nonce = Number(BigInt(await rpc('eth_getTransactionCount', [me.address, 'pending'])));
-    const raw = await me.signTransaction({ chainId: 196, type: 'legacy', nonce, to, data, gas, gasPrice, value: 0n }), hash = keccak256(raw);
+    const raw = await me.signTransaction({ chainId: 196, type: 'legacy', nonce, to, data, gas, gasPrice, value }), hash = keccak256(raw);
     try { return (await rpc('eth_sendRawTransaction', [raw])) || hash; } catch (e) {
       // A repeated request after a lost answer: it may be in already. Never sign a second one before knowing.
       if (/already known/i.test(e.message) || (await rpc('eth_getTransactionByHash', [hash]).catch(() => null))) return hash;

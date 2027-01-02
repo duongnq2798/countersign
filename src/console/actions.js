@@ -10,7 +10,8 @@ import { approvedSignature, contractClaims, ownerSignatures, packSignatures, pla
 import { checkRecord } from '../../core/safe-service.js';
 import { Reverted, approveOnChain, balanceIn, book, confirmTx, confirmed, deliver, didRun, executed, freeNumber, blockNow, learnFrom, loadOne, loadPending, loadPolicy, loadSafe, mayAdmin, net, nonceNow, okxCode, preflight, propose, ranAt, readMany, rpc, settleAll, settled, tokenAt } from './net.js';
 import { remember } from './unlisted.js';
-import { newPurse, purseAddress } from './purse.js';
+import { canAdd, packKey, readKey, sentBy, withOnly, withSecond } from '../../core/second.js';
+import { postFrom, purseAddress, purseBalance, newPurse, sendTo } from './purse.js';
 import { job, keyFor, signWith } from './vault.js';
 
 export { balanceIn, freeNumber, readPayments };
@@ -55,7 +56,7 @@ export async function forMe(safe, items) {
   for (const [k, i] of items.entries()) {
     const d = words[k] === null ? null : C.readDecision(words[k], safe.now);
     if (!d || d.approved || d.refusedByPhone || d.refusedByPaper || !usable(explain(safe, i.tx))) continue;
-    if (await canRunNow(safe, i)) continue; // inside a rule that was approved earlier
+    if (await canRunNow(safe, i) || await fitsLater(safe, i)) continue; // inside a rule that was approved earlier
     out.push(i.hash);
   }
   return out;
@@ -109,6 +110,20 @@ export async function veto(safe, signer, wallet, onStage) { onStage('signing'); 
 export async function run(safe, item, wallet, onStage) { onStage('checking'); item = await again(safe, item); if (!enough(safe, item)) throw new Error('signature gone'); return deliver(safe.address, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold)), wallet, onStage); }
 /** true, false when X Layer would refuse it now, null when that is not known. */
 export const canRunNow = async (safe, item) => (enough(safe, item) && isNext(safe, item) ? preflight(safe.address, C.execCall(item.tx, packSignatures(item.signatures, safe.threshold))).then(() => true, (e) => (e instanceof Reverted ? false : null)) : null);
+/** A regular payment for this payee and currency, or this exact order: [amount, run, used, last day, period], null when there is none. */
+const ruleOf = async (safe, id) => { const [r] = await readMany([[C.abi, net.core, 'rules', [id]]]); return r && r[0] > 0n && Number(r[3]) >= Math.floor(safe.now / 86400) ? r : null; };
+export const payeeRule = (safe, token, to) => ruleOf(safe, C.ruleId.payee(safe.address, safe.generation, token || zeroAddress, to));
+/**
+ * Another number has to run before this one, so X Layer cannot be asked yet. Does it fit a regular payment as things stand? An approval
+ * given now would pay it outside that budget, and the payee could get the money twice.
+ */
+export async function fitsLater(safe, item) {
+  if (isNext(safe, item) || safe.exit.rulesFrozen) return false;
+  const { actions, blocked } = explain(safe, item.tx), [a] = actions, one = !blocked && actions.length === 1 && a.kind === 'send';
+  const ids = [C.ruleId.order(safe.address, safe.generation, item.tx), ...(one ? [C.ruleId.payee(safe.address, safe.generation, a.token.address || zeroAddress, a.to)] : [])];
+  const [order, left] = await readMany(ids.map((id) => [C.abi, net.core, 'remaining', [id]]));
+  return !blocked && ((order || 0n) > 0n || (one && (left || 0n) >= a.amount));
+}
 /** Does the Safe hold less than this pays out? Money coming in within the same transaction is not guessed at. */
 export function poor(safe, { actions }) {
   if (actions.some((a) => a.kind === 'pull')) return false;
@@ -210,6 +225,63 @@ export async function proveKeys(safe, { words, paper, key, phrase }) {
   const policy = C.makePolicy(net.core, { safe, threshold: 1, phones: [{ publicKey: key.publicKey }], paper }), digest = C.enrollDigest(net.core, policy);
   return { policy: policy.address, enroll: C.enrollCall(policy, await job('paperSign', { words, digest }), { [policy.phones[0].publicKey]: await signWith(safe, key, digest, phrase) }) };
 }
+
+// ------------------------------------------------------------------------------------------------------ a second approver
+/** From the device's own small key it is less: enough for the new device to answer and for its first approvals. */
+const SHARE = 40_000_000_000_000n, KEEP = 60_000_000_000_000n;
+/** Who can fill the new device's purse: the connected wallet, or else this device's own small key. */
+export const whoPays = async (wallet) => { const [mine, here] = await Promise.all([wallet ? rpc('eth_getBalance', [wallet.address, 'latest']).then(BigInt) : 0n, purseBalance(rpc)]); return mine > PHONE_FEES + 10n ** 13n ? 'wallet' : here >= SHARE + KEEP ? 'here' : ''; };
+export const askSecond = async () => ({ key: newPurse().key, from: await blockNow(), paid: false });
+/** Puts a little OKB on the key inside the code. The new device needs no wallet then. */
+export async function payJoin({ key }, wallet, onStage) {
+  const to = purseAddress(key);
+  onStage('checking');
+  if (BigInt(await rpc('eth_getBalance', [to, 'latest'])) >= SHARE / 2n) return true;
+  const by = await whoPays(wallet);
+  if (by === 'here') { const hash = await sendTo(rpc, to, SHARE); if (hash) return settled(hash, onStage); }
+  if (!wallet) throw new Error('needs wallet');
+  if (by !== 'wallet') throw new Error('wallet short');
+  onStage('wallet');
+  return settled(await wallet.send(to, '0x', toHex(PHONE_FEES)), onStage);
+}
+/** On the new device: its key signs for the key set with both. */
+export async function joinSafe(safe, rec, phrase) {
+  if (!canAdd(safe.policy)) throw new Error('not one key');
+  const both = withSecond(net.core, safe.policy, rec.publicKey);
+  return { policy: both.address, was: safe.policy.address, data: packKey(rec.publicKey, await signWith(safe.address, rec, C.enrollDigest(net.core, both), phrase)), sent: false };
+}
+export async function postJoin({ data }, key, onStage) {
+  onStage('checking');
+  const to = purseAddress(key);
+  for await (const x of sentBy(rpc, to, (await blockNow()) - 90_000)) if (x.input?.toLowerCase() === data.toLowerCase()) return true; // it went out before, and the answer was lost
+  onStage('sending');
+  const hash = await postFrom(key, rpc, data);
+  if (!hash) throw new Error('code empty');
+  return settled(hash, onStage);
+}
+/** What the new device answered, checked here: the key, its signature, and the key set of both. Null while there is none. */
+export async function findJoin(safe, { key, from }) {
+  for await (const x of sentBy(rpc, purseAddress(key), from)) {
+    const k = readKey(x.input);
+    if (!k || k.publicKey === safe.policy.phones[0].publicKey) continue;
+    const both = withSecond(net.core, safe.policy, k.publicKey);
+    if (await job('phoneCheck', { ...k, digest: C.enrollDigest(net.core, both) })) return { ...k, policy: both.address };
+  }
+  return null;
+}
+/** The paper key and this device's key sign for the new key set, and it goes to X Layer. It counts only when the owners have signed the change. */
+async function publishSet(safe, set, others, { words, key, phrase }, wallet, onStage) {
+  onStage('signing');
+  if ((await job('paperPublic', { words })).toLowerCase() !== safe.policy.paper.toLowerCase()) throw new Error('other paper');
+  const digest = C.enrollDigest(net.core, set), proofs = { ...others, [key.publicKey]: await signWith(safe.address, key, digest, phrase) };
+  await deliver(net.core, C.enrollCall(set, await job('paperSign', { words, digest }), proofs), wallet, onStage);
+  return set.address;
+}
+export const publishBoth = (safe, found, signer, wallet, onStage) => publishSet(safe, withSecond(net.core, safe.policy, found.publicKey), { [found.publicKey]: found.signature }, signer, wallet, onStage);
+export const publishOnly = (safe, signer, wallet, onStage) => publishSet(safe, withOnly(net.core, safe.policy, signer.key.publicKey), {}, signer, wallet, onStage);
+/** Its address when it is on X Layer already, as it is when this key was alone before. Then nothing has to be signed or sent for it. */
+export const onlyHere = async (safe, key) => { const set = withOnly(net.core, safe.policy, key.publicKey); return await loadPolicy(set.address) ? set.address : ''; };
+export { canAdd };
 
 /** The address a new Safe will have, worked out here. It comes from the first owner and a random number, so nobody can have used it. */
 export function planSafe(owners, threshold) {

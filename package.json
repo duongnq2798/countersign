@@ -7,16 +7,15 @@
     "dev": "next dev -H localhost -p 5173",
     "build": "next build",
     "verify": "node scripts/verify.mjs",
-    "test": "node test/attacks.mjs 1.4.1",
-    "test:1.3.0": "node test/attacks.mjs 1.3.0",
-    "test:1.5.0": "node test/attacks.mjs 1.5.0",
+    "test": "node test/v2/attacks.mjs 1.4.1",
+    "test:v1": "node test/attacks.mjs 1.4.1",
     "test:core": "node test/core.mjs",
     "test:create": "node test/create.mjs",
     "test:words": "node test/words.mjs",
     "test:service": "node test/service.mjs",
     "ledger": "node scripts/ledger.mjs",
     "diagrams": "node scripts/diagrams.mjs",
-    "test:app": "node test/app-engine.mjs && node test/safe-page.mjs && node test/purse.mjs && node test/phone-keys.mjs && node test/orders.mjs",
+    "test:app": "node test/app-engine.mjs && node test/safe-page.mjs && node test/purse.mjs && node test/phone-keys.mjs && node test/second.mjs && node test/orders.mjs",
     "test:v2": "node test/v2/attacks.mjs 1.4.1 && node test/v2/rules.mjs 1.4.1 && node test/v2/timing.mjs 1.4.1 && node test/v2/core-match.mjs 1.4.1 && node test/v2/gasless.mjs && node test/upgraded-owner.mjs",
     "test:v2:mutants": "node test/v2/mutants.mjs",
     "test:live": "node test/live.mjs",
@@ -36,7 +35,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "uqr": "0.1.3",
-    "viem": "2.58.18"
+    "viem": "2.58.19"
   },
   "devDependencies": {
     "solc": "0.8.28"

@@ -94,6 +94,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Plain words** | Each payment is decoded on your device. What cannot be fully explained cannot be approved | You see what a payment does, even if Safe's service or a link says something else |
 | **More than payments** | Signed messages need both kinds of key. On Safe 1.5.0 modules are blocked too | These are two other ways to move money out of a Safe |
 | **A key that is born on the phone** | Scan a code while creating the Safe. The phone makes its own key and keeps it. Seven words on both screens prove it is the right one | The computer with the owner's wallet never sees the approval key |
+| **A second approver** | Another phone or computer gets a key of its own by scanning a code. The paper key and the owners confirm it once, and then either device can approve. It can be removed again | A lost phone or a holiday does not stop the payments |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
 | **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
 | **Both screens say Paid** | The approver slides on the phone, and the order on the owner's screen gets its stamp by itself. In our tests the two were under a second apart | Nobody has to ask whether it went through |
@@ -101,17 +102,19 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **Is this the right address?** | The order says whether this Safe has paid that address before. If it only looks like one you paid, both are shown in full with the difference marked | Look-alike addresses are a common way to steal a payment |
 | **A history you can check** | How each payment was allowed, read from its receipt | No need to trust our records |
 
-The contract also supports up to 8 approval keys with a threshold. The app sets up one.
+The contract also supports up to 8 approval keys with a threshold. The app handles one or two of them, and either one is enough.
 
 ## Who it is for, and how it earns
 
 **Teams that hold money together:** token projects and their treasuries, funds, and companies that pay people and suppliers from a Safe.
 
-**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, several approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans). Nobody has paid yet.
+**Price.** The protection costs 0 USDT for one Safe, because a lock that can be switched off for an unpaid bill is not a lock. Teams will pay for the work around it: 49 USDT a month is planned for alerts, payments that need two approvers and payroll history. For many Safes, terms are agreed with each team. A team that stops paying stays protected. [Plans](https://countersignpq.com/#plans). Nobody has paid yet.
 
 **Do teams pay for this kind of thing?** Yes: [Safe Pro](https://safe.global/pricing) starts at 189 euros a month for two Safes.
 
 **How many are there on X Layer?** Safe's own factories had made 2,406 Safes by 1 January 2027. 1,119 of them need two or more signatures, 148 of those moved something in the 30 days before (ours and the demo's left out), and about 41 held $1,000 or more in OKB and the chain's most traded tokens. That is a small market today, and every team in it already has the wallet we add to.
+
+**How do teams find it, and why do they come back?** They find it through something they can use before they trust us: [the checker](https://countersignpq.com/#check) says what stolen keys could take from any Safe on X Layer, and every Safe has a page to share, [like this one](https://countersignpq.com/safe/0x0fd93e1e27B2599207726e59456E13b76645c4da). Everybody who is paid can open the receipt, which shows how the payment was approved. They come back because each payment needs an approval, and because payrolls and budgets run by the week or the month. `npm run ledger` counts on how many days each Safe approved something, so this can be checked and not only claimed.
 
 **What when Safe builds its own?** Safe [plans a post-quantum co-signer](https://safe.global/pq) for its wallet in March 2027; X Layer is not on that page. Countersign works on X Layer now. A team that later prefers Safe's can take Countersign off with one approved transaction and keep its address.
 
@@ -162,7 +165,7 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 | [They **put 0.001 OKB in**](https://www.oklink.com/x-layer/tx/0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344), from their own wallet | 1 January 2027, 17:15 UTC | paid by them |
 | [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306): 0.0005 OKB, accepted by X Layer's post-quantum verifier. [Its receipt in the app](https://countersignpq.com/app#/0xae86507F54d817DDf59B610cd2A71FC6D1CD458E/tx/0x5ef6fabe558e7f6f2bec9aa446ad9bd0678c13a988bccb72b96bdef4f584825e) | 1 January 2027, 17:41 UTC | 0.00000411 |
 
-We invited this person. None of our accounts owns the Safe, made it or paid its fee. The payment went back to their own wallet: it was their first try. The fee came from the small fee key on their device. Our posts: [the Safe](https://x.com/countersign_pq/status/2139046360842485869), [the payment](https://x.com/countersign_pq/status/2139229220127822081).
+We invited this person. None of our accounts owns the Safe, made it or paid its fee. It is a Safe with one owner, and the payment went back to their own wallet: a first try. The fee came from the small fee key on their device. Our posts: [the Safe](https://x.com/countersign_pq/status/2139046360842485869), [the payment](https://x.com/countersign_pq/status/2139229220127822081).
 
 **From our own test Safes:**
 
@@ -170,7 +173,7 @@ We invited this person. None of our accounts owns the Safe, made it or paid its 
 |---|---|
 | [Two stolen owner keys try to pay: **refused**](https://www.oklink.com/x-layer/tx/0xb264f2212e6e5d8a1ce5e80bf8a6e155fbfe0fd88df41c59de020bbd33a239a9) | 0.00000163 |
 | [Approved with ML-DSA-65 and **paid**](https://www.oklink.com/x-layer/tx/0x6f771144df1694a5fdb31dcb3f7718681505513b144610e6011933e7a915b630) | 0.00000335 |
-| [Approved with the paper key and **paid**](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2) | 0.00000697 |
+| [Approved with the paper key and **paid**](https://www.oklink.com/x-layer/tx/0x1be98dbe9db72f8c5cb3bde271b2e49c872c49cec5a072d924075952d4a311a2) | 0.00000698 |
 | [A new Safe, **protected from its first block**](https://www.oklink.com/x-layer/tx/0xc71591c680d9567bb82b667aa53314cf87d0824e4af371f32d87d2047b9748ad) | 0.00002284 |
 | [A real phone makes its key and **publishes the public half**](https://www.oklink.com/x-layer/tx/0x82680f0c11b979d7c4f06687b7d646696909e2ba2a9046ccdde6c738549de0a7) | 0.00001810 |
 | [25 seconds later the owner's wallet **creates the Safe** with that key](https://www.oklink.com/x-layer/tx/0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53) | 0.00000814 |
@@ -246,9 +249,9 @@ The [security model](docs/SECURITY.md) says what each kind of thief can and cann
 
 | | |
 |---|---|
-| **Live** | Contracts, the app from the first owner to the last payment, the demo on mainnet, regular payments, history |
+| **Live** | Contracts, the app from the first owner to the last payment, a second approver, the demo on mainnet, regular payments, history |
 | **Written, not switched on** | Telegram alerts for waiting payments and announced exits |
-| **Next** | An independent audit, before we suggest it for large amounts. Then several approvers in the app |
+| **Next** | An independent audit, before we suggest it for large amounts. Then payments that need two approvers together |
 
 ## Contributing
 

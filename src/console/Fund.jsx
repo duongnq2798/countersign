@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { isAddressEqual, parseUnits } from 'viem';
 import * as A from './actions.js';
+import { short } from '../chain.js';
 import { USDT0, tokenAt } from './net.js';
 import { Address, Btn, OKB, Status, about, money, nameOf, useTask } from './ui.jsx';
 
@@ -20,5 +21,6 @@ export function Fund({ t, safe, wallet, onWallet, host, token, refresh }) {
       {vague ? <p className="oops" role="alert">{t.fund.vague}</p> : <p className="fine">{v.trim() && !good ? t.fund.bad : amount > 0n ? t.fund.exact(money(amount, cur)) : have !== null ? t.fund.have(about(have, cur)) : ' '}</p>}
       <Status t={t} task={task} />{sent && <p className="good" role="status">{t.fund.done(sent)}</p>}</form>
       : !wallet && !host && onWallet && <div className="acts"><Btn onClick={onWallet}>{t.fund.connect}</Btn></div>}
+    {wallet && !owner && !host && <p className="note">{t.fund.stranger(short(wallet.address), safe.owners.map(short))}</p>}
     <Address t={t} value={safe.address} note={owner && !host ? t.fund.or : t.fund.to(token ? nameOf(token) : t.fund.both)} /></section>;
 }

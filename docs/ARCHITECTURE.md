@@ -76,5 +76,5 @@ A release is made by hand from a commit, never from a working folder with change
 | No admin and no upgrade | Whoever could change the rule could be robbed or forced. A Safe moves to a new version with its own approval |
 | A way out that waits in public | Without it, lost keys would lock the money for ever. With no wait, it would be the thief's way in |
 | One transaction for approve and pay | Nothing is left half done, and it costs one fee |
-| Safe 1.5.0 for new Safes | Its guard also covers modules |
+| Safe 1.5.0 for new Safes | Its guard also covers modules. The mainnet demo opens a 1.4.1, which Countersign also protects |
 | Keys in the browser, work in a worker | No app to install, and a one-second signature does not freeze the page |

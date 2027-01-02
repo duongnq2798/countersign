@@ -225,7 +225,19 @@ An independent attack on this change then found the following. Each was reproduc
 
 Run on the same day, before the last site changes, which did not touch the code they test: `npm run verify` 50/50, core 110/110, mainnet demo relay 25/25, alerts 106/106, contract and core agreement 26/26, fee wallet 9/9, and the 22 steps through the app.
 
-**On X Layer mainnet:** three complete runs in a row through the public page, 12 transactions, each checked by its receipt. After the review fixes went live, one more complete run passed: [created](https://www.oklink.com/x-layer/tx/0x62cec49a648cc0b85f4cbda8fc8533c88db14dab4c3fd714bc2dd5ede9ccffd5), [refused](https://www.oklink.com/x-layer/tx/0xf07585b381a69ce4e4051249edf1a9acfecfac1df2fb47bf924717e251f469af), [refused](https://www.oklink.com/x-layer/tx/0x5a197438dbf76bc3138d3259ccbbb35df23a3073833691cb9a83d8ec8e3fdd1f), [paid](https://www.oklink.com/x-layer/tx/0xd48e0e0fa80b8f929808151ee4faa36625007c1cf90dfdc0e8b55f7ea07d3d00). The first three are linked in the [README](../README.md#live-on-x-layer-mainnet) and all four are our own test runs.
+**On X Layer mainnet:** three complete runs in a row through the public page, 12 transactions, each checked by its receipt. After the review fixes went live, one more complete run passed: [created](https://www.oklink.com/x-layer/tx/0x62cec49a648cc0b85f4cbda8fc8533c88db14dab4c3fd714bc2dd5ede9ccffd5), [refused](https://www.oklink.com/x-layer/tx/0xf07585b381a69ce4e4051249edf1a9acfecfac1df2fb47bf924717e251f469af), [refused](https://www.oklink.com/x-layer/tx/0x5a197438dbf76bc3138d3259ccbbb35df23a3073833691cb9a83d8ec8e3fdd1f), [paid](https://www.oklink.com/x-layer/tx/0xd48e0e0fa80b8f929808151ee4faa36625007c1cf90dfdc0e8b55f7ea07d3d00). The first three are linked in [Evidence](EVIDENCE.md#three-runs-of-the-public-demo) and all four are our own test runs.
+
+## 2 January 2027: a second approver, and what three reviewers found
+
+Reviewers read the design as a thief would, used the app as a new tester, came back to a Safe days later, and read everything as a judge. What they found and could show was fixed the same day:
+
+- **Second approver.** The paper words are compared with the paper key before this device signs, so a server that lies about the current keys gets no signature. A removal is approved with the paper key, which the other device cannot refuse. Either device can still refuse what the other approved, until it has run. Both screens say that leaving a payment alone does not stop it.
+- **Wallets.** The app follows the account chosen in the wallet, says when it is not an owner, explains a request that is still open, and checks that the wallet really changed to X Layer before it sends money.
+- **Regular payments.** One that waits behind another number no longer asks for an approval, which could have paid somebody twice. A new one for the same address says what it takes the place of. When Safe's service lags, the list says that something may be missing.
+- **The 24 words** are covered until somebody asks for them, as a tester proposed, and again when the page is left. They can be copied, with a warning.
+- **A forgotten passphrase** now leads to the paper words on the same screen.
+
+Every step of `test/ui/journey.js` ran on private copies of X Layer, on a computer's or a phone's screen size, and the second approver on both. The second approver has not been used on mainnet or with two real devices yet.
 
 ## Not checked
 
