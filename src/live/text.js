@@ -27,6 +27,9 @@ export const text = {
     pay: { t: 'Now be the owner', d: 'The same two keys signed a payment that gives the money back to our demo wallet. Slide on your phone to approve it. This page shows the result.' },
     /** The key may be in another tab here, or in any browser the link was opened in. */
     tabPay: { t: 'Now be the owner', d: 'The same two keys signed a payment that gives the money back to our demo wallet. Slide in the tab that holds the approval key. This page shows the result.' },
+    /** The last screen says where the signature came from. Without it, this looks the same as the run with the phone drawn on the page. */
+    paid: { t: 'Approved on your phone, and paid', d: 'Your phone made that post-quantum signature with a key this computer never had. X Layer checked it before any money moved. Open the transaction: the explorer marks it as post-quantum.' },
+    tabPaid: { t: 'Approved where the key is, and paid', d: 'The post-quantum signature was made where you opened the link, and this page never had that key. X Layer checked it before any money moved. Open the transaction: the explorer marks it as post-quantum.' },
   },
   why: { drain: 'Both owner signatures are real and X Layer still said no. The transaction is on the chain as failed, and the money is where it was.', guard: 'The owner keys cannot switch Countersign off by themselves. All they can do is announce it in public and wait.', open: 'The transaction is on the chain as failed, and the money is where it was. This page is asking X Layer why.', other: 'The transaction is on the chain as failed, and the money is where it was. This is not the answer we expected.' },
   code: 'Reason given by the contract', noCode: 'No reason yet. Open the transaction to see it.',

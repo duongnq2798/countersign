@@ -118,7 +118,7 @@ function Desk() {
   useEffect(() => { if (!door || !wish) return; setWish(''); if (door.ready) go[wish](); }, [door, wish]);
 
   const link = far ? `${location.origin}${location.pathname}${devOnly()}#p=${run.code}` : '', qr = useMemo(() => (step === 'scan' && link ? renderSVG(link, { border: 2, ecc: 'M' }) : ''), [step, link]);
-  const here = madeHere.is(run?.safe), elsewhere = here || copied, w = elsewhere ? t.tabWait : t.wait, base = t.steps[step], s = pick ? { ...base, t: t.pick.t, d: t.pick.d } : far ? { ...base, ...(step === 'rob' && elsewhere ? (here ? t.far.sameRob : t.far.linkRob) : step === 'pay' && elsewhere ? t.far.tabPay : t.far[step]) } : base;
+  const here = madeHere.is(run?.safe), elsewhere = here || copied, w = elsewhere ? t.tabWait : t.wait, base = t.steps[step], s = pick ? { ...base, t: t.pick.t, d: t.pick.d } : far ? { ...base, ...(step === 'rob' && elsewhere ? (here ? t.far.sameRob : t.far.linkRob) : step === 'pay' && elsewhere ? t.far.tabPay : step === 'paid' && elsewhere ? t.far.tabPaid : t.far[step]) } : base;
   const held = step === 'rob' && theft, off = !!busy, tap = (fn) => () => !off && fn();
   const main = { start: () => choose('here'), rob: theft ? askPay : () => steal(kind), broken: () => window.open(`${REPO}/issues`, '_blank', 'noreferrer'), paid: () => { location.href = '/app#/new'; } }[step];
   const fees = log.reduce((a, x) => a + (x.fee || 0n), 0n), hand = pick ? 'pick' : step === 'scan' ? 'scan' : step === 'pay' && far ? 'wait' : step === 'pay' || step === 'paid' ? 'phone' : step === 'rob' ? 'attacks' : 'keys';

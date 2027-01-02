@@ -177,7 +177,7 @@ We invited this person. None of our accounts owns the Safe, made it or paid its 
 
 The explorer says it too: on both approved payments it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
-[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 00:57 UTC, the contract protected 16 Safes: 1 that is not ours, 11 opened in the public demo and 4 of our own, with 14 post-quantum approvals: 1 theirs, 9 in the demo and 4 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
+[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 03:52 UTC, the contract protected 17 Safes: 1 that is not ours, 12 opened in the public demo and 4 of our own, with 15 post-quantum approvals: 1 theirs, 10 in the demo and 4 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
 
 ## Technology
 
