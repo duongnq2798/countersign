@@ -1,6 +1,6 @@
 {
  "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
- "read": 80111479,
+ "read": 80120569,
  "safes": {
   "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
    "protected": "2026-12-31",
@@ -220,9 +220,25 @@
     "tx": "0x4843d3d35863a540522656c869cf1a20e7ae032744d9b8f3e9952e927ac25242",
     "signers": "1"
    }
+  },
+  "0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab": {
+   "from": "0x44f09F814F4Ef36D4d7Eaca91Cceb6C016DC396b",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 2
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xbd27906448b61c34c7faddf7cbbf7193d629048d68bd4ea48110df0687f1b416",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d",
+    "signers": "3"
+   }
   }
  },
- "at": "2027-01-02T09:02Z",
+ "at": "2027-01-02T11:33Z",
  "outside": [
   "0xae86507F54d817DDf59B610cd2A71FC6D1CD458E",
   "0x59f55d8e657D7139255c09578753EaA03988E2D8"

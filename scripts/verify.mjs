@@ -6,6 +6,7 @@ import { decodeEventLog, encodeFunctionData, getAddress, toFunctionSelector, toH
 import * as C from '../core/countersign.js';
 import { health } from '../core/pqc.js';
 import { FACTORY } from '../core/create.js';
+import { SHELF, readKept } from '../core/pair.js';
 import { safeTxHash } from '../core/safe-tx.js';
 
 const read = (f) => JSON.parse(fs.readFileSync(new URL(`../deployments/${f}`, import.meta.url))), live = read('v2-196.json'), story = read('test-safe-v2-196.json'), CORE = live.countersign.address, SAFE = getAddress(story.safe), began = Date.now();
@@ -72,6 +73,12 @@ is('that Safe is protected right now', BigInt(await rpc('eth_call', [{ to: CORE,
     is(`${Number(gwei) / 1e9} OKB was put in, sent by none of our accounts`, rp.status === '0x1' && getAddress(tp.to) === getAddress(safe) && !ours.has(getAddress(tp.from)) && BigInt(tp.value) === gwei * 10n ** 9n, put);
     is('a payment approved with ML-DSA-65 ran, its fee paid by none of our accounts', byPhone(ra, safe) && !ours.has(getAddress(ta.from)), paid);
   }
+
+  const two = '0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab', keptTx = '0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c', bothTx = '0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d';
+  console.log(`\n5.3 A payment that two approvers signed: ${two} (our own test Safe)`);
+  const [[tk, rk], [tb, rb]] = [await seen(keptTx), await seen(bothTx)], place = '0x' + rk.logs.find((l) => getAddress(l.address) === SHELF && l.topics.length === 2).topics[1].slice(26), kept = readKept(await rpc('eth_getCode', [place, 'latest']));
+  is('the first approver’s ML-DSA-65 signature is kept on X Layer', rk.status === '0x1' && getAddress(tk.to) === SHELF && !!kept, keptTx);
+  is('the payment carries that signature and a second one, and ran', rb.status === '0x1' && !!kept && tb.input.includes(kept.signature.slice(2)) && says(rb, two).some((e) => e.eventName === 'Countersigned' && e.args.signers === 3n), bothTx);
 
   const demo = '0x6F883bbB9c5AaC23d3770fF47DFda95D7f604a0d', theft = '0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a', good = '0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883';
   console.log(`\n6. The public demo with an iPhone as the lock: ${demo} (our own run; that it was an iPhone is our word)`);

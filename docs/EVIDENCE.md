@@ -50,6 +50,20 @@ Our own run on 2 January 2027. A computer showed the code. An iPhone scanned it 
 
 [The result page](https://countersignpq.com/safe/0x6F883bbB9c5AaC23d3770fF47DFda95D7f604a0d#theft=0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a&paid=0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883) reads all of it from X Layer again. The chain shows the keys and the signatures. That the key was on a phone is our word: a key looks the same wherever it was made.
 
+## A payment that two devices approved
+
+On 2 January 2027 we made a Safe of our own, [`0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab`](https://www.oklink.com/x-layer/address/0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab), and gave it two approvers on two devices, both needed. This is our own test, not a user's.
+
+| UTC | What happened | Fee, OKB |
+|---|---|---|
+| 11:22:29 | [The Safe is created and protected](https://www.oklink.com/x-layer/tx/0xbd27906448b61c34c7faddf7cbbf7193d629048d68bd4ea48110df0687f1b416), with one approver | 0.00002225 |
+| 11:27:49 | [The second device's public key is put on X Layer](https://www.oklink.com/x-layer/tx/0xd9a5fddb83e54e2282b2ac40b803af3309e3f4f657a53cbe508f283e0b79ba3c) | 0.00002433 |
+| 11:28:24 | [The first device approves the change, and from now on both are needed](https://www.oklink.com/x-layer/tx/0xc035fecc933e471bfb54c677863cfabf1d9928c4575db582d803d97385290744) | 0.00000339 |
+| 11:30:09 | [One device approves a payment of 0.0001 OKB. Its signature is kept on X Layer](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c); no money moves | 0.00001637 |
+| 11:30:31 | [The other device finds that signature, adds its own, and the payment runs](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) | 0.00000742 |
+
+The contract's event names both keys: `signers` is 3, the first and the second bit. The two approvals were sent from two different accounts. [The receipt in the app](https://countersignpq.com/app#/0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab/tx/0xd53c1801ca62abe0570d5cd9ba8b4fd879019b55662b5b42133280f230c3a392) reads it from X Layer again. That the keys were on two devices is our word.
+
 ## Who uses it
 
 `npm run ledger` reads every Safe on the live contract and sorts it into three groups: protected by accounts that are not ours, made by the public demo, and ours. The list of our own accounts is at the top of [`scripts/ledger.mjs`](../scripts/ledger.mjs).

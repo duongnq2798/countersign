@@ -75,7 +75,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00003 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
-| **Check our claims** | `npm ci && npm run verify`: 121 checks against mainnet in under a minute, the Safes and payments of two outside users among them. No key, nothing is sent | Node.js |
+| **Check our claims** | `npm ci && npm run verify`: 123 checks against mainnet in under a minute, the Safes and payments of two outside users among them. No key, nothing is sent | Node.js |
 
 ## For reviewers
 
@@ -97,7 +97,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | **More than payments** | Signed messages need both kinds of key. On Safe 1.5.0 modules are blocked too | These are two other ways to move money out of a Safe |
 | **A key that is born on the phone** | Scan a code while creating the Safe. The phone makes its own key and keeps it. Seven words on both screens prove it is the right one | The computer with the owner's wallet never sees the approval key |
 | **A second approver** | Another phone or computer gets a key of its own by scanning a code. The paper key and the owners confirm it once. You choose: either device is enough, or both must approve | A lost phone or a holiday does not stop the payments. Or one person alone can never pay |
-| **Both must approve** | The first approver's ML-DSA-65 signature is kept on X Layer, at an address worked out from the payment itself. The second device finds it there, checks it and adds its own. The contract checks both in one call | One stolen device pays nobody, and no server of ours stands between the two. It costs about 0.00002 OKB more |
+| **Both must approve** | The first approver's ML-DSA-65 signature is kept on X Layer, at an address worked out from the payment itself. The second device finds it there, checks it and adds its own. The contract checks both in one call | One stolen device pays nobody, and no server of ours stands between the two. [Done on mainnet](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) with two of our own devices; both fees together were 0.000024 OKB |
 | **Approving without a wallet** | The device keeps a little OKB for fees, in a key with no power over the Safe | Approve from a device that has no wallet |
 | **Made to work with OKX's upgrade** | OKX accounts can switch to a post-quantum key. A Safe can then no longer count that owner's usual signature. On Safe 1.5.0 the app lets them sign with the post-quantum key instead, and on every version it lets them approve on-chain. Tested in simulation against the live contracts, not yet with a released OKX Wallet | A Safe keeps working while its owners move |
 | **Both screens say Paid** | The approver slides on the phone, and the order on the owner's screen gets its stamp by itself. In our tests the two were under a second apart | Nobody has to ask whether it went through |
@@ -192,10 +192,12 @@ We invited both. None of our accounts owns these Safes, made them or paid their 
 | [25 seconds later the owner's wallet **creates the Safe** with that key](https://www.oklink.com/x-layer/tx/0x9647108d7c49731096260657a5a1bd143df18ddb22b16a17684d1b6d0e0a2f53) | 0.00000814 |
 | [A demo Safe with a real iPhone as its lock: both stolen owner keys are **refused**](https://www.oklink.com/x-layer/tx/0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a) | 0.00000204 |
 | [46 seconds later the iPhone **approves a payment** from that Safe with ML-DSA-65](https://www.oklink.com/x-layer/tx/0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883) | 0.00000419 |
+| [A Safe that needs **both approvers**: the first device's signature is kept on X Layer](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c) | 0.00001637 |
+| [22 seconds later the second device adds its own, and the payment **runs with two ML-DSA-65 signatures**](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d). [Its receipt in the app](https://countersignpq.com/app#/0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab/tx/0xd53c1801ca62abe0570d5cd9ba8b4fd879019b55662b5b42133280f230c3a392) | 0.00000742 |
 
-The explorer says it too: on both approved payments it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
+The explorer says it too: on both approved payments of the first test Safe it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
-[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 03:52 UTC, the contract protected 17 Safes: 1 that is not ours, 12 opened in the public demo and 4 of our own, with 15 post-quantum approvals: 1 theirs, 10 in the demo and 4 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
+[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 11:33 UTC, the contract protected 20 Safes: 2 that are not ours, 13 opened in the public demo and 5 of our own, with 18 post-quantum approvals: 2 theirs, 10 in the demo and 6 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
 
 ## Technology
 

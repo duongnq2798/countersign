@@ -237,7 +237,7 @@ Reviewers read the design as a thief would, used the app as a new tester, came b
 - **The 24 words** are covered until somebody asks for them, as a tester proposed, and again when the page is left. They can be copied, with a warning.
 - **A forgotten passphrase** now leads to the paper words on the same screen.
 
-Every step of `test/ui/journey.js` ran on private copies of X Layer, on a computer's or a phone's screen size, and the second approver on both. The second approver has not been used on mainnet or with two real devices yet.
+Every step of `test/ui/journey.js` ran on private copies of X Layer, on a computer's or a phone's screen size, and the second approver on both. The second approver had not been used on mainnet or with two real devices at that time; [that happened the same day](EVIDENCE.md#a-payment-that-two-devices-approved).
 
 ## 2 January 2027: payments that need both approvers
 
@@ -250,7 +250,9 @@ Three reviewers read the change, each from another side: what a stranger on the 
 - **Both slide at the same moment.** The screen says that both have approved and that one of them slides once more.
 - **A changed choice.** A second code no longer shows the words of the first one.
 
-`test/pair.mjs` has 35 checks. With simulated calls, the live contract accepts both signatures, refuses one alone and one given twice, and accepts one for a refusal. The walks `bothAdd`, `bothPay`, `bothRefuse`, `bothLate`, `bothAtOnce` and `bothSwitch` ran on private copies of X Layer, and so did every older walk after the change. No payment with both approvers has run on mainnet or with two real devices yet.
+`test/pair.mjs` has 35 checks. With simulated calls, the live contract accepts both signatures, refuses one alone and one given twice, and accepts one for a refusal. The walks `bothAdd`, `bothPay`, `bothRefuse`, `bothLate`, `bothAtOnce` and `bothSwitch` ran on private copies of X Layer, and so did every older walk after the change.
+
+**On mainnet, with two real devices.** At 11:30 UTC on 2 January 2027 a person, not a test program, approved a payment of our own test Safe on one device and then on a second one. The first signature was [kept on X Layer](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c) (818,673 gas), and 22 seconds later the payment [ran with both](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) (296,690 gas). `npm run verify` checks that the signature in the second transaction is the one that was kept in the first.
 
 ## Not checked
 
