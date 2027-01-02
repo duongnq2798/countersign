@@ -5,7 +5,7 @@
 //   node --env-file=.env.deploy scripts/cases.mjs --send         runs it for real. Run it again to go on after a stop.
 // The keys are in .test-safe-cases.json (git-ignored), made on the first real run. They hold nobody's money but ours.
 import fs from 'node:fs';
-import { createPublicClient, createWalletClient, decodeErrorResult, defineChain, encodeFunctionData, formatEther, getAddress, hexToBytes, http, parseAbi, parseEther, toHex, zeroAddress } from 'viem';
+import { createPublicClient, decodeErrorResult, defineChain, encodeFunctionData, formatEther, getAddress, hexToBytes, http, keccak256, parseAbi, parseEther, toHex, zeroAddress } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import * as C from '../core/countersign.js';
 import { openCall, safeAddress, setupTx } from '../core/create.js';
@@ -21,7 +21,7 @@ if ((await pub.getChainId()) !== 196) throw new Error('Not X Layer mainnet.');
 const live = JSON.parse(fs.readFileSync(new URL('deployments/v2-196.json', root), 'utf8')), info = rehearse ? await pub.request({ method: 'dev_info', params: [] }) : null;
 const CORE = getAddress(info?.core || live.countersign.address), HANDLER = getAddress(info?.handler || live.handler.address), WOKB = '0xe538905cf8410324e03A5A23C1c177a474D59b2b';
 if (!rehearse && !/^0x[0-9a-fA-F]{64}$/.test(process.env.DEPLOYER_KEY || '')) throw new Error('DEPLOYER_KEY is missing or malformed in .env.deploy.');
-const account = privateKeyToAccount(rehearse ? generatePrivateKey() : process.env.DEPLOYER_KEY), wallet = createWalletClient({ account, chain, transport });
+const account = privateKeyToAccount(rehearse ? generatePrivateKey() : process.env.DEPLOYER_KEY);
 if (rehearse) await pub.request({ method: 'dev_fund', params: [account.address, toHex(parseEther('1'))] });
 
 // ---------------------------------------------------------------------------------------------------------------- keys
@@ -34,7 +34,12 @@ if (!keys) { keys = { people: [0, 1, 2, 3].map(generatePrivateKey), ...Object.fr
 const [ANNA, BEN, CHLOE, THIEF] = keys.people.map((k) => privateKeyToAccount(k).address), okb = (n) => parseEther(String(n));
 
 // --------------------------------------------------------------------------------------------------------------- tools
-const now = async () => Number((await pub.getBlock()).timestamp);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** X Layer's public address is many machines, and one may not have the block yet that another one just announced. So every answer that does not fit is asked for again. */
+const patient = async (work, fits = () => true) => { for (let i = 0; ; i++) try { const x = await work(); if (fits(x) || i >= 20) return x; await sleep(700); } catch (e) { if (i >= 20) throw e; await sleep(700); } };
+const now = async () => Number((await patient(() => pub.getBlock())).timestamp);
+/** Only a Safe that is protected is asked for its state here, so an empty one comes from a machine that lags. */
+const stateOf = (safe) => patient(() => pub.readContract({ address: CORE, abi: C.abi, functionName: 'state', args: [safe] }), (x) => x[0] !== zeroAddress);
 function team(id, { need = 1, phones = 1 } = {}) {
   const k = keys[id], owners = k.owners.map((x) => privateKeyToAccount(x)), ml = k.phones.map((s) => mlDsaKey(hexToBytes(s))), paper = slhDsaKey(hexToBytes(k.paper)), thief = mlDsaKey(hexToBytes(k.thief));
   const safe = safeAddress(owners[0].address, k.salt), set = (list, threshold = 1) => C.makePolicy(CORE, { safe, threshold, phones: list.map((p) => ({ publicKey: p.publicKey })), paper: paper.publicKey });
@@ -98,12 +103,12 @@ const cases = {
     ran('right', 'The right payment, approved', () => t.approved([t.phones[0]], [pay(ANNA, '0.00003')]))]; },
   exit: (t) => [t.fund('0.00004'),
     ok('queue', 'The thief holds the owner keys and asks to remove the protection. X Layer makes them wait 30 days', async () => {
-      const [, , lastJoint] = await pub.readContract({ address: CORE, abi: C.abi, functionName: 'state', args: [t.safe] }), deadline = (await now()) + 6 * 86400, m = C.escapeTypedData(CORE, { safe: t.safe, newPolicy: zeroAddress, since: BigInt(lastJoint), deadline });
+      const [, , lastJoint] = await stateOf(t.safe), deadline = (await now()) + 6 * 86400, m = C.escapeTypedData(CORE, { safe: t.safe, newPolicy: zeroAddress, since: BigInt(lastJoint), deadline });
       const s = (await Promise.all(t.owners.slice(0, 2).map(async (o) => ({ owner: o.address, signature: await o.signTypedData(m) })))).sort((a, b) => (BigInt(a.owner) < BigInt(b.owner) ? -1 : 1));
       return { to: CORE, data: C.encode('queueEscape', [t.safe, zeroAddress, deadline, `0x${s.map((x) => x.signature.slice(2)).join('')}`]) };
     }),
     no('early', 'The thief does not want to wait', NO, () => t.alone([{ to: t.safe, data: C.safeCall('setGuard', [zeroAddress]) }])),
-    ok('veto', 'The phone cancels the request', async () => { const [, , lastJoint] = await pub.readContract({ address: CORE, abi: C.abi, functionName: 'state', args: [t.safe] }), vetoedAt = await pub.readContract({ address: CORE, abi: C.abi, functionName: 'vetoedAt', args: [t.safe] }), until = (await now()) + 86400; return { to: CORE, data: C.encode('veto', [t.safe, t.proof([t.phones[0]], 'veto', C.vetoSubject({ lastJoint, vetoedAt: Number(vetoedAt) }), until)]) }; }),
+    ok('veto', 'The phone cancels the request', async () => { const [, , lastJoint] = await stateOf(t.safe), vetoedAt = await patient(() => pub.readContract({ address: CORE, abi: C.abi, functionName: 'vetoedAt', args: [t.safe] })), until = (await now()) + 86400; return { to: CORE, data: C.encode('veto', [t.safe, t.proof([t.phones[0]], 'veto', C.vetoSubject({ lastJoint, vetoedAt: Number(vetoedAt) }), until)]) }; }),
     ran('move', 'The team moves the money to a new account', () => t.approved([t.phones[0]], [pay(ANNA, '0.00003')]))],
   token: (t) => [t.fund('0.00005'),
     ran('wrap', 'One approval, three calls: wrap OKB, pay a contractor in WOKB, set a monthly WOKB budget', () => t.approved([t.phones[0]], [{ to: WOKB, value: okb('0.00004'), data: encodeFunctionData({ abi: erc20, functionName: 'deposit' }) }, { to: WOKB, data: tokens('0.00001') }, ...budget(WOKB, BEN, okb('0.00002'), 2)])),
@@ -115,9 +120,9 @@ const cases = {
 const log = !rehearse && fs.existsSync(outFile) ? JSON.parse(fs.readFileSync(outFile, 'utf8')) : { chainId: 196, countersign: CORE, note: 'Our own test Safes and our own money, run by scripts/cases.mjs. Not users.', payer: account.address, cases: {} };
 const save = () => { if (!rehearse) fs.writeFileSync(outFile, JSON.stringify(log, null, 2) + '\n'); };
 const plan = IDS.filter((id) => !only || only.split(',').includes(id)).map((id) => ({ id, t: S[id], steps: [ok('open', 'A Safe with three owners is created and protected, in one transaction', () => S[id].open()), ...cases[id](S[id])] }));
-const gasPrice = await pub.getGasPrice(), balance = await pub.getBalance({ address: account.address }), GAS = { open: 1_900_000n, fund: 40_000n, enroll: 900_000n, keep: 900_000n, switch: 450_000n };
+const gasPrice = await patient(() => pub.getGasPrice()), balance = await patient(() => pub.getBalance({ address: account.address })), GAS = { open: 1_900_000n, fund: 40_000n, enroll: 900_000n, keep: 900_000n, switch: 450_000n };
 const why = (data) => { try { return decodeErrorResult({ abi: C.abi, data }).errorName; } catch { return `other: ${String(data).slice(0, 10)}`; } };
-const errorOf = (e) => why(e.walk?.((y) => typeof y.data === 'string' && y.data.startsWith('0x'))?.data), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const errorOf = (e) => why(e.walk?.((y) => typeof y.data === 'string' && y.data.startsWith('0x'))?.data);
 if (!rehearse && !send) {
   let gas = 0n, n = 0;
   for (const { id, t, steps } of plan) { console.log(`\n${id}  ${t.safe}`); for (const s of steps) { const done = log.cases[id]?.steps[s.id]?.at; console.log(`  ${done ? 'done' : s.no ? 'NO  ' : 'yes '} ${s.name}`); if (!done) { gas += GAS[s.id] || 260_000n; n++; } } }
@@ -127,7 +132,20 @@ if (!rehearse && !send) {
   console.log(`\n${n} transactions, at most about ${formatEther(gas * gasPrice)} OKB in fees, plus ${formatEther(put)} OKB for the eight Safes, which pays accounts of ours.\nWallet ${account.address} has ${formatEther(balance)} OKB. Nothing was sent.${keys && !fs.existsSync(keyFile) ? ' The Safe addresses above are examples: the real keys are made with --send.' : ''}`);
   process.exit(0);
 }
-const receipt = async (hash) => { for (let i = 0; ; i++) try { return await pub.waitForTransactionReceipt({ hash, pollingInterval: 700 }); } catch (e) { if (i > 20) throw e; await sleep(1500); } };
+const receipt = (hash) => patient(() => pub.getTransactionReceipt({ hash }));
+/** Signs here and keeps the hash, so that an answer lost on the way never makes the same payment twice. */
+let next = 0;
+async function put(req, gas, keep) {
+  for (let i = 0; ; i++) {
+    const counts = await Promise.all([0, 1, 2].map(() => patient(() => pub.getTransactionCount({ address: account.address, blockTag: 'pending' })))), nonce = Math.max(next, ...counts);
+    const raw = await account.signTransaction({ chainId: 196, type: 'legacy', to: req.to, data: req.data, value: req.value, gas, gasPrice: gasPrice * 11n / 10n, nonce }), hash = keccak256(raw);
+    try { const told = await pub.request({ method: 'eth_sendRawTransaction', params: [raw] }); next = nonce + 1; keep(told); return told; } catch (e) {
+      if (/already known|known transaction/i.test(`${e.details} ${e.message}`) || await patient(() => pub.getTransaction({ hash }), Boolean).catch(() => null)) { next = nonce + 1; keep(hash); return hash; }
+      if (!/nonce too low/i.test(`${e.details} ${e.message}`) || i > 5) throw e;
+      next = nonce + 1;
+    }
+  }
+}
 const sabi = parseAbi(['function nonce() view returns (uint256)']);
 let spent = 0n;
 for (const { id, t, steps } of plan) {
@@ -140,14 +158,14 @@ for (const { id, t, steps } of plan) {
       let hash = was?.tx;
       if (!hash) {
         // A node may lag behind the one that announced the last block, so wait until it knows this Safe's number.
-        if (s.id !== 'open') for (let i = 0; i < 40; i++) { const n = await pub.readContract({ address: t.safe, abi: sabi, functionName: 'nonce' }).catch(() => -1n); if (n === t.nonce) break; if (i === 39) throw new Error(`${id}/${s.id}: the Safe is at ${n}, not ${t.nonce}`); await sleep(700); }
-        const x = await s.do(), req = { account, to: x.to, data: x.data, value: x.value || 0n };
-        if (s.no) { const e = await pub.call(req).then(() => 'accepted', errorOf); if (e !== s.no) throw new Error(`${id}/${s.id}: expected ${s.no}, got ${e}. Nothing was sent for it.`); }
-        const gas = s.no ? 600_000n : ((await pub.estimateGas(req).catch((e) => { throw new Error(`${id}/${s.id}: would fail with ${errorOf(e)}. Nothing was sent for it.`); })) * 12n) / 10n;
-        if ((await pub.getBalance({ address: account.address })) < gas * gasPrice + req.value) throw new Error(`Not enough OKB for ${id}/${s.id}. Top up ${account.address} and run this again.`);
-        hash = await wallet.sendTransaction({ ...req, gas }); c.steps[s.id] = { tx: hash }; save();
+        if (s.id !== 'open') { const n = await patient(() => pub.readContract({ address: t.safe, abi: sabi, functionName: 'nonce' }), (x) => x === t.nonce); if (n !== t.nonce) throw new Error(`${id}/${s.id}: the Safe is at ${n}, not ${t.nonce}`); }
+        const x = await s.do(), req = { account: account.address, to: x.to, data: x.data, value: x.value || 0n };
+        if (s.no) { const e = await patient(() => pub.call(req).then(() => 'accepted', errorOf), (x) => x === s.no); if (e !== s.no) throw new Error(`${id}/${s.id}: expected ${s.no}, got ${e}. Nothing was sent for it.`); }
+        const gas = s.no ? 600_000n : ((await patient(() => pub.estimateGas(req)).catch((e) => { throw new Error(`${id}/${s.id}: would fail with ${errorOf(e)}. Nothing was sent for it.`); })) * 13n) / 10n;
+        if ((await patient(() => pub.getBalance({ address: account.address }))) < gas * gasPrice + req.value) throw new Error(`Not enough OKB for ${id}/${s.id}. Top up ${account.address} and run this again.`);
+        hash = await put(req, gas, (tx) => { c.steps[s.id] = { tx }; save(); });
       }
-      const r = await receipt(hash), good = r.status === (s.no ? 'reverted' : 'success'), fee = r.gasUsed * r.effectiveGasPrice, b = await pub.getBlock(rehearse ? {} : { blockNumber: r.blockNumber });
+      const r = await receipt(hash), good = r.status === (s.no ? 'reverted' : 'success'), fee = r.gasUsed * r.effectiveGasPrice, b = await patient(() => pub.getBlock(rehearse ? {} : { blockNumber: r.blockNumber }));
       if (rehearse) await pub.request({ method: 'dev_advance', params: [3] });
       console.log(`  ${good ? 'pass' : 'FAIL'}  ${s.no ? `refused (${s.no})` : 'done'}  ${s.name}  ${r.gasUsed} gas  ${hash}`);
       if (!good) throw new Error('Unexpected result. Nothing more was sent.');
@@ -157,4 +175,4 @@ for (const { id, t, steps } of plan) {
     s.then?.();
   }
 }
-console.log(`\nFees of this run: ${formatEther(spent)} OKB. Wallet: ${formatEther(await pub.getBalance({ address: account.address }))} OKB.${rehearse ? ' A rehearsal: nothing reached X Layer.' : ' Saved deployments/cases-196.json'}`);
+console.log(`\nFees of this run: ${formatEther(spent)} OKB. Wallet: ${formatEther(await patient(() => pub.getBalance({ address: account.address })))} OKB.${rehearse ? ' A rehearsal: nothing reached X Layer.' : ' Saved deployments/cases-196.json'}`);
