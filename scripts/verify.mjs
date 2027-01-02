@@ -60,6 +60,21 @@ is('that Safe is protected right now', BigInt(await rpc('eth_call', [{ to: CORE,
   is('it is protected right now', BigInt(await rpc('eth_call', [{ to: CORE, data: C.encode('level', [safe]) }, 'latest'])) > 0n);
 }
 
-script('5. A Safe whose owner took OKX’s post-quantum upgrade keeps working (simulated on live contracts, nothing sent)', 'test/upgraded-owner.mjs');
+{
+  const seen = async (tx) => Promise.all([rpc('eth_getTransactionByHash', [tx]), rpc('eth_getTransactionReceipt', [tx])]), says = (r, safe) => r.logs.filter((l) => getAddress(l.address) === CORE).map((l) => { try { return decodeEventLog({ abi: C.abi, data: l.data, topics: l.topics }); } catch { return null; } }).filter((e) => e?.args.safe === getAddress(safe));
+  const byPhone = (r, safe) => r.status === '0x1' && says(r, safe).some((e) => e.eventName === 'Countersigned' && e.args.signers > 0n && !(e.args.signers >> 255n)), { payer } = JSON.parse(fs.readFileSync(new URL('../src/console/addresses.json', import.meta.url))), ours = new Set([payer, live.deployer, ...owners].filter(Boolean).map((a) => getAddress(a)));
+  const first = '0xae86507F54d817DDf59B610cd2A71FC6D1CD458E', open = '0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520', put = '0xe7ccd8f2ffe2b04cbe22ab64efea8fd4fb8c5c07f7ca3422c9e7cd8caa129344', paid = '0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306';
+  console.log(`\n5. The first Safe of somebody else: ${first} (a person we invited)`);
+  const [[to, ro], [tp, rp], [ta, ra]] = [await seen(open), await seen(put), await seen(paid)], who = getAddress(to.from);
+  is('one transaction created it and turned Countersign on, sent by none of our accounts', ro.status === '0x1' && says(ro, first).some((e) => e.eventName === 'Protected') && !ours.has(who), open);
+  is('0.001 OKB was put in, sent by none of our accounts', rp.status === '0x1' && getAddress(tp.to) === getAddress(first) && !ours.has(getAddress(tp.from)) && BigInt(tp.value) === 10n ** 15n, put);
+  is('a payment approved with ML-DSA-65 ran, its fee paid by none of our accounts', byPhone(ra, first) && !ours.has(getAddress(ta.from)), paid);
+
+  const demo = '0x6F883bbB9c5AaC23d3770fF47DFda95D7f604a0d', theft = '0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a', good = '0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883';
+  console.log(`\n6. The public demo with an iPhone as the lock: ${demo} (our own run; that it was an iPhone is our word)`);
+  const [[tt, rt], [, rg]] = [await seen(theft), await seen(good)]; is('the theft with the owners’ keys was refused', getAddress(tt.to) === getAddress(demo) && rt.status === '0x0', theft); is('then a payment approved with ML-DSA-65 ran', byPhone(rg, demo), good);
+}
+
+script('7. A Safe whose owner took OKX’s post-quantum upgrade keeps working (simulated on live contracts, nothing sent)', 'test/upgraded-owner.mjs');
 console.log(`\n${n - bad}/${n} checks passed in ${Math.round((Date.now() - began) / 1000)} s`);
 process.exit(bad ? 1 : 0);

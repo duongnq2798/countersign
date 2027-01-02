@@ -34,7 +34,7 @@
 .hand-area h3{font-size:22px;margin-bottom:16px}
 .tag{position:relative;background:#fffaf2;color:var(--dark);border-radius:6px;padding:24px 20px 26px 54px;margin-bottom:18px;rotate:-1.6deg}.tag+.tag{rotate:1.2deg;translate:10px 0}.tag:before{content:'';position:absolute;left:20px;top:26px;width:16px;height:16px;border-radius:50%;background:var(--bg)}.tag b{display:block;font:650 22px var(--d);margin-bottom:14px}.tag code{display:block;font-size:14px;line-height:1.55}.keys .fine{padding-top:4px}
 .attacks button{position:relative;display:block;width:100%;text-align:left;background:var(--up);border-radius:16px;padding:18px 20px;margin-bottom:10px;min-height:124px;transition:background .2s var(--ease),scale .15s var(--ease)}.attacks button:active{scale:.98}.attacks b{display:block;font:650 19px var(--d);letter-spacing:-.01em}.attacks span{color:var(--dim);font-size:15px}.attacks i{position:absolute;right:16px;top:-9px;background:#c91c0c;color:#fff;border-radius:4px;padding:3px 11px 4px;font:700 15px var(--d)}.attacks [aria-pressed=true]{background:var(--up2)}
-@media(hover:hover){.attacks button:hover:not([aria-disabled=true]){background:#3a3631}.go.second:hover:not([aria-disabled=true]){background:#3a3631}}
+@media(hover:hover){.attacks button:hover:not([aria-disabled=true]){background:#3a3631}}
 
 .device{position:relative}.device{scroll-margin-bottom:16px}.phone{position:relative;height:calc(var(--h) + 146px);border-radius:50px;background:#000;padding:10px;box-shadow:inset 0 0 0 2px #55504a}
 .island{position:absolute;z-index:2;left:0;right:0;margin-inline:auto;top:22px;width:fit-content;min-width:92px;height:28px;border-radius:99px;background:#000;font-size:14px;font-weight:600;line-height:28px;padding-inline:14px;text-align:center}

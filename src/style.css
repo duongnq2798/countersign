@@ -20,11 +20,11 @@ nav{display:flex;gap:4px;margin-inline:auto}nav a{white-space:nowrap;padding:10p
 [data-clear]{width:fit-content}.sheet{display:contents}
 
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;min-height:52px}
-.go,.field button{background:var(--ink);color:var(--dark);border-radius:99px;min-height:52px;padding:0 26px;font-weight:600;transition:scale .15s var(--ease),background .2s var(--ease),opacity .2s var(--ease)}
+.go,.field button{background:var(--ink);color:var(--dark);border-radius:99px;min-height:52px;padding:0 26px;font-weight:600;transition:scale .15s var(--ease),background .2s var(--ease),box-shadow .2s var(--ease),opacity .2s var(--ease)}
 a.go,a.quiet{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
 .quiet{min-height:52px;padding:0 18px;border-radius:99px;color:var(--dim);transition:scale .15s var(--ease),color .2s var(--ease),background .2s var(--ease)}
 .go:active,.quiet:active,.field button:active{scale:.97;transition-duration:80ms}.go[aria-disabled=true],.field button:disabled{opacity:.6}
-@media(hover:hover){nav a:hover{color:var(--ink);background:var(--up)}.go:hover:not(:disabled,[aria-disabled=true]),.field button:hover:enabled{background:#fff}.quiet:hover:not(:disabled,[aria-disabled=true]){color:var(--ink);background:var(--up)}}
+@media(hover:hover){nav a:hover{color:var(--ink);background:var(--up)}.go:hover:not(:disabled,[aria-disabled=true]),.field button:hover:enabled{box-shadow:inset 0 0 0 99px color-mix(in srgb,currentColor 14%,transparent)}.quiet:hover:not(:disabled,[aria-disabled=true]){color:var(--ink);background:var(--up)}}
 .oops{color:var(--red);margin-top:12px}.oops button{text-decoration:underline;padding:8px}
 .fine{color:var(--dim);font-size:14px;overflow-wrap:anywhere}.fine button,.fine a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;padding:10px 6px 10px 0}
 .field{display:flex;gap:6px;background:#fff;border-radius:99px;padding:5px}.field:focus-within{outline:3px solid var(--dark);outline-offset:2px}.field input{flex:1;border:0;background:none;padding:0 18px;outline:none;font-size:16px;text-overflow:ellipsis}.field button{background:var(--dark);color:#fff;min-height:48px}.field input:focus-visible{outline:none}

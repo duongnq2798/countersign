@@ -73,13 +73,13 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00003 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
-| **Check our claims** | `npm ci && npm run verify`: 113 checks against mainnet in under a minute. No key, nothing is sent | Node.js |
+| **Check our claims** | `npm ci && npm run verify`: 118 checks against mainnet in under a minute, the first outside user's Safe and payment among them. No key, nothing is sent | Node.js |
 
 ## For reviewers
 
 | Criterion | What to look at |
 |---|---|
-| **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). On 1 January 2027, 148 shared Safes that are not ours had moved something on X Layer in the 30 days before, and about 41 held $1,000 or more. Teams already pay Safe from 189 euros a month for tools around the same wallet |
+| **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). On 1 January 2027, 148 shared Safes that are not ours had moved something on X Layer in the 30 days before, and 40 held $1,000 or more (`npm run market` counts it again). Teams already pay Safe from 189 euros a month for tools around the same wallet |
 | **Users and activity** | A person who is not us made [a protected Safe](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520) on 1 January 2027, put their own money in and [approved a payment with ML-DSA-65](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306). [All counts](#live-on-x-layer-mainnet): `npm run ledger` reads them from the chain and keeps other people's Safes, demo runs and our own apart |
 | **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
 | **Complete and usable** | [Create a Safe](https://countersignpq.com/app#/new) and pay from it, or [rob one](https://countersignpq.com/live) in half a minute without a wallet. Or [see what stolen keys could take](https://countersignpq.com/#check) from any Safe on X Layer, by its address. [What was tested](docs/QA_REPORT.md) |
@@ -112,7 +112,7 @@ The contract also supports up to 8 approval keys with a threshold. The app handl
 
 **Do teams pay for this kind of thing?** Yes: [Safe Pro](https://safe.global/pricing) starts at 189 euros a month for two Safes.
 
-**How many are there on X Layer?** Safe's own factories had made 2,406 Safes by 1 January 2027. 1,119 of them need two or more signatures, 148 of those moved something in the 30 days before (ours and the demo's left out), and about 41 held $1,000 or more in OKB and the chain's most traded tokens. That is a small market today, and every team in it already has the wallet we add to.
+**How many are there on X Layer?** Safe's own factories had made 2,406 Safes by 1 January 2027. 1,119 of them need two or more signatures, 148 of those moved something in the 30 days before (ours and the demo's left out), and 40 held $1,000 or more in OKB and the chain's most traded tokens. That is a small market today, and every team in it already has the wallet we add to.
 
 **How do teams find it, and why do they come back?** They find it through something they can use before they trust us: [the checker](https://countersignpq.com/#check) says what stolen keys could take from any Safe on X Layer, and every Safe has a page to share, [like this one](https://countersignpq.com/safe/0x0fd93e1e27B2599207726e59456E13b76645c4da). Everybody who is paid can open the receipt, which shows how the payment was approved. They come back because each payment needs an approval, and because payrolls and budgets run by the week or the month. `npm run ledger` counts on how many days each Safe approved something, so this can be checked and not only claimed.
 
