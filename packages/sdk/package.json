@@ -1,0 +1,27 @@
+{
+  "name": "countersign-pq",
+  "version": "0.1.0",
+  "description": "Work with Countersign-protected Safes on X Layer: read, explain, approve with a post-quantum key, set up, watch. Returns calls, never sends them.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://countersignpq.com",
+  "repository": { "type": "git", "url": "git+https://github.com/duongnq2798/countersign.git", "directory": "packages/sdk" },
+  "bugs": { "url": "https://github.com/duongnq2798/countersign/issues" },
+  "keywords": ["safe", "multisig", "post-quantum", "ml-dsa", "slh-dsa", "x-layer", "viem"],
+  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" }, "./package.json": "./package.json" },
+  "types": "./dist/index.d.ts",
+  "files": ["dist", "examples", "THIRD_PARTY.md"],
+  "sideEffects": false,
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "build": "node build.mjs",
+    "types": "tsc -p tsconfig.json --noEmit && tsc -p test/tsconfig.json",
+    "test": "npm run build && npm run types && node --test test/offline.test.mjs test/private-approvals.test.mjs test/private-rules.test.mjs test/private-new.test.mjs",
+    "test:mainnet": "npm run build && node --test test/mainnet.test.mjs",
+    "test:pack": "node test/pack.mjs",
+    "prepack": "node build.mjs"
+  },
+  "peerDependencies": { "viem": "^2.31.0" },
+  "dependencies": { "@noble/hashes": "2.4.0", "@noble/post-quantum": "0.7.1", "@scure/bip39": "1.6.0" },
+  "devDependencies": { "esbuild": "0.28.2", "typescript": "7.1.2", "viem": "2.58.19" }
+}
