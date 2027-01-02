@@ -10,7 +10,10 @@ import { Keep, Okb, ask, devOnly, often, say, t, wordFor } from './site.jsx';
 
 /** A link can also be opened on a computer. Then the page must not call itself a phone. */
 const hand = matchMedia('(pointer: coarse)').matches, honest = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.replace(/\b([Tt])his phone\b/g, '$1his device') : honest(v)])), words = hand ? t.lock : honest(t.lock);
-const Page = ({ children }) => <main className="real-phone" id="main"><p className="logo"><Logo /></p><div className="card">{children}</div></main>;
+const PAPER = '#f6f2ec';
+/** The page is paper, the rest of the site is dark. Without this a phone draws its bars dark above and below the paper. */
+const usePaperBars = () => useEffect(() => { const m = document.querySelector('meta[name="theme-color"]'), was = m?.content; if (!m) return; m.content = PAPER; return () => { m.content = was; }; }, []);
+const Page = ({ children }) => { usePaperBars(); return <main className="real-phone" id="main"><p className="logo"><Logo /></p><div className="card">{children}</div></main>; };
 const Tx = ({ tx, children }) => <a href={`${EXPLORER}tx/${tx}`} target="_blank" rel="noreferrer">{children}</a>;
 /** What is about to be signed, as both kinds of page show it. */
 const Asked = ({ job, busy, error, onDone }) => <>

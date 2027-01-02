@@ -247,4 +247,6 @@ Three changes were built apart from each other. For each, a second AI reviewer t
 
 Run on the merged version: core 239/239, what became of a payment 57/57, the page of a Safe 71/71, demo engine 11/11, fee wallet 16/16, phone keys 8/8, Safe's service 19/19, the live demo 114/114. On a private copy of X Layer: the steps of the app at 1000 and 390 px, a computer and a phone as two separate browsers (both said Paid 0.3 s apart), and the demo with a phone as the lock.
 
-Not checked: Safari, Firefox, and the new screens on a real phone.
+**On a real iPhone, on mainnet, the same day.** The camera opened the code, the phone made the key, the computer's theft with both owner keys was refused, and the payment approved on the phone went through: [created](https://www.oklink.com/x-layer/tx/0x8b6ef6b95f192f52bcf1479a526d627031294b8e768144f622f4e613348c91da), [refused](https://www.oklink.com/x-layer/tx/0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a), [paid](https://www.oklink.com/x-layer/tx/0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883). From the new Safe to the payment: 90 seconds. Two things came out of it, both fixed: the computer's last screen did not say that the phone had signed, and the phone drew dark bars above and below the light page.
+
+Not checked: Safari on a computer, Firefox, and the app's new screens on a real phone.

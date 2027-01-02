@@ -38,6 +38,16 @@ In a row, through [the page anyone can use](https://countersignpq.com/live), on 
 | 2 | [created](https://www.oklink.com/x-layer/tx/0xd305c2c34e8d7739679a655bb3a1956be1d0dc4cd574d53810815c08ecf82716) | [refused](https://www.oklink.com/x-layer/tx/0x22ed524b7fa3e2e68d9ec8efb23192e9ac68e8ebfb8c02cdb53b9c72c6f23692) | [refused](https://www.oklink.com/x-layer/tx/0x79ba01c31c399363583606feae193015a1becd106c85471b0440466bdd40b0bf) | [paid](https://www.oklink.com/x-layer/tx/0xcaf74937e1d9a96f43df0007d6a5c5602dd5d8b0cdf43f7bcd79d8781745292e) |
 | 3 | [created](https://www.oklink.com/x-layer/tx/0xb2482b587a08900a49f9ed812851f4e011c82ac8d8bcdcbc61b788c6b17130e3) | [refused](https://www.oklink.com/x-layer/tx/0x5882bb778f6e776733ee7056a6dbbdfef49c9647e7c63af7d88463f5605c992a) | [refused](https://www.oklink.com/x-layer/tx/0x8c8bac98c47fba65711cdb4401f0f4572e25d24d4462d7c521af90514a2bb018) | [paid](https://www.oklink.com/x-layer/tx/0xbbd86f6315f8f00f309f64881a2f0f846a69f59c13376eac185f804f2e2a36ed) |
 
+## The demo with a real iPhone as the lock
+
+Our own run on 2 January 2027. A computer showed the code. An iPhone scanned it with its camera, made the approval key in the browser and kept it. The computer held both owner keys and never had that one.
+
+| Safe created and protected | Theft with both owner keys | Approved on the iPhone with ML-DSA-65 and paid |
+|---|---|---|
+| [03:50:05 UTC](https://www.oklink.com/x-layer/tx/0x8b6ef6b95f192f52bcf1479a526d627031294b8e768144f622f4e613348c91da) | [refused, 03:50:49 UTC](https://www.oklink.com/x-layer/tx/0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a) | [paid, 03:51:35 UTC](https://www.oklink.com/x-layer/tx/0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883) |
+
+[The result page](https://countersignpq.com/safe/0x6F883bbB9c5AaC23d3770fF47DFda95D7f604a0d#theft=0x2a9e16d4c6ca80caa13494d16362670039fedcfb23920cfa18d054d3d6c6701a&paid=0x2bfdc30a0431ce00b42df3e0564a27c64d216ff345fbb929e90dbb588899c883) reads all of it from X Layer again. The chain shows the keys and the signatures. That the key was on a phone is our word: a key looks the same wherever it was made.
+
 ## Who uses it
 
 `npm run ledger` reads every Safe on the live contract and sorts it into three groups: protected by accounts that are not ours, made by the public demo, and ours. The list of our own accounts is at the top of [`scripts/ledger.mjs`](../scripts/ledger.mjs).
