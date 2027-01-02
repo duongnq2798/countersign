@@ -161,7 +161,7 @@ More, with hosting and the reasons behind each decision, in [Architecture](docs/
 
 | | When | Fee, OKB |
 |---|---|---|
-| [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0xa55224fd736b8d66bf2c79f57494a472a4d43a91b9acf7d0495c64b962415454), from their own wallet. The Safe is [`0x59f55d8e657D7139255c09578753EaA03988E2D8`](https://www.oklink.com/x-layer/address/0x59f55d8e657D7139255c09578753EaA03988E2D8) | 08:44:43 UTC | 0.00169 |
+| [A new Safe, **created and protected** in one transaction](https://www.oklink.com/x-layer/tx/0xa55224fd736b8d66bf2c79f57494a472a4d43a91b9acf7d0495c64b962415454), with their own money. The Safe is [`0x59f55d8e657D7139255c09578753EaA03988E2D8`](https://www.oklink.com/x-layer/address/0x59f55d8e657D7139255c09578753EaA03988E2D8) | 08:44:43 UTC | 0.00169 |
 | [They **put 0.0005 OKB in**](https://www.oklink.com/x-layer/tx/0x11920b046e0e0f48d0d0dd43b20343c1f748081e6c7d3ba63f44dedfafddd9d9), from the wallet that owns it | 08:45:30 UTC | 0.00004 |
 | [They **approved a payment with ML-DSA-65**](https://www.oklink.com/x-layer/tx/0x4843d3d35863a540522656c869cf1a20e7ae032744d9b8f3e9952e927ac25242): 0.0001 OKB, back to their own wallet. [Its receipt in the app](https://countersignpq.com/app#/0x59f55d8e657D7139255c09578753EaA03988E2D8/tx/0xb2f82bf0b75effd49f687088240f32e5b28348958af86bef2e359fab825938f5) | 08:46:06 UTC | 0.00025 |
 
