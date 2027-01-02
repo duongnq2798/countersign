@@ -1,5 +1,6 @@
 import '../src/stage.css';
 import '../src/site.css';
+import '../src/steal.css';
 import Site from '../src/App.jsx';
 import { share } from '../src/share.js';
 

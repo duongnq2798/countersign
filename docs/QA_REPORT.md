@@ -254,6 +254,29 @@ Three reviewers read the change, each from another side: what a stranger on the 
 
 **On mainnet, with two real devices.** At 11:30 UTC on 2 January 2027 a person, not a test program, approved a payment of our own test Safe on one device and then on a second one. The first signature was [kept on X Layer](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c) (818,673 gas), and 22 seconds later the payment [ran with both](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) (296,690 gas). `npm run verify` checks that the signature in the second transaction is the one that was kept in the first.
 
+## 2 January 2027: the front page rebuilt below the first screen
+
+**What was wrong with the page before.** Four AI critics read the live site, each from one side: a judge with two minutes, a treasury lead, a designer and a front-end engineer. The page explained the rule with three steps of text, where the product itself can show it. The proof came late, and the setup, the plans and the fair questions were thin or missing.
+
+**What was built.** "What would a thief have to steal?" lets the visitor take any of five keys and choose the rule. X Layer runs each theft on the real contracts and answers. The mainnet transactions come first, then four moments of setting it up on one sheet, the plans, and the answers to four fair questions. No package was added.
+
+**Round 1, our own look at five window sizes.** The headline broke in two and the main button left the screen as soon as Windows showed a real 15 px scrollbar. All widths now follow the page and not the window. The stamp was cut off on phones.
+
+**Round 2, three AI reviewers** on the production build: creative, use, engineering. 27 findings, some of them the same. The ones that mattered most:
+
+| Found | Now |
+|---|---|
+| With "Either phone", taking both phones said "It took all four" although three were enough. With "Both phones", the words said one line was empty and the order showed two | Each of the ten cases has its own words, and words that do not fit X Layer's answer are never shown |
+| The stamp lay on the signatures it judges | Clear of both at 390, 640, 820 and 1440 px, measured |
+| The keyboard lost its place after every step | The heading takes the focus |
+| If the worker with the keys failed once, "Try again" waited for ever | Every new try starts a new worker |
+| On a phone the reason stood below the screen | The order of the parts changed, and the page moves to the answer when it has to |
+| "X Layer answered again" was spoken when nothing had answered | Only after three real answers |
+
+**Round 3, after the changes.** The production build was walked again: tab order, space and arrow keys, 12 quick presses, an outage and the recovery, reduced motion, and the whole robbery on a phone. All passed. Whole-page pictures at 1440, 1100, 820 and 390 px show no sideways scroll. Between 1366 and 1920 px wide, with a real scrollbar, the headline stays on one line, the main button is on the screen and layout shift is at most 0.004. Scripts at first load went from 323 kB to 294 kB.
+
+Run on the final code: core 239/239, answers of the theft section 64/64, the page of a Safe 71/71, demo engine 11/11, checks of the live contracts 123/123. During the walks several browsers asked X Layer's public server at once, and it turned some requests away. The page asked again by itself, and the walks went on.
+
 ## Not checked
 
 - More than one real phone, or a real screen reader. Other phone sizes were emulated in Chrome.

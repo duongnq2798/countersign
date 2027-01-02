@@ -55,7 +55,9 @@ The headline is one line and exactly as wide as the paper under it: its size is 
 - The paper is the only gradient, with a paler version of it on the phone's screen, and it carries the only pattern. No shadows, no glow. One sheet has one gradient, also when it is torn or split into parts. The one cut-out is the perforation, because the order tears there.
 - The third line starts with an ✕, as on a paper form. It is the same mark as in the banner, and it stays empty until the countersignature.
 - The dialog that connects a wallet has a strip of the same paper as its head, and one list under it, parted by hairlines. On a phone it comes up from the bottom. A wallet without a picture gets its first letter.
-- No two neighbouring sections share a layout: a stage, a stack of slips, a close-up with notes, a rate list, a form.
+- No two neighbouring sections share a layout: a stage, a stack of slips, five keys over an order, four moments on one sheet, one priced sheet, questions, a form.
+- Below the questions to X Layer, every screen has paper on it.
+- Widths are measured from the page, never from the window (`100%` and `cqw`, not `100vw`): a window on Windows includes its scrollbar, and that broke the headline in two.
 
 ## Evidence
 
@@ -63,6 +65,15 @@ The headline is one line and exactly as wide as the paper under it: its size is 
 - What the visitor's browser can ask X Layer itself, it asks, with keys made on the spot. The block at which it began to ask stands above the answers. When X Layer is silent, the row says so and shows no result.
 - Results from earlier, by others or by us, stand under their own heading and in white, not in the lilac of a live answer.
 - No scores, no badges and no logos of others.
+
+## What would a thief have to steal?
+
+`src/steal.jsx` and `src/bench.js`. Five things lie above an order: two owner keys as tags, two phones, one paper slip. Each is a switch. What is stolen turns to paper and slides onto the order, and its signature is written on its own line.
+
+- The answer comes from X Layer. The code knows which story the keys tell, for the words only; it does not know who wins. If X Layer is silent, the section says so and offers another try.
+- Only the newest choice is answered. An answer to an earlier one is thrown away.
+- Under each answer stands one reason and, where there is one, the next thing worth trying. Three presses lead through the whole idea.
+- "Taken" is shown as plainly as "Refused". A page that only shows wins proves nothing.
 
 ## Header and footer
 
@@ -92,6 +103,10 @@ Only three events are strong: ink being signed, the stamp landing, and the money
 | Paid | 0.42 s after the stamp, the order tears off and the balances change |
 | Refused | The order snaps back, and the empty line turns red |
 | Paper key | Signing takes seconds, so the third line is written that slowly |
+| A key is stolen | It slides 22 px onto the order and tilts a little, and its line is signed |
+| The robbery's first press | Each key leans towards the order while its own signature is written |
+| A live answer | The words rise by 6 px, and a line runs once under the row. The row has its full height from the start, so nothing below it moves |
+| A refused order under the pointer | It pulls 7 px and holds: the lines stay whole in the gap. A paid one slides further away |
 | Approval | The visitor's thumb writes the third signature and turns the seal. Let go early and both run back |
 
 Nothing loops, nothing takes over scrolling, and no section waits for an animation before it can be read. No effect invents an answer: the stamp comes only after the node has replied.

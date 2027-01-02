@@ -11,7 +11,7 @@ export function workerPq() {
   w.onmessage = ({ data }) => { const p = open.get(data.id); open.delete(data.id); data.error ? p.reject(new Error(data.error)) : p.resolve(data.ok); };
   w.onerror = (e) => { open.forEach((p) => p.reject(new Error(e.message || 'worker'))); open.clear(); };
   const ask = (fn) => (arg) => new Promise((resolve, reject) => { open.set(++n, { resolve, reject }); w.postMessage({ id: n, fn, arg }); });
-  return { create: ask('create'), signMl: ask('signMl'), signSlh: ask('signSlh'), sample: ask('sample'), stop: () => w.terminate() };
+  return { create: ask('create'), signMl: ask('signMl'), signSlh: ask('signSlh'), second: ask('second'), signMl2: ask('signMl2'), sample: ask('sample'), stop: () => w.terminate() };
 }
 
 /**
@@ -99,11 +99,13 @@ export function Order({ t, demo, order, on: turned, made = true, funds, pen, mon
 
 // ------------------------------------------------------------------ what the visitor holds
 /** The two stolen keys. Before they exist (the mainnet demo makes them on the first press) the tags are blank. */
-export function Keys({ t, owners }) {
+export function Keys({ t, owners, press = 0 }) {
+  const beside = !useMedia('(max-width:900px)');
   return (
     <div className="keys">
       <h3>{t.stolen}</h3>
-      {[0, 1].map((i) => <div key={i} className="tag"><b>{t.key(i + 1)}</b><code>{owners ? owners[i].key : t.noKey}</code></div>)}
+      {/* each key leans towards the order while its own signature is written */}
+      {[0, 1].map((i) => <div key={i} className="tag"><motion.div key={press} className="lean" initial={false} animate={press && beside ? { x: [0, -16, 0] } : { x: 0 }} transition={{ duration: 0.5, delay: i * 0.38 }}><b>{t.key(i + 1)}</b><code>{owners ? owners[i].key : t.noKey}</code></motion.div></div>)}
       <p className="fine">{t.demoKeys}</p>
     </div>
   );
@@ -151,4 +153,4 @@ export function Phone({ t, demo, view, amount, busy, error, onApprove, buttonRef
   );
 }
 /** The paper key is 24 written words. Here they are only lines: these are not anyone's words. */
-const Words = () => <ol className="words" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <li key={i} style={{ '--l': `${38 + ((i * 37) % 45)}%` }} />)}</ol>;
+export const Words = () => <ol className="words" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <li key={i} style={{ '--l': `${38 + ((i * 37) % 45)}%` }} />)}</ol>;

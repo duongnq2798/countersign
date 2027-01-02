@@ -73,6 +73,20 @@ We studied how [CertiK](https://www.certik.com/) earns trust, not how it looks.
 
 Left out: security scores, badges, client logos and an "audited" mark. We have none of these to show. What CertiK shows as a picture of a report, we let the visitor run: the browser asks X Layer three questions and prints the answers.
 
+## 2 January 2027: the middle of the page
+
+Four AI reviewers looked at the live site without knowing of each other: creative direction, UX, motion, engineering. All of the first three named the same weak place. The robbery at the top was strong, and below it came two and a half screens of thin lines and grey text. The newest feature, a Safe that needs both approvers, was one sentence in the longest paragraph.
+
+| Question | Decision |
+|---|---|
+| A new look? | No. The paper, the lines from the real key and the dark desk are what people remember. The new parts are made of them |
+| What should the middle be? | Something the visitor does. They choose which keys a thief holds, and X Layer answers. A picture of two signatures would only have claimed it |
+| Could it be faked with a table of 64 answers? | It could, and nobody would notice. So it is not: each answer is a call to the real contracts, and `test/bench.mjs` holds all 64 against the rules in plain words |
+| Scroll effects for the steps? | No. Each step stands still, and the page can be read at any speed |
+| From the repositories | The line under a link that is drawn over a resting one (codrops/LineHoverStyles). Nothing else was needed, and no dependency was added |
+
+What changed in order: the refused theft opens the proof, the number of other people's Safes stands beside the heading, the theft question follows, then how to turn it on, then the price on paper with a button, then four fair questions.
+
 ## Constraints we kept
 
 - No new dependency.

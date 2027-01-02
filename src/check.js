@@ -4,7 +4,7 @@
 import { decodeFunctionResult, encodeFunctionData, getAddress, keccak256, parseAbi, zeroAddress } from 'viem';
 import * as C from '../core/countersign.js';
 import { CORE, MULTICALL } from '../core/live.js';
-import { EOA_POLICY, eoaPolicyAbi } from '../core/okx.js';
+import { EOA_POLICY, eoaPolicyAbi } from '../core/okx-policy.js';
 import { TOKENS } from '../core/tokens.js';
 
 const SENTINEL = '0x0000000000000000000000000000000000000001';

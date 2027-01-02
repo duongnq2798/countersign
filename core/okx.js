@@ -9,8 +9,7 @@ import { okxTypedData } from './countersign.js';
 import { mlDsaVerify } from './pqc.js';
 import { CHAIN_ID, contractSignature } from './safe-tx.js';
 
-export const EOA_POLICY = '0x97cfa1f04861fec1d3093caae908261fbe4e61ae';
-export const eoaPolicyAbi = parseAbi(['function isEoaSignDisabled(address) view returns (bool)']);
+export { EOA_POLICY, eoaPolicyAbi } from './okx-policy.js';
 /** OKX's soulbound token for accounts with a post-quantum key. Read only: whether someone has it, never a condition for anything. */
 export const PQ_SBT = '0xb6cfcef7bfa347e9976d2a22eec6b8e48002db04';
 export const pqSbtAbi = parseAbi(['function hasClaimed(address) view returns (bool)']);

@@ -1,5 +1,6 @@
 // The demo engine. Runs the real contracts against live X Layer state with eth_call; nothing is sent or stored.
 // Injected into that one call: our contracts' code, a step runner, and 5,000 USDT0 for the demo Safe.
+import { FUNDS } from './funds.js';
 import {
   concat, decodeErrorResult, decodeFunctionResult, encodeFunctionData, getAddress, hashTypedData, keccak256, size, stringToHex,
 } from 'viem';
@@ -10,7 +11,7 @@ import { USDT0, ZERO, abi, call, dec, enc, params, rpc, usdtSlot, word } from '.
 
 const FACTORY = '0x4e1DCf7AD4e460CfD30791CCC4F9c8a4f820ec67', SINGLETON = '0x29fcB43b46531BcA003ddC8FCB67FFE91900C762';
 const DEFAULT_HANDLER = '0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99', DRIVER = '0xd0000000000000000000000000000000000000aa';
-export const FUNDS = 5_000_000_000n;
+export { FUNDS };
 
 /** @param contracts src/contracts.json  @param pq an object with async create/signMl/signSlh */
 export async function createDemo(contracts, pq) {

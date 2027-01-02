@@ -4,14 +4,15 @@ import { PROOF, SAMPLE } from './console/sample.js';
 
 export const REPO = 'https://github.com/duongnq2798/countersign', X = 'https://x.com/countersign_pq', TX = 'https://www.oklink.com/x-layer/tx/';
 export const file = (path) => `${REPO}/blob/HEAD/${path}`;
+export const GUIDE = file('docs/USER_GUIDE.md'), FAQ = file('docs/FAQ.md');
 export const MODEL = file('docs/SECURITY.md'), SOURCE = `https://repo.sourcify.dev/196/${live.core}`;
 const on = (address) => `https://www.oklink.com/x-layer/address/${address}`, theft = PROOF.find(([k]) => k === 'theft')[1];
 
 /** The footer's columns: [key of the heading, [[key of the label, address]]]. Their words are in text.js, `frame`. */
 export const COLUMNS = [
-  ['product', [['app', '/app'], ['create', '/app#/new'], ['demo', '/live'], ['check', '/#check'], ['plans', '/#plans']]],
+  ['product', [['app', '/app'], ['create', '/app#/new'], ['demo', '/live'], ['check', '/#check'], ['setup', '/#setup'], ['plans', '/#plans']]],
   ['security', [['how', '/#how'], ['proof', '/#proof'], ['model', MODEL], ['qa', file('docs/QA_REPORT.md')]]],
   ['chain', [['contract', on(live.core)], ['handler', on(live.handler)], ['source', SOURCE], ['safe', on(SAMPLE)], ['theft', TX + theft]]],
-  ['code', [['repo', REPO], ['solidity', file('contracts/v2/Countersign.sol')], ['run', `${REPO}#run-it`], ['issue', `${REPO}/issues`]]],
+  ['code', [['repo', REPO], ['solidity', file('contracts/v2/Countersign.sol')], ['faq', file('docs/FAQ.md')], ['run', `${REPO}#run-it`], ['issue', `${REPO}/issues`]]],
   ['base', [['xlayer', 'https://web3.okx.com/xlayer'], ['safes', 'https://safe.global'], ['mldsa', 'https://csrc.nist.gov/pubs/fips/204/final'], ['slhdsa', 'https://csrc.nist.gov/pubs/fips/205/final']]],
 ];

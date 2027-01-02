@@ -6,7 +6,7 @@ import { COLUMNS, REPO, X } from './links.js';
 import { Cross, SIGNS } from './parts.jsx';
 import { text } from './text.js';
 
-const t = text.frame, SECTIONS = ['proof', 'how', 'plans', 'check'];
+const t = text.frame, SECTIONS = ['proof', 'how', 'setup', 'plans', 'check'];
 const Mark = ({ width = 6 }) => <svg viewBox="0 0 126 46" aria-hidden="true"><path d={SIGNS[2]} fill="none" stroke="currentColor" strokeWidth={width} strokeLinecap="round" /></svg>;
 export const Logo = () => <><Mark />Countersign</>;
 
@@ -16,8 +16,9 @@ const ICONS = [
 ];
 export const Icons = () => <span className="icons">{ICONS.map(([to, name, box, d]) => <a key={to} href={to} target="_blank" rel="noreferrer" aria-label={`${name} ${t.tab}`} title={name}><svg viewBox={box} aria-hidden="true"><path d={d} fill="currentColor" /></svg></a>)}</span>;
 
+export const NewTab = () => <span className="unseen"> {t.tab}</span>;
 /** A link to another site opens beside this one, and says so to someone who cannot see it happen. */
-const To = ({ href, children }) => (href.startsWith('/') ? <a href={href}>{children}</a> : <a href={href} target="_blank" rel="noreferrer">{children}<span className="unseen"> {t.tab}</span></a>);
+const To = ({ href, children }) => (href.startsWith('/') ? <a href={href}>{children}</a> : <a href={href} target="_blank" rel="noreferrer">{children}<NewTab /></a>);
 
 /** Which section is on the screen, for the front page only. */
 function useSection(home) {

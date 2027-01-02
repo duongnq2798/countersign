@@ -2,14 +2,16 @@
 import { bytesToHex } from 'viem';
 import { ML_DSA, SLH_DSA, mlDsaInput, mlDsaKey, slhDsaInput, slhDsaKey } from '../core/pqc.js';
 
-let phone, paper;
+let phone, paper, other;
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 export const pq = {
   create(seeds = { ml: random(32), slh: random(48) }) {
     phone = mlDsaKey(seeds.ml); paper = slhDsaKey(seeds.slh);
     return { ml: phone.publicKey, slh: paper.publicKey };
   },
-  signMl: (digest) => phone.sign(digest),
+  /** The key of a second phone. */
+  second() { other = mlDsaKey(random(32)); return other.publicKey; },
+  signMl: (digest) => phone.sign(digest), signMl2: (digest) => other.sign(digest),
   signSlh: (digest) => paper.sign(digest),
   /** A new key signs a random message once. `good` asks X Layer about that message, `bad` about the same one with its last digit changed. */
   sample(kind) {
