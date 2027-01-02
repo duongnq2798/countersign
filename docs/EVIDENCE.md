@@ -1,6 +1,6 @@
 # What happened on X Layer mainnet
 
-Every line links to its transaction. All of it is our own testing, except the Safe under [Who uses it](#who-uses-it).
+Every line links to its transaction. All of it is our own testing, except the Safes under [Who uses it](#who-uses-it).
 
 To check it without opening the links: `npm ci && npm run verify`. It needs no key and sends nothing.
 
@@ -63,6 +63,12 @@ On 2 January 2027 we made a Safe of our own, [`0xb558Cc96dE59A2EB965b36393A34CAA
 | 11:30:31 | [The other device finds that signature, adds its own, and the payment runs](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) | 0.00000742 |
 
 The contract's event names both keys: `signers` is 3, the first and the second bit. The two approvals were sent from two different accounts. [The receipt in the app](https://countersignpq.com/app#/0xb558Cc96dE59A2EB965b36393A34CAAa6eAAEAab/tx/0xd53c1801ca62abe0570d5cd9ba8b4fd879019b55662b5b42133280f230c3a392) reads it from X Layer again. That the keys were on two devices is our word.
+
+## Eight use cases
+
+On 2 January 2027, between 12:06 and 12:38 UTC, our script ran eight situations of a shared Safe, each in a new test Safe of our own: 47 transactions, 35 went through and 12 were refused by the contract, as intended. Every step with its transaction is in the [README](../README.md#eight-use-cases-run-on-mainnet), and [countersignpq.com/cases](https://countersignpq.com/cases) plays all of them through again on X Layer. The script held every key, those of the owners, of the phone, of the paper key and of the thief, so nothing here says that a person or a phone was there. Payday, the supplier and the two approvers were run twice, because the first run showed less than it could: the changed name and the changed address came after the rule was used up, and the kept approval was not the one that paid. The first runs stay in the file, under `earlier`. The record is [deployments/cases-196.json](../deployments/cases-196.json), the script [scripts/cases.mjs](../scripts/cases.mjs).
+
+`npm run test:cases` asks X Layer for each of them: did it end as we say, does it end the same way when it is run again at the block before, with the same reason, and is each approved transaction refused when its approval is left out? For the changed name and the changed address it also asks whether the right payment would have gone through at that moment. It would.
 
 ## Who uses it
 

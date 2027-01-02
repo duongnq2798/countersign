@@ -10,6 +10,7 @@ A second lock for a team's shared wallet on X Layer, OKX's blockchain.<br>It use
 <p align="center">
   <a href="https://countersignpq.com"><b>Rob a Safe in your browser</b></a> &nbsp;·&nbsp;
   <a href="https://countersignpq.com/live"><b>Rob a real one on mainnet</b></a> &nbsp;·&nbsp;
+  <a href="https://countersignpq.com/cases"><b>Eight use cases</b></a> &nbsp;·&nbsp;
   <a href="https://countersignpq.com/app"><b>Open the app</b></a> &nbsp;·&nbsp;
   <a href="https://youtu.be/yNEeNRB8yxY"><b>Watch the video</b></a> (94 s) &nbsp;·&nbsp;
   <a href="docs/USER_GUIDE.md">User guide</a> &nbsp;·&nbsp;
@@ -71,11 +72,170 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 |---|---|---|
 | [**Watch the video**](https://youtu.be/yNEeNRB8yxY) | 94 seconds, with English captions. The first theft in it is a simulation and the second is on mainnet. The app screens run on a private copy of X Layer | Nothing |
 | [**Rob a Safe on mainnet**](https://countersignpq.com/live) | You get a new Safe with money in it and both of its owner keys. Try to take the money. Then approve a payment. Half a minute, every step a real transaction, and we pay the fees. Your own phone can be the lock: scan a code, and the phone makes the approval key | Nothing |
+| [**Play eight use cases through again**](https://countersignpq.com/cases) | Payday, a lost phone, a thief with every owner key. We ran them on mainnet. One button has X Layer decide all of them once more, and you can try to pay from three of the Safes yourself | Nothing |
 | [**Rob any Safe in a simulation**](https://countersignpq.com/#check) | Paste the address of a Safe on X Layer. It is robbed with its own owners, contracts and balance, today and with Countersign on. Nothing is sent. Its page has a link to send to the other owners | Nothing |
 | [**Create your own**](https://countersignpq.com/app#/new) | Choose owners, write down the paper key, sign once. Protected from its first block | A wallet and about 0.00003 OKB |
 | [**Protect the Safe you have**](docs/USER_GUIDE.md#protect-a-safe-you-already-have) | Find it with your wallet, make the approval keys, and the owners sign one transaction. Address, owners and money stay | The owners' wallets and a little OKB |
 | [**Look at our test Safe**](https://countersignpq.com/app#/0x0fd93e1e27B2599207726e59456E13b76645c4da/history) | A theft with enough owner signatures that X Layer refused, then approved payments | Nothing |
-| **Check our claims** | `npm ci && npm run verify`: 123 checks against mainnet in under a minute, the Safes and payments of two outside users among them. No key, nothing is sent | Node.js |
+| **Check our claims** | `npm ci && npm run verify`: about 200 checks against mainnet in under a minute, the Safes and payments of two outside users and the eight use cases among them. No key, nothing is sent | Node.js |
+
+## Eight use cases, run on mainnet
+
+<!-- use cases: written by scripts/cases-docs.mjs -->
+
+We ran eight everyday situations of a shared Safe on X Layer mainnet: **47 real transactions, 35 went through and 12 were refused by the contract, as they should be.** These are our own test Safes and our own money, not users'. A script held all the keys: the owners', the phone's and the thief's. All network fees together were 0.000351 OKB.
+
+**[Open the page](https://countersignpq.com/cases)** to check it yourself: one button plays all 47 transactions through again on X Layer, from your browser, and in three of the Safes you can try a payment as if two owners had signed. Nothing is sent, and no wallet is needed. In the terminal: `npm run test:cases`.
+
+[![The eight use cases. Each tick is a transaction that went through, each cross one that was refused. The line below says that X Layer decides it the same way again](docs/images/cases.webp)](https://countersignpq.com/cases)
+
+✅ went through, ❌ refused by the contract. The first two of each are making the Safe and putting money in.
+
+| Use case | What was tried | What it proves | Its Safe |
+|---|---|---|---|
+| **[Payday](https://countersignpq.com/cases#payroll)** | ✅✅✅❌✅❌ | One approval covers this exact payroll, once a month. It covers no second run and no changed name. | [`0xB829…EF8e`](https://countersignpq.com/safe/0xB82902136cd585C7C8c729b7172381277043EF8e) |
+| **[A supplier with a budget](https://countersignpq.com/cases#supplier)** | ✅✅✅❌✅✅❌ | Inside the budget the owners are quick. Above it, or to another account, they need the phone again. | [`0x93D4…FB3f`](https://countersignpq.com/safe/0x93D48b21C86297FCa6187712dB7E9C67011fFB3f) |
+| **[Every owner key is stolen](https://countersignpq.com/cases#stolen)** | ✅✅❌❌❌✅ | Every owner key together could not move this money or switch the protection off. A made-up approval key did not help either. | [`0xA215…7580`](https://countersignpq.com/safe/0xA215fa3184241aCe0773b2C013758D15F5D47580) |
+| **[The phone is lost](https://countersignpq.com/cases#phone)** | ✅✅✅✅✅❌✅ | The 24 words on paper bring in a new phone. From then on the old one approves nothing. | [`0x6313…1115`](https://countersignpq.com/safe/0x6313D62BFf9d9a6d4359C22B60193A1bCf721115) |
+| **[Two people must agree](https://countersignpq.com/cases#pair)** | ✅✅❌✅✅ | One approval of two counts for nothing. The first one can wait on X Layer until the second person is ready. | [`0xC3a3…2628`](https://countersignpq.com/safe/0xC3a35343dD9B2F545b96A8072567dbE695922628) |
+| **[The owners were fooled](https://countersignpq.com/cases#refuse)** | ✅✅✅❌✅ | The phone shows who is really paid. After its no, even its own approval no longer counts for that payment. | [`0x1B12…38Ed`](https://countersignpq.com/safe/0x1B12F4adEec452aD39660f7F2d9148f2E41338Ed) |
+| **[The thief asks to leave](https://countersignpq.com/cases#exit)** | ✅✅✅❌✅✅ | Leaving without an approval needs a public wait, 30 days here. One approver ends it at once. | [`0x639A…aB6B`](https://countersignpq.com/safe/0x639A34EF2bcc2EaAE58E41Db8EEF80461cDDaB6B) |
+| **[Paying in a token](https://countersignpq.com/cases#token)** | ✅✅✅✅❌ | One approval can cover several calls, and a budget works in a token as it does in OKB. | [`0x3d43…1df9`](https://countersignpq.com/safe/0x3d438713A4f4d47D757152D177a5469D2a851df9) |
+
+Open a use case for its goal, every step with its transaction, and a picture of the result.
+
+<details>
+<summary><b>Payday</b>: Pay three people every month without taking out the phone each time.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:36:41 | The Safe is made and protected |  | ✅ Done | [`0x89560c2a…ff4188`](https://www.oklink.com/x-layer/tx/0x89560c2afbea951199c4b4105b0400097cc3c557339b7347bc0f5cf567ff4188) |
+| 12:36:46 | Money put in |  | ✅ Done | [`0xf400cbfb…176c61`](https://www.oklink.com/x-layer/tx/0xf400cbfbfdb359040719d8de05e727485c1429d0d144b511f5a8565a89176c61) |
+| 12:36:49 | The phone approves the payroll: once a month, for a year | Approved by the phone, ML-DSA-65 | ✅ Approved | [`0x34922970…d486ae`](https://www.oklink.com/x-layer/tx/0x3492297045d75e61423674fc49dc95311d663e9b2ce9fa1091ebdc5dbad486ae) |
+| 12:36:52 | Before payday: the same payroll with one name replaced | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0xb56aaa4a…d34f79`](https://www.oklink.com/x-layer/tx/0xb56aaa4a0d71065ca3c99bd2a2360ffaeecdd35600d7491eadc97a4a36d34f79) |
+| 12:36:54 | Payday. Two owners sign, and three people are paid | Approved in advance | ✅ Paid | [`0xaa1f6de1…f3fff5`](https://www.oklink.com/x-layer/tx/0xaa1f6de1a11d511cc4ca4a67f969f82a16ece21064c92258292acbd78cf3fff5) |
+| 12:36:56 | The same payroll a second time in January | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0xe528cfeb…5912e8`](https://www.oklink.com/x-layer/tx/0xe528cfeb158a692c1cde83f8afe6f92eef17886047829bbd470d2f29355912e8) |
+
+![Payday: the steps on the page, each played through on X Layer once more](docs/images/case-payroll.webp)
+
+</details>
+
+<details>
+<summary><b>A supplier with a budget</b>: Pay invoices the day they arrive, but never more than agreed.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:37:01 | The Safe is made and protected |  | ✅ Done | [`0xab8bd607…05b319`](https://www.oklink.com/x-layer/tx/0xab8bd607dd288636f1be85c9d0e6f2fce285130b4df666b42bcb7f560a05b319) |
+| 12:37:03 | Money put in |  | ✅ Done | [`0xdd5ce273…c096f8`](https://www.oklink.com/x-layer/tx/0xdd5ce2731e5e9d4aaeb50b83e1e376770ecee53d76d0def97dbf6102fac096f8) |
+| 12:37:09 | The phone approves 0.00002 OKB a week for one supplier | Approved by the phone, ML-DSA-65 | ✅ Approved | [`0x3914c22e…668cb6`](https://www.oklink.com/x-layer/tx/0x3914c22e0b8e800423d0bc2578da5815a6542bf06134f3210c3cdd7f37668cb6) |
+| 12:37:11 | “We have a new account”: invoice 1, to another address | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0x01b32de8…ba1756`](https://www.oklink.com/x-layer/tx/0x01b32de8d497c972d43581196d5a59d2580d26b64e2c3fbb8fa2ae0e54ba1756) |
+| 12:37:15 | Invoice 1, 0.000012 OKB | Approved in advance | ✅ Paid | [`0x6ba9aa3a…a17333`](https://www.oklink.com/x-layer/tx/0x6ba9aa3a4fe28fd29a2674b77abdbd02960a81d137281f5681e4c5edf5a17333) |
+| 12:37:38 | Invoice 2, 0.000008 OKB. The week’s budget is used up | Approved in advance | ✅ Paid | [`0xda2718cd…e60cd3`](https://www.oklink.com/x-layer/tx/0xda2718cd0b424cefc3d23b9c364424a30de9dc09a675d6d128c82b7eb7e60cd3) |
+| 12:37:40 | Invoice 3 in the same week | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0x6e73632a…67626c`](https://www.oklink.com/x-layer/tx/0x6e73632a92f7b481aa350bff391fb4bbb38bae6730ce9d54c15bc4536b67626c) |
+
+![A supplier with a budget: the steps on the page, each played through on X Layer once more](docs/images/case-supplier.webp)
+
+</details>
+
+<details>
+<summary><b>Every owner key is stolen</b>: Keep the money, although the thief can sign as the owners.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:06:18 | The Safe is made and protected |  | ✅ Done | [`0x5580605e…208047`](https://www.oklink.com/x-layer/tx/0x5580605ee53d974963822d390da2e14fe3c58fd7c013198d276026a41c208047) |
+| 12:06:20 | Money put in |  | ✅ Done | [`0xf5c2c903…86e949`](https://www.oklink.com/x-layer/tx/0xf5c2c9039b32e38733999570bbbf227176253a8907d672f727d97bab7086e949) |
+| 12:06:22 | The thief sends all the money out | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0x061377aa…3fc426`](https://www.oklink.com/x-layer/tx/0x061377aa0a9204ae946d3e7a2ebc55c05867d6c43dc0b212f486bed6ea3fc426) |
+| 12:06:24 | The thief switches the protection off | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0xf136e261…2bb3a1`](https://www.oklink.com/x-layer/tx/0xf136e26192628e9c6e4a69d32b6160f396a12715465cd68528ab6791c12bb3a1) |
+| 12:06:27 | The thief approves with a post-quantum key of their own | A key that was never enrolled | ❌ Refused<br>`BadSignature` | [`0xb0dff14e…d6cbd9`](https://www.oklink.com/x-layer/tx/0xb0dff14e84b702b172a8cbd949d023a08e3e1d9a7268601f6ce65063d4d6cbd9) |
+| 12:06:29 | The team moves 0.00003 OKB out to safety | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x9b3c1c82…9bc397`](https://www.oklink.com/x-layer/tx/0x9b3c1c82155175115c29b2ce48117b237a9ab97b93cf29952575aeaabb9bc397) |
+
+![Every owner key is stolen: the steps on the page, each played through on X Layer once more](docs/images/case-stolen.webp)
+
+</details>
+
+<details>
+<summary><b>The phone is lost</b>: Go on with a new phone, and make the old one worthless.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:06:32 | The Safe is made and protected |  | ✅ Done | [`0xf28a7bd2…9b70f9`](https://www.oklink.com/x-layer/tx/0xf28a7bd27edd30efd2b7b254c6e9b7871a3afdb9317af0cbc9b1cce7559b70f9) |
+| 12:06:34 | Money put in |  | ✅ Done | [`0xb30c999d…ab4096`](https://www.oklink.com/x-layer/tx/0xb30c999d632b5c38e9bb3012ab5449b9129b3dd0eb5f42fa498545d5d7ab4096) |
+| 12:06:36 | An ordinary payment with the first phone | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x29f4acb8…fa0daf`](https://www.oklink.com/x-layer/tx/0x29f4acb8c21944ecf05dc76c1a6945a902c7aae737c0b097bc6e43b57ffa0daf) |
+| 12:06:39 | The new phone’s public key is put on X Layer | Signed by the paper key, SLH-DSA, and the new phone, ML-DSA-65 | ✅ Done | [`0x706ba6b1…7e1ef7`](https://www.oklink.com/x-layer/tx/0x706ba6b1c2a400cfb61d63d768e8788fa7c4314e526befb832ec49bdad7e1ef7) |
+| 12:06:42 | The paper key approves the switch to the new phone | Approved by the paper key, SLH-DSA | ✅ Approved | [`0x68145347…c0b5c4`](https://www.oklink.com/x-layer/tx/0x6814534767785ca3688a47d644a61e8f29826c2cd1966d1f37939d6959c0b5c4) |
+| 12:06:44 | Somebody finds the old phone and approves a payment with it | The old phone’s key | ❌ Refused<br>`BadSignature` | [`0xf9ec203c…edd147`](https://www.oklink.com/x-layer/tx/0xf9ec203c362d85ce4b7029eb0cabce134105055f1a23d43e466217c8bbedd147) |
+| 12:06:46 | The new phone approves a payment | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x3326725b…dff37a`](https://www.oklink.com/x-layer/tx/0x3326725bd5cbf6a97666dcd3f1ad3afdede7ae65a759dc6db0870f1062dff37a) |
+
+![The phone is lost: the steps on the page, each played through on X Layer once more](docs/images/case-phone.webp)
+
+</details>
+
+<details>
+<summary><b>Two people must agree</b>: Let no single approver send money out, not even an honest one who was fooled.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:37:43 | The Safe is made and protected |  | ✅ Done | [`0xcd06fe9a…b3d6cb`](https://www.oklink.com/x-layer/tx/0xcd06fe9aa0177cc3fec4470059ef5e69e65d949f75db981e2097cc1550b3d6cb) |
+| 12:37:45 | Money put in |  | ✅ Done | [`0x45b7ce44…444174`](https://www.oklink.com/x-layer/tx/0x45b7ce4416efdc21a1ffe04ea3fdd9bf32143c93ebb9fcb56855195e23444174) |
+| 12:37:47 | One approver alone tries to send 0.00003 OKB | Only one of the two | ❌ Refused<br>`BadSignature` | [`0x4bf8d4eb…fdd3fd`](https://www.oklink.com/x-layer/tx/0x4bf8d4ebe782019cae0278ab3c02ddb869ac9b31182b8358522bf3a821fdd3fd) |
+| 12:37:49 | The first approval is kept on X Layer for the second person | Signed by one phone, ML-DSA-65 | ✅ Kept | [`0xdf0a5927…a475c4`](https://www.oklink.com/x-layer/tx/0xdf0a5927c8dbf6cad1c0bbe56bc4a565bf5566032e0e23d6972ae6a97ea475c4) |
+| 12:37:52 | The second approver finds it there, adds theirs, and the payment runs | Approved by both, twice ML-DSA-65 | ✅ Paid | [`0xbceec06e…8dc63e`](https://www.oklink.com/x-layer/tx/0xbceec06e9fe776c5560065685c1f3e9b5d1f6d9a1da30beb82005d42998dc63e) |
+
+We also did this by hand in the app, on two devices: the first approval was kept, [`0x9100feb7…e8c90c`](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c); the second device added its own and paid, [`0x646e569a…69378d`](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d).
+
+![Two people must agree: the steps on the page, each played through on X Layer once more](docs/images/case-pair.webp)
+
+</details>
+
+<details>
+<summary><b>The owners were fooled</b>: Stop a payment that two owners have already signed.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:07:00 | The Safe is made and protected |  | ✅ Done | [`0xf9535096…b914c4`](https://www.oklink.com/x-layer/tx/0xf95350965cadfaf9e3bffe2b28d5382486ae038e94a8e57bc29743861db914c4) |
+| 12:07:01 | Money put in |  | ✅ Done | [`0xb1640c7d…df9168`](https://www.oklink.com/x-layer/tx/0xb1640c7d7a8f28c6715c005c59e8916f4dfde2a9bb8c0488b4e0940cd4df9168) |
+| 12:07:03 | The phone says no to a payment to a stranger | Signed by one phone, ML-DSA-65 | ✅ Stopped | [`0x9e6d038c…f50f06`](https://www.oklink.com/x-layer/tx/0x9e6d038c37c45bda64fa074a7dc9b18783870090707e57525c4b8bfd6af50f06) |
+| 12:07:05 | The same payment again, now with the phone’s approval | Approved, but it was stopped before | ❌ Refused<br>`Refused` | [`0x2c6cfc97…32cfe7`](https://www.oklink.com/x-layer/tx/0x2c6cfc9748754e363f07dcf7e8b7ce52220db784ee7265c1cf8c24649532cfe7) |
+| 12:07:07 | The right payment, approved | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x48bdd82e…8920ea`](https://www.oklink.com/x-layer/tx/0x48bdd82ed7b149ef4ee30e5c1a9092eee6e9d5497f0b819f31afcfc2308920ea) |
+
+![The owners were fooled: the steps on the page, each played through on X Layer once more](docs/images/case-refuse.webp)
+
+</details>
+
+<details>
+<summary><b>The thief asks to leave</b>: Notice in time when somebody wants to remove the protection.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:07:11 | The Safe is made and protected |  | ✅ Done | [`0x1f0cf451…db0d19`](https://www.oklink.com/x-layer/tx/0x1f0cf451d0bada7bb2eb6b76ea14fdb8a4caf93566931ab2583e59c9d2db0d19) |
+| 12:07:13 | Money put in |  | ✅ Done | [`0x85e2c0d4…a1969c`](https://www.oklink.com/x-layer/tx/0x85e2c0d4e54cff9df4d3a7105a8a50f05ab856d5f608b227eadbe6aee7a1969c) |
+| 12:07:15 | With the owner keys, the thief asks to remove the protection | No approval | ✅ Waits | [`0x337a5a6a…bfc261`](https://www.oklink.com/x-layer/tx/0x337a5a6a12ad60cb93baa0cff65a16507eb8b4fe51813dd9c9007b13e7bfc261) |
+| 12:07:17 | The thief does not wait | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0xcfd989c6…f2b064`](https://www.oklink.com/x-layer/tx/0xcfd989c61adb9e027273c2fc2b2410e09e8d0b25500843bf96a2c206bdf2b064) |
+| 12:07:19 | The phone cancels the request | Signed by one phone, ML-DSA-65 | ✅ Cancelled | [`0x0f9130f7…1ebde2`](https://www.oklink.com/x-layer/tx/0x0f9130f725b6f753673f4dd6d13c3a491edcd05695ac46b8cf949034591ebde2) |
+| 12:07:21 | The team moves 0.00003 OKB out to safety | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x87b95d2b…4703f6`](https://www.oklink.com/x-layer/tx/0x87b95d2b135d23b9b7061c9583653b854769a31c36457cfa4b2a35b1254703f6) |
+
+![The thief asks to leave: the steps on the page, each played through on X Layer once more](docs/images/case-exit.webp)
+
+</details>
+
+<details>
+<summary><b>Paying in a token</b>: Use other contracts and tokens from the Safe, with the same rules.</summary>
+
+| UTC, 2027-01-02 | Step | Approval | Result | Transaction |
+|---|---|---|---|---|
+| 12:07:24 | The Safe is made and protected |  | ✅ Done | [`0x9fee76c3…07bed8`](https://www.oklink.com/x-layer/tx/0x9fee76c3008f78adf30eede1caae23decec6570fe8080e35934f83e5ef07bed8) |
+| 12:07:26 | Money put in |  | ✅ Done | [`0xb82f47a7…71389f`](https://www.oklink.com/x-layer/tx/0xb82f47a7f50d07d3cffee0d35d04dd291b339a4387b14f22cb71b26bba71389f) |
+| 12:07:27 | One approval, three calls: wrap OKB, pay a contractor in WOKB, set a monthly budget | Approved by the phone, ML-DSA-65 | ✅ Paid | [`0x7716db5e…aab0f6`](https://www.oklink.com/x-layer/tx/0x7716db5e6a7a0751287ea2087c71787a9831988f3e3f0efc59d93c60a3aab0f6) |
+| 12:07:29 | The next invoice, 0.000015 WOKB, inside the budget | Approved in advance | ✅ Paid | [`0x9300fc96…cc3d8c`](https://www.oklink.com/x-layer/tx/0x9300fc96c3bbac77bf518ca7c298fe1057d87d4bfaa6162183330ba8cccc3d8c) |
+| 12:07:31 | One more, above the budget | No approval | ❌ Refused<br>`PostQuantumApprovalRequired` | [`0xfacff722…b449a7`](https://www.oklink.com/x-layer/tx/0xfacff722eb7700a25b6571ef97deeb36b9dce3eaa9432e7f312efab6d3b449a7) |
+
+![Paying in a token: the steps on the page, each played through on X Layer once more](docs/images/case-token.webp)
+
+</details>
+
+How to read a refused transaction: it is on X Layer with the status "failed", because the contract stopped it. No money moved, and only the network fee was paid. `PostQuantumApprovalRequired` means that no approval was there, `BadSignature` that not enough of the right keys had signed, `Refused` that an approver had said no before. The full list with blocks, fees and addresses is in [deployments/cases-196.json](deployments/cases-196.json), and [scripts/cases.mjs](scripts/cases.mjs) is the script that ran it.
+
+<!-- use cases: end -->
 
 ## For reviewers
 
@@ -83,7 +243,7 @@ The rule is inside the Safe itself, as its guard. It does not matter which websi
 |---|---|
 | **Commercial use** | [Who it is for and how it earns](#who-it-is-for-and-how-it-earns). On 1 January 2027, 148 shared Safes that are not ours had moved something on X Layer in the 30 days before, and 40 held $1,000 or more (`npm run market` counts it again). Teams already pay Safe from 189 euros a month for tools around the same wallet |
 | **Users and activity** | A person who is not us made [a protected Safe](https://www.oklink.com/x-layer/tx/0x309800b8a35bb3e73fe7be6558323f857ecc3c68eee96838b4a2e604c668f520) on 1 January 2027, put their own money in and [approved a payment with ML-DSA-65](https://www.oklink.com/x-layer/tx/0x3c9c52a7ec9a210622dcb233f322e56e7f273d35f40c60215ef9f36803a73306). [All counts](#live-on-x-layer-mainnet): `npm run ledger` reads them from the chain and keeps other people's Safes, demo runs and our own apart |
-| **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
+| **Post-quantum integration** | Both of X Layer's verifiers decide whether money moves: ML-DSA-65 every day, SLH-DSA on paper. [Eight use cases](#eight-use-cases-run-on-mainnet) show it on mainnet, with the refusals. Works with owners who took OKX's post-quantum upgrade, and shows who holds its soulbound token. [Evidence](docs/EVIDENCE.md) |
 | **Complete and usable** | [Create a Safe](https://countersignpq.com/app#/new) and pay from it, or [rob one](https://countersignpq.com/live) in half a minute without a wallet. Or [see what stolen keys could take](https://countersignpq.com/#check) from any Safe on X Layer, by its address. [What was tested](docs/QA_REPORT.md) |
 
 ## What you get
@@ -197,7 +357,7 @@ We invited both. None of our accounts owns these Safes, made them or paid their 
 
 The explorer says it too: on both approved payments of the first test Safe it shows "This transaction uses an X Layer post-quantum signature". It does not say so on the refused theft, because there was none.
 
-[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 11:33 UTC, the contract protected 20 Safes: 2 that are not ours, 13 opened in the public demo and 5 of our own, with 18 post-quantum approvals: 2 theirs, 10 in the demo and 6 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
+[All transactions, with three runs of the public demo](docs/EVIDENCE.md). On 2 January 2027, at 12:38 UTC, the contract protected 31 Safes: 2 that are not ours, 13 opened in the public demo and 16 of our own, most of those for the use cases above. Together they made 31 post-quantum approvals: 2 theirs, 10 in the demo and 19 ours. `npm run ledger` counts again, from the chain, and keeps the three groups apart.
 
 ## Technology
 
@@ -244,10 +404,11 @@ Every command, other Safe versions, settings and a private copy of X Layer to wo
 | [`src`](src), [`app`](app) | The site, the demo and the app, and their pages |
 | [`relay`](relay) | The server that pays the demo's fees |
 | [`alerts`](alerts) | The Telegram alert service |
+| [`packages/sdk`](packages/sdk) | The SDK for other apps, bots and scripts, with examples |
 | [`test`](test), [`scripts`](scripts) | Attacks and checks. Build, deploy, verify, count |
 | [`docs`](docs) | [Architecture](docs/ARCHITECTURE.md), [security](docs/SECURITY.md), [API](docs/API.md), [evidence](docs/EVIDENCE.md), [QA report](docs/QA_REPORT.md), [design](docs/DESIGN_SYSTEM.md) |
 
-**Building on it?** One call, `level(safe)`, tells your contract or app whether a Safe is protected. [API](docs/API.md).
+**Building on it?** One call, `level(safe)`, tells your contract or app whether a Safe is protected. [API](docs/API.md). For more there is the [**Countersign SDK**](packages/sdk/README.md): read, explain, approve, set up and watch protected Safes from your own app, bot or script. It builds the calls and never sends them.
 
 ## Security and reliability
 

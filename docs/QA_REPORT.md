@@ -254,6 +254,26 @@ Three reviewers read the change, each from another side: what a stranger on the 
 
 **On mainnet, with two real devices.** At 11:30 UTC on 2 January 2027 a person, not a test program, approved a payment of our own test Safe on one device and then on a second one. The first signature was [kept on X Layer](https://www.oklink.com/x-layer/tx/0x9100feb7c99344a0c5bd46e4cc1105d11456692d4bfb0e5f0de37b43b1e8c90c) (818,673 gas), and 22 seconds later the payment [ran with both](https://www.oklink.com/x-layer/tx/0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d) (296,690 gas). `npm run verify` checks that the signature in the second transaction is the one that was kept in the first.
 
+## 2 January 2027: eight use cases on mainnet
+
+**What was built.** A script ran eight situations of a shared Safe on mainnet, and [countersignpq.com/cases](https://countersignpq.com/cases) shows them. Every transaction can be played through again on X Layer from the visitor's browser, those with an approval also without it, and three of the Safes can be paid from in a simulation.
+
+**Review.** Three AI reviewers on the finished page: is every sentence true, is the code right, and would a judge with two minutes understand it. 26 findings. The ones that mattered most:
+
+| Found | Now |
+|---|---|
+| The changed payroll and the changed supplier address were refused after the rule was used up, so the right payment would have been refused as well | Both were run again with new Safes, before the rule was used. A check asks X Layer whether the right payment would have gone through at that moment: yes |
+| The first approval that was kept on X Layer was not the one in the payment | Run again. The payment carries exactly the kept signature, and a check compares the two |
+| If a payment had also gone through without its approval, the page would have said nothing | That counts as a different answer, and the page says so |
+| A different answer was reported as "got no answer" | The two are counted apart. Tested with a false answer put in between |
+| Without a connection the button stayed busy for minutes | It gives up after about ten seconds |
+| A screen reader heard 63 messages during one run, and 31 links with the same name | One message, and each link names its step |
+| At 1000 px the header was too narrow for its links | The menu button takes over below 1100 px |
+
+**The footer** was rebuilt: what to do next, four columns, and a large signature at the end. Every link that leaves the site now carries an arrow, here and in the whole site. Checked at 1440, 900 and 390 px on `/`, `/cases`, `/live` and a Safe page: no arrow stands alone on a line, and nothing scrolls sideways.
+
+**The Countersign SDK** ([`packages/sdk`](../packages/sdk/README.md)) was built apart from this. 48 tests on private copies of X Layer and 6 on mainnet, which only read, pass. It was not tried in a browser, and it is not on npm.
+
 ## 2 January 2027: the front page rebuilt below the first screen
 
 **What was wrong with the page before.** Four AI critics read the live site, each from one side: a judge with two minutes, a treasury lead, a designer and a front-end engineer. The page explained the rule with three steps of text, where the product itself can show it. The proof came late, and the setup, the plans and the fair questions were thin or missing.

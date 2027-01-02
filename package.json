@@ -12,6 +12,7 @@
     "test:core": "node test/core.mjs",
     "test:create": "node test/create.mjs",
     "test:words": "node test/words.mjs",
+    "test:cases": "node test/cases.mjs && node scripts/cases-docs.mjs --check",
     "test:service": "node test/service.mjs",
     "ledger": "node scripts/ledger.mjs",
     "market": "node scripts/market.mjs",

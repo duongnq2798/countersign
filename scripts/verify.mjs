@@ -86,5 +86,6 @@ is('that Safe is protected right now', BigInt(await rpc('eth_call', [{ to: CORE,
 }
 
 script('7. A Safe whose owner took OKX’s post-quantum upgrade keeps working (simulated on live contracts, nothing sent)', 'test/upgraded-owner.mjs');
+script('8. The eight use cases on mainnet: every transaction is played through once more, and three budgets are tried (our own test Safes, nothing sent)', 'test/cases.mjs');
 console.log(`\n${n - bad}/${n} checks passed in ${Math.round((Date.now() - began) / 1000)} s`);
 process.exit(bad ? 1 : 0);

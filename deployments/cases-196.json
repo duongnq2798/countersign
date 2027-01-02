@@ -1,0 +1,613 @@
+{
+  "chainId": 196,
+  "countersign": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
+  "note": "Our own test Safes and our own money, run by scripts/cases.mjs. Not users.",
+  "payer": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+  "cases": {
+    "payroll": {
+      "safe": "0xB82902136cd585C7C8c729b7172381277043EF8e",
+      "round": 2,
+      "steps": {
+        "open": {
+          "tx": "0x89560c2afbea951199c4b4105b0400097cc3c557339b7347bc0f5cf567ff4188",
+          "gas": 1170318,
+          "fee": "0.000025746997170318",
+          "block": 80124365,
+          "at": 1798893401
+        },
+        "fund": {
+          "tx": "0xf400cbfbfdb359040719d8de05e727485c1429d0d144b511f5a8565a89176c61",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80124370,
+          "at": 1798893406
+        },
+        "rule": {
+          "tx": "0x3492297045d75e61423674fc49dc95311d663e9b2ce9fa1091ebdc5dbad486ae",
+          "gas": 201076,
+          "fee": "0.000004423672201076",
+          "block": 80124373,
+          "at": 1798893409
+        },
+        "changed": {
+          "tx": "0xb56aaa4a0d71065ca3c99bd2a2360ffaeecdd35600d7491eadc97a4a36d34f79",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 83769,
+          "fee": "0.000001842918083769",
+          "block": 80124376,
+          "at": 1798893412
+        },
+        "pay": {
+          "tx": "0xaa1f6de1a11d511cc4ca4a67f969f82a16ece21064c92258292acbd78cf3fff5",
+          "gas": 139211,
+          "fee": "0.000003062642139211",
+          "block": 80124378,
+          "at": 1798893414
+        },
+        "twice": {
+          "tx": "0xe528cfeb158a692c1cde83f8afe6f92eef17886047829bbd470d2f29355912e8",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 85512,
+          "fee": "0.000001881264085512",
+          "block": 80124380,
+          "at": 1798893416
+        }
+      },
+      "owners": [
+        "0x22487C4C294501c5c2549a4AfBf16b6c458180Ac",
+        "0xc37B5514a7a149c5Def27D485886d787d2551daA",
+        "0xE1Afa501dE3dFc13dD8Bd46F315B9b5E9BF6acB6"
+      ],
+      "pays": [
+        [
+          "0xcADC2E94f52F6B60208351169bb09599055F1534",
+          "10000000000000"
+        ],
+        [
+          "0xE7CBdE06C1bbF341f4b55Bc172155d5E0E164578",
+          "10000000000000"
+        ],
+        [
+          "0x073AeA6Dda39B8894069264a11Eac652Cb66f730",
+          "8000000000000"
+        ]
+      ],
+      "order": {
+        "period": "month",
+        "lastDay": 21185
+      }
+    },
+    "supplier": {
+      "safe": "0x93D48b21C86297FCa6187712dB7E9C67011fFB3f",
+      "round": 2,
+      "steps": {
+        "open": {
+          "tx": "0xab8bd607dd288636f1be85c9d0e6f2fce285130b4df666b42bcb7f560a05b319",
+          "gas": 1170126,
+          "fee": "0.000025742773170126",
+          "block": 80124385,
+          "at": 1798893421
+        },
+        "fund": {
+          "tx": "0xdd5ce2731e5e9d4aaeb50b83e1e376770ecee53d76d0def97dbf6102fac096f8",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80124387,
+          "at": 1798893423
+        },
+        "rule": {
+          "tx": "0x3914c22e0b8e800423d0bc2578da5815a6542bf06134f3210c3cdd7f37668cb6",
+          "gas": 187684,
+          "fee": "0.000004129048187684",
+          "block": 80124393,
+          "at": 1798893429
+        },
+        "bank": {
+          "tx": "0x01b32de8d497c972d43581196d5a59d2580d26b64e2c3fbb8fa2ae0e54ba1756",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 81104,
+          "fee": "0.000001784288081104",
+          "block": 80124395,
+          "at": 1798893431
+        },
+        "first": {
+          "tx": "0x6ba9aa3a4fe28fd29a2674b77abdbd02960a81d137281f5681e4c5edf5a17333",
+          "gas": 97061,
+          "fee": "0.000002135342097061",
+          "block": 80124399,
+          "at": 1798893435
+        },
+        "second": {
+          "tx": "0xda2718cd0b424cefc3d23b9c364424a30de9dc09a675d6d128c82b7eb7e60cd3",
+          "gas": 97061,
+          "fee": "0.000002135342097061",
+          "block": 80124422,
+          "at": 1798893458
+        },
+        "over": {
+          "tx": "0x6e73632a92f7b481aa350bff391fb4bbb38bae6730ce9d54c15bc4536b67626c",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 81835,
+          "fee": "0.000001800370081835",
+          "block": 80124424,
+          "at": 1798893460
+        }
+      },
+      "owners": [
+        "0x10119E50f5e52c6dF64Ef0dE9c4af6171C812163",
+        "0x5837D4F228B9F7Cef5B0E695669d66E08FdDaA92",
+        "0x8f4758b456A26AdCb917e07EF89f3102ecE9b435"
+      ],
+      "budget": {
+        "token": "0x0000000000000000000000000000000000000000",
+        "to": "0xcADC2E94f52F6B60208351169bb09599055F1534",
+        "cap": "20000000000000",
+        "period": "week",
+        "lastDay": 20910
+      }
+    },
+    "stolen": {
+      "safe": "0xA215fa3184241aCe0773b2C013758D15F5D47580",
+      "steps": {
+        "open": {
+          "tx": "0x5580605ee53d974963822d390da2e14fe3c58fd7c013198d276026a41c208047",
+          "gas": 1170006,
+          "fee": "0.000025740133170006",
+          "block": 80122542,
+          "at": 1798891578
+        },
+        "fund": {
+          "tx": "0xf5c2c9039b32e38733999570bbbf227176253a8907d672f727d97bab7086e949",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122544,
+          "at": 1798891580
+        },
+        "pay": {
+          "tx": "0x061377aa0a9204ae946d3e7a2ebc55c05867d6c43dc0b212f486bed6ea3fc426",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 81104,
+          "fee": "0.000001784288081104",
+          "block": 80122546,
+          "at": 1798891582
+        },
+        "remove": {
+          "tx": "0xf136e26192628e9c6e4a69d32b6160f396a12715465cd68528ab6791c12bb3a1",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 85740,
+          "fee": "0.00000188628008574",
+          "block": 80122548,
+          "at": 1798891584
+        },
+        "forge": {
+          "tx": "0xb0dff14e84b702b172a8cbd949d023a08e3e1d9a7268601f6ce65063d4d6cbd9",
+          "refused": "BadSignature",
+          "gas": 167240,
+          "fee": "0.00000367928016724",
+          "block": 80122551,
+          "at": 1798891587
+        },
+        "move": {
+          "tx": "0x9b3c1c82155175115c29b2ce48117b237a9ab97b93cf29952575aeaabb9bc397",
+          "gas": 167240,
+          "fee": "0.00000367928016724",
+          "block": 80122553,
+          "at": 1798891589
+        }
+      },
+      "owners": [
+        "0x8F25A825Ea92B43B43347d5594fE5BaA53a18eb5",
+        "0x5AB5372015366F6B094F2825c2fE82F696324431",
+        "0x931C4244891fFa8825Fa3dCC50d1B2153a43322f"
+      ]
+    },
+    "phone": {
+      "safe": "0x6313D62BFf9d9a6d4359C22B60193A1bCf721115",
+      "steps": {
+        "open": {
+          "tx": "0xf28a7bd27edd30efd2b7b254c6e9b7871a3afdb9317af0cbc9b1cce7559b70f9",
+          "gas": 1169946,
+          "fee": "0.000025738813169946",
+          "block": 80122556,
+          "at": 1798891592
+        },
+        "fund": {
+          "tx": "0xb30c999d632b5c38e9bb3012ab5449b9129b3dd0eb5f42fa498545d5d7ab4096",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122558,
+          "at": 1798891594
+        },
+        "before": {
+          "tx": "0x29f4acb8c21944ecf05dc76c1a6945a902c7aae737c0b097bc6e43b57ffa0daf",
+          "gas": 167330,
+          "fee": "0.00000368126016733",
+          "block": 80122560,
+          "at": 1798891596
+        },
+        "enroll": {
+          "tx": "0x706ba6b1c2a400cfb61d63d768e8788fa7c4314e526befb832ec49bdad7e1ef7",
+          "gas": 723954,
+          "fee": "0.000015926988723954",
+          "block": 80122563,
+          "at": 1798891599
+        },
+        "switch": {
+          "tx": "0x6814534767785ca3688a47d644a61e8f29826c2cd1966d1f37939d6959c0b5c4",
+          "gas": 350390,
+          "fee": "0.00000770858035039",
+          "block": 80122566,
+          "at": 1798891602
+        },
+        "found": {
+          "tx": "0xf9ec203c362d85ce4b7029eb0cabce134105055f1a23d43e466217c8bbedd147",
+          "refused": "BadSignature",
+          "gas": 167330,
+          "fee": "0.00000368126016733",
+          "block": 80122568,
+          "at": 1798891604
+        },
+        "after": {
+          "tx": "0x3326725bd5cbf6a97666dcd3f1ad3afdede7ae65a759dc6db0870f1062dff37a",
+          "gas": 167060,
+          "fee": "0.00000367532016706",
+          "block": 80122570,
+          "at": 1798891606
+        }
+      },
+      "owners": [
+        "0xbe90bC075a097BD302f3a1100BE0972352a7664b",
+        "0x1367937D7635b6Ce8691b49900eD38BDc17ffac7",
+        "0xd7368E15E7E0f91777c175e3a54De0D53B81d900"
+      ]
+    },
+    "pair": {
+      "safe": "0xC3a35343dD9B2F545b96A8072567dbE695922628",
+      "round": 2,
+      "steps": {
+        "open": {
+          "tx": "0xcd06fe9aa0177cc3fec4470059ef5e69e65d949f75db981e2097cc1550b3d6cb",
+          "gas": 1664738,
+          "fee": "0.000036624237664738",
+          "block": 80124427,
+          "at": 1798893463
+        },
+        "fund": {
+          "tx": "0x45b7ce4416efdc21a1ffe04ea3fdd9bf32143c93ebb9fcb56855195e23444174",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80124429,
+          "at": 1798893465
+        },
+        "one": {
+          "tx": "0x4bf8d4ebe782019cae0278ab3c02ddb869ac9b31182b8358522bf3a821fdd3fd",
+          "refused": "BadSignature",
+          "gas": 167150,
+          "fee": "0.00000367730016715",
+          "block": 80124431,
+          "at": 1798893467
+        },
+        "keep": {
+          "tx": "0xdf0a5927c8dbf6cad1c0bbe56bc4a565bf5566032e0e23d6972ae6a97ea475c4",
+          "gas": 818577,
+          "fee": "0.000018008694818577",
+          "block": 80124433,
+          "at": 1798893469
+        },
+        "both": {
+          "tx": "0xbceec06e9fe776c5560065685c1f3e9b5d1f6d9a1da30beb82005d42998dc63e",
+          "gas": 298740,
+          "fee": "0.00000657228029874",
+          "block": 80124436,
+          "at": 1798893472
+        }
+      },
+      "owners": [
+        "0xc3fd7Aa12ff65B77E578D75A57CA3FFE029ee418",
+        "0xD1A5e541F7Ff096adFd706074B56ce1d348EFcB4",
+        "0x53EC6cCcD0aE832A0Dd8D59406101FA227d311f9"
+      ]
+    },
+    "refuse": {
+      "safe": "0x1B12F4adEec452aD39660f7F2d9148f2E41338Ed",
+      "steps": {
+        "open": {
+          "tx": "0xf95350965cadfaf9e3bffe2b28d5382486ae038e94a8e57bc29743861db914c4",
+          "gas": 1170126,
+          "fee": "0.000025742773170126",
+          "block": 80122584,
+          "at": 1798891620
+        },
+        "fund": {
+          "tx": "0xb1640c7d7a8f28c6715c005c59e8916f4dfde2a9bb8c0488b4e0940cd4df9168",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122585,
+          "at": 1798891621
+        },
+        "say": {
+          "tx": "0x9e6d038c37c45bda64fa074a7dc9b18783870090707e57525c4b8bfd6af50f06",
+          "gas": 155680,
+          "fee": "0.00000342496015568",
+          "block": 80122587,
+          "at": 1798891623
+        },
+        "push": {
+          "tx": "0x2c6cfc9748754e363f07dcf7e8b7ce52220db784ee7265c1cf8c24649532cfe7",
+          "refused": "Refused",
+          "gas": 167150,
+          "fee": "0.00000367730016715",
+          "block": 80122589,
+          "at": 1798891625
+        },
+        "right": {
+          "tx": "0x48bdd82ed7b149ef4ee30e5c1a9092eee6e9d5497f0b819f31afcfc2308920ea",
+          "gas": 167180,
+          "fee": "0.00000367796016718",
+          "block": 80122591,
+          "at": 1798891627
+        }
+      },
+      "owners": [
+        "0x8Bf6A30d62aa21869c3ab437fCaEd985Dba8A76d",
+        "0xE989f47BE4C425dA80487f6D18DA868D39740450",
+        "0x26bf870a26c1F7b9237DE2c586C09F2683C69727"
+      ]
+    },
+    "exit": {
+      "safe": "0x639A34EF2bcc2EaAE58E41Db8EEF80461cDDaB6B",
+      "steps": {
+        "open": {
+          "tx": "0x1f0cf451d0bada7bb2eb6b76ea14fdb8a4caf93566931ab2583e59c9d2db0d19",
+          "gas": 1170198,
+          "fee": "0.000025744357170198",
+          "block": 80122595,
+          "at": 1798891631
+        },
+        "fund": {
+          "tx": "0x85e2c0d4e54cff9df4d3a7105a8a50f05ab856d5f608b227eadbe6aee7a1969c",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122597,
+          "at": 1798891633
+        },
+        "queue": {
+          "tx": "0x337a5a6a12ad60cb93baa0cff65a16507eb8b4fe51813dd9c9007b13e7bfc261",
+          "gas": 80369,
+          "fee": "0.000001768118080369",
+          "block": 80122599,
+          "at": 1798891635
+        },
+        "early": {
+          "tx": "0xcfd989c61adb9e027273c2fc2b2410e09e8d0b25500843bf96a2c206bdf2b064",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 84809,
+          "fee": "0.000001865798084809",
+          "block": 80122601,
+          "at": 1798891637
+        },
+        "veto": {
+          "tx": "0x0f9130f725b6f753673f4dd6d13c3a491edcd05695ac46b8cf949034591ebde2",
+          "gas": 154700,
+          "fee": "0.0000034034001547",
+          "block": 80122603,
+          "at": 1798891639
+        },
+        "move": {
+          "tx": "0x87b95d2b135d23b9b7061c9583653b854769a31c36457cfa4b2a35b1254703f6",
+          "gas": 167360,
+          "fee": "0.00000368192016736",
+          "block": 80122605,
+          "at": 1798891641
+        }
+      },
+      "owners": [
+        "0x591973E39EC886bfb1A9cb40bb0Da9b23B7ff2cc",
+        "0x1f70A9D31913c3B03Ab3710e4719990228Ed901E",
+        "0x93aF506aFBE48D6f87A3959d775006Fa1f340887"
+      ]
+    },
+    "token": {
+      "safe": "0x3d438713A4f4d47D757152D177a5469D2a851df9",
+      "steps": {
+        "open": {
+          "tx": "0x9fee76c3008f78adf30eede1caae23decec6570fe8080e35934f83e5ef07bed8",
+          "gas": 1169922,
+          "fee": "0.000025738285169922",
+          "block": 80122608,
+          "at": 1798891644
+        },
+        "fund": {
+          "tx": "0xb82f47a7f50d07d3cffee0d35d04dd291b339a4387b14f22cb71b26bba71389f",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122610,
+          "at": 1798891646
+        },
+        "wrap": {
+          "tx": "0x7716db5e6a7a0751287ea2087c71787a9831988f3e3f0efc59d93c60a3aab0f6",
+          "gas": 274833,
+          "fee": "0.000006046326274833",
+          "block": 80122611,
+          "at": 1798891647
+        },
+        "inside": {
+          "tx": "0x9300fc96c3bbac77bf518ca7c298fe1057d87d4bfaa6162183330ba8cccc3d8c",
+          "gas": 106490,
+          "fee": "0.00000234278010649",
+          "block": 80122613,
+          "at": 1798891649
+        },
+        "over": {
+          "tx": "0xfacff722eb7700a25b6571ef97deeb36b9dce3eaa9432e7f312efab6d3b449a7",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 85240,
+          "fee": "0.00000187528008524",
+          "block": 80122615,
+          "at": 1798891651
+        }
+      },
+      "owners": [
+        "0x55e657f25ACf3f429dD2C3A7Cf50C9a4FD278290",
+        "0xC574834FBc002A920b653F349874B25611D6Adf1",
+        "0x19d77BA7bef926865fe04f523BD2ac76E24d1641"
+      ],
+      "budget": {
+        "token": "0xe538905cf8410324e03A5A23C1c177a474D59b2b",
+        "to": "0xE7CBdE06C1bbF341f4b55Bc172155d5E0E164578",
+        "cap": "20000000000000",
+        "period": "month",
+        "lastDay": 20910
+      }
+    }
+  },
+  "thief": "0x1443bb1784645044911Ce3B2b7eB04193F6Cef23",
+  "earlier": {
+    "payroll": {
+      "safe": "0xFcb490B2173eeD6bCb821F8b47f3494BAA0100D2",
+      "steps": {
+        "open": {
+          "tx": "0xaa9351f80189932a59f275863db5d13328a764335482fdbe5772bb2509aa017d",
+          "gas": 1170162,
+          "fee": "0.000023403241170162",
+          "block": 80122045,
+          "at": 1798891081
+        },
+        "fund": {
+          "tx": "0x6e4658621be6ed71ad81f274b34e28cc99fb8a831ca4e97921ae964c4664bf66",
+          "gas": 27320,
+          "fee": "0.00000054640002732",
+          "block": 80122047,
+          "at": 1798891083
+        },
+        "rule": {
+          "tx": "0xfa4748236088e3f8a9ce880934dab396bc33e16ff13160c2ddd063722fc78fe9",
+          "gas": 201112,
+          "fee": "0.000004022240201112",
+          "block": 80122050,
+          "at": 1798891086
+        },
+        "pay": {
+          "tx": "0xe7539f173c0a8828c9199b900ed52b1ef796247003c109f31eb00e92a7547902",
+          "gas": 214223,
+          "fee": "0.000004712906214223",
+          "block": 80122519,
+          "at": 1798891555
+        },
+        "twice": {
+          "tx": "0xd128a13cf13cc88943f5c55b158b35c988834d1f76df5b56e235953cc23dd13c",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 85500,
+          "fee": "0.0000018810000855",
+          "block": 80122521,
+          "at": 1798891557
+        },
+        "changed": {
+          "tx": "0xaf74896dcedd42a2253d3b62500767192e42ea8ec075311e6f5fb9c950cca054",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 83769,
+          "fee": "0.000001842918083769",
+          "block": 80122523,
+          "at": 1798891559
+        }
+      }
+    },
+    "supplier": {
+      "safe": "0x5F87B2f170Ad3E203DC88Af77A70244b3127Dd90",
+      "steps": {
+        "open": {
+          "tx": "0x94a742262d45dedf20c3ff8aff5f91bf39a3d81f1ec092e51c7ed152cea7de37",
+          "gas": 1170078,
+          "fee": "0.000025741717170078",
+          "block": 80122527,
+          "at": 1798891563
+        },
+        "fund": {
+          "tx": "0x9a5faba4674c03c5b9a5f1152451c350b20054d98e5ca892ed6bc6102b52f867",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122529,
+          "at": 1798891565
+        },
+        "rule": {
+          "tx": "0x030c70f0e059f1d6b34e84ff0c22ded0abefaecead70650f85532b713237a635",
+          "gas": 187672,
+          "fee": "0.000004128784187672",
+          "block": 80122531,
+          "at": 1798891567
+        },
+        "first": {
+          "tx": "0x60ec079cb1491b602864b37dea5feb8c2f76cce02c1dfd19461aa923660abd41",
+          "gas": 97049,
+          "fee": "0.000002135078097049",
+          "block": 80122533,
+          "at": 1798891569
+        },
+        "second": {
+          "tx": "0xa367249d3fe47a0a35a5ac2e641ca751c72068d57c06632cf898840a5e2a816e",
+          "gas": 97061,
+          "fee": "0.000002135342097061",
+          "block": 80122535,
+          "at": 1798891571
+        },
+        "over": {
+          "tx": "0x0ac2e3e6565c66822c3f1094be9bc2f56404ca39b067022f938f77baf2219b8b",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 81847,
+          "fee": "0.000001800634081847",
+          "block": 80122537,
+          "at": 1798891573
+        },
+        "bank": {
+          "tx": "0x4eb45c1fbab3b53ed6d4913d471c4d4faf3696d5801a39eeb6a993ea96525f9f",
+          "refused": "PostQuantumApprovalRequired",
+          "gas": 81104,
+          "fee": "0.000001784288081104",
+          "block": 80122539,
+          "at": 1798891575
+        }
+      }
+    },
+    "pair": {
+      "safe": "0x1362829680C4bcA01c6990b1b7F0273fED0927e2",
+      "steps": {
+        "open": {
+          "tx": "0xef4a4a9228c1e630b157418b1e0bd3de0b145e4c0f2a9c22744cbcc398acca71",
+          "gas": 1664618,
+          "fee": "0.000036621597664618",
+          "block": 80122573,
+          "at": 1798891609
+        },
+        "fund": {
+          "tx": "0xf97d8ece409760b06b5c671ed2ad280aee7cd073efcabb22ed1993980c163b5d",
+          "gas": 27320,
+          "fee": "0.00000060104002732",
+          "block": 80122575,
+          "at": 1798891611
+        },
+        "one": {
+          "tx": "0xab8cfe51c93a2bb54dd4fb677d0f6f1b199330011d1f1b08242b4da3987ac040",
+          "refused": "BadSignature",
+          "gas": 167360,
+          "fee": "0.00000368192016736",
+          "block": 80122577,
+          "at": 1798891613
+        },
+        "keep": {
+          "tx": "0x367ef9f8ce89783e2be762916c418caccc50ea6c3c7913edc531f63fc950cd35",
+          "gas": 818673,
+          "fee": "0.000018010806818673",
+          "block": 80122579,
+          "at": 1798891615
+        },
+        "both": {
+          "tx": "0x02a05b61a627f6faa6099a69d07e921b3763bd492cd7dee4c6cb9df73e691c87",
+          "gas": 298950,
+          "fee": "0.00000657690029895",
+          "block": 80122581,
+          "at": 1798891617
+        }
+      }
+    }
+  }
+}

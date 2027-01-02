@@ -1,6 +1,6 @@
 {
  "core": "0x3Dfdc7B7766155ebD36a1461A370cBa77536Fc7e",
- "read": 80120569,
+ "read": 80124463,
  "safes": {
   "0x0fd93e1e27B2599207726e59456E13b76645c4da": {
    "protected": "2026-12-31",
@@ -236,9 +236,185 @@
     "tx": "0x646e569ab1189a61c96fd7b5fa204e13f8c1ae5198cf2f789c17b4cf0b69378d",
     "signers": "3"
    }
+  },
+  "0xFcb490B2173eeD6bCb821F8b47f3494BAA0100D2": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 1,
+   "exits": 0,
+   "left": "",
+   "tx": "0xaa9351f80189932a59f275863db5d13328a764335482fdbe5772bb2509aa017d",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0xfa4748236088e3f8a9ce880934dab396bc33e16ff13160c2ddd063722fc78fe9",
+    "signers": "1"
+   }
+  },
+  "0x5F87B2f170Ad3E203DC88Af77A70244b3127Dd90": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 2,
+   "exits": 0,
+   "left": "",
+   "tx": "0x94a742262d45dedf20c3ff8aff5f91bf39a3d81f1ec092e51c7ed152cea7de37",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x030c70f0e059f1d6b34e84ff0c22ded0abefaecead70650f85532b713237a635",
+    "signers": "1"
+   }
+  },
+  "0xA215fa3184241aCe0773b2C013758D15F5D47580": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0x5580605ee53d974963822d390da2e14fe3c58fd7c013198d276026a41c208047",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x9b3c1c82155175115c29b2ce48117b237a9ab97b93cf29952575aeaabb9bc397",
+    "signers": "1"
+   }
+  },
+  "0x6313D62BFf9d9a6d4359C22B60193A1bCf721115": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 3
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xf28a7bd27edd30efd2b7b254c6e9b7871a3afdb9317af0cbc9b1cce7559b70f9",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x3326725bd5cbf6a97666dcd3f1ad3afdede7ae65a759dc6db0870f1062dff37a",
+    "signers": "1"
+   }
+  },
+  "0x1362829680C4bcA01c6990b1b7F0273fED0927e2": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xef4a4a9228c1e630b157418b1e0bd3de0b145e4c0f2a9c22744cbcc398acca71",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x02a05b61a627f6faa6099a69d07e921b3763bd492cd7dee4c6cb9df73e691c87",
+    "signers": "3"
+   }
+  },
+  "0x1B12F4adEec452aD39660f7F2d9148f2E41338Ed": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xf95350965cadfaf9e3bffe2b28d5382486ae038e94a8e57bc29743861db914c4",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x48bdd82ed7b149ef4ee30e5c1a9092eee6e9d5497f0b819f31afcfc2308920ea",
+    "signers": "1"
+   }
+  },
+  "0x639A34EF2bcc2EaAE58E41Db8EEF80461cDDaB6B": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 1,
+   "left": "",
+   "tx": "0x1f0cf451d0bada7bb2eb6b76ea14fdb8a4caf93566931ab2583e59c9d2db0d19",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x87b95d2b135d23b9b7061c9583653b854769a31c36457cfa4b2a35b1254703f6",
+    "signers": "1"
+   }
+  },
+  "0x3d438713A4f4d47D757152D177a5469D2a851df9": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 1,
+   "exits": 0,
+   "left": "",
+   "tx": "0x9fee76c3008f78adf30eede1caae23decec6570fe8080e35934f83e5ef07bed8",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x7716db5e6a7a0751287ea2087c71787a9831988f3e3f0efc59d93c60a3aab0f6",
+    "signers": "1"
+   }
+  },
+  "0xB82902136cd585C7C8c729b7172381277043EF8e": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 1,
+   "exits": 0,
+   "left": "",
+   "tx": "0x89560c2afbea951199c4b4105b0400097cc3c557339b7347bc0f5cf567ff4188",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x3492297045d75e61423674fc49dc95311d663e9b2ce9fa1091ebdc5dbad486ae",
+    "signers": "1"
+   }
+  },
+  "0x93D48b21C86297FCa6187712dB7E9C67011fFB3f": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 2,
+   "exits": 0,
+   "left": "",
+   "tx": "0xab8bd607dd288636f1be85c9d0e6f2fce285130b4df666b42bcb7f560a05b319",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0x3914c22e0b8e800423d0bc2578da5815a6542bf06134f3210c3cdd7f37668cb6",
+    "signers": "1"
+   }
+  },
+  "0xC3a35343dD9B2F545b96A8072567dbE695922628": {
+   "from": "0xcA7425F218566a7823a7967EE23eE6E0F7c14F2D",
+   "protected": "2027-01-02",
+   "approvals": {
+    "2027-01-02": 1
+   },
+   "regular": 0,
+   "exits": 0,
+   "left": "",
+   "tx": "0xcd06fe9aa0177cc3fec4470059ef5e69e65d949f75db981e2097cc1550b3d6cb",
+   "last": {
+    "day": "2027-01-02",
+    "tx": "0xbceec06e9fe776c5560065685c1f3e9b5d1f6d9a1da30beb82005d42998dc63e",
+    "signers": "3"
+   }
   }
  },
- "at": "2027-01-02T11:33Z",
+ "at": "2027-01-02T12:38Z",
  "outside": [
   "0xae86507F54d817DDf59B610cd2A71FC6D1CD458E",
   "0x59f55d8e657D7139255c09578753EaA03988E2D8"

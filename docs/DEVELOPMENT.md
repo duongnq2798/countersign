@@ -25,7 +25,7 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 |---|---|---|
 | `npm run dev` | Site, demo and app, with reloading | |
 | `npm run build && npm start` | The version that is deployed, on port 4173 | |
-| `npm run verify` | Checks the live contracts, our transactions, and the Safes and payments of two outside users | Internet |
+| `npm run verify` | Checks the live contracts, our transactions, the eight use cases, and the Safes and payments of two outside users | Internet |
 | `npm run market` | Counts the shared Safes on X Layer that are in use, and those with $1,000 or more | Internet |
 | `npm run ledger` | Counts every Safe on the live contract | Internet |
 | `npm run diagrams` | Draws the pictures in `docs/diagrams` again | |
@@ -38,6 +38,7 @@ The site and the app need no settings and no key. The demo at `/live` runs again
 | `npm run test:live` | The demo, on one page and with a phone that makes the key, and everything its server refuses. Uses four ports from 8551 up, or from `PORT` | Internet |
 | `npm run test:alerts` | The alert service | |
 | `npm run test:v2:mutants` | Removes one defence at a time and expects the tests to fail | Internet, long |
+| `npm run test:cases` | Runs the 47 transactions of the use cases again at their own block, tries the budgets that the page lets a visitor try, and checks that the README says the same. `node scripts/cases-docs.mjs` writes that section | Internet |
 | `npm run test:words` | No text in the app is written over by another | |
 | `npm test` | The attack suite on the live contract's source, Safe 1.4.1. The first part of `test:v2` | Internet |
 | `npm run test:v1` | Version 1, not in use, kept for the record | Internet |

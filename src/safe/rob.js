@@ -9,6 +9,7 @@ import { GUARD_SLOT, ask, atBlock, holds, together } from '../check.js';
 
 const abi = parseAbi(['function getStorageAt(uint256,uint256) view returns (bytes)', 'function addOwnerWithThreshold(address,uint256)', 'function transfer(address,uint256)', 'function isOwner(address) view returns (bool)', 'function getThreshold() view returns (uint256)']);
 const YES = pad('0x1'), inMap = (type, key, slot) => keccak256(encodeAbiParameters([{ type }, { type: 'bytes32' }], [key, slot])), agreed = (owner, hash) => inMap('bytes32', hash, inMap('address', owner, pad('0x8')));
+export { agreed };
 /** Somebody who has never held anything, so whatever is there afterwards was stolen. */
 export const stranger = () => getAddress(toHex(crypto.getRandomValues(new Uint8Array(20))));
 

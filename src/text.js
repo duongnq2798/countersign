@@ -4,14 +4,14 @@ export const glue = (v) => (typeof v === 'string' ? v.replaceAll('X Layer', 'X\u
 export const text = glue({
   frame: {
     home: 'Countersign, front page', main: 'Main', skip: 'Skip to content', menu: 'Menu', app: 'Open app', github: 'GitHub', x: 'X', tab: '(opens in a new tab)',
-    nav: { live: 'Mainnet demo', proof: 'Proof', how: 'How it works', setup: 'Set it up', plans: 'Plans', check: 'Check a Safe' },
+    nav: { live: 'Mainnet demo', cases: 'Use cases', proof: 'Proof', how: 'How it works', setup: 'Set it up', plans: 'Plans', check: 'Check a Safe' },
     what: 'Post-quantum approval for the Safe your team already uses.',
-    heads: { product: 'Product', security: 'Security', chain: 'On X Layer', code: 'Open source', base: 'Built on' },
+    heads: { product: 'Product', security: 'Security', chain: 'On X Layer', code: 'Developers' }, ask: 'Give your Safe a second lock.', rob: 'Steal from one first', base: 'Built on', and: 'and',
     links: {
-      app: 'Open app', create: 'Create a protected Safe', demo: 'Mainnet demo', setup: 'Set it up', faq: 'Fair questions', check: 'Check a Safe', plans: 'Plans',
-      how: 'How it works', proof: 'Proof on mainnet', model: 'Security model and audit status', qa: 'Test report',
+      app: 'Open app', create: 'Create a protected Safe', demo: 'Mainnet demo', cases: 'Eight use cases', setup: 'Set it up', faq: 'Fair questions', check: 'Check a Safe', plans: 'Plans',
+      how: 'How it works', proof: 'Proof on mainnet', model: 'Security model, audit status', qa: 'Test report',
       contract: 'Countersign contract', handler: 'Signature handler', source: 'Verified source', safe: 'Our test Safe', theft: 'The refused theft',
-      repo: 'GitHub repository', solidity: 'Read the contract', run: 'Run the checks', issue: 'Report a problem',
+      repo: 'GitHub repository', solidity: 'Read the contract', sdk: 'Countersign SDK', run: 'Run the checks', issue: 'Report a problem',
       xlayer: 'X Layer', safes: 'Safe', mldsa: 'ML-DSA, FIPS 204', slhdsa: 'SLH-DSA, FIPS 205',
     },
     licence: 'MIT License', privacy: 'No cookies. No trackers.',
@@ -65,7 +65,7 @@ export const text = glue({
       paper: ['The paper key approved a payment.', 'Paid', 'SLH-DSA'],
       budget: ['The owners paid inside a budget approved once.', 'Paid', 'Nobody asked again'],
     },
-    on: 'X Layer mainnet', fee: (n) => `Fee ${n} OKB`, see: 'See the transaction', real: 'Open the mainnet demo',
+    on: 'X Layer mainnet', fee: (n) => `Fee ${n} OKB`, see: 'See the transaction', real: 'Open the mainnet demo', cases: 'Payday, a lost phone, a thief with every owner key: eight use cases, run on mainnet',
     ask: {
       h: 'Or ask X Layer yourself', d: 'Your browser asks X Layer directly, now. We are not in between.', holds: (n) => `. It holds ${n} OKB`, again: 'Ask again', wait: 'Asking…', notYet: 'Not asked yet', told: 'X Layer answered again.', fail: 'No answer. Ask again.', at: (b) => `Asked from block ${b} on`, before: 'Checked before you came',
       rows: {

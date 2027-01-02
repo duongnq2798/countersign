@@ -17,6 +17,6 @@ export function Ticket({ no, what, word, how, stub, see, tx, lines }) {
     <li className={no ? 'no' : ''}><a href={TX + tx} target="_blank" rel="noreferrer" ref={root} className={no && lines ? 'guarded' : ''}>
       {no && size && sheet?.own && <Threads sheet={size} lines={sheet} down={down} />}<span className="p-stub">{no && <Lines side="safe" sheet={size?.[0]} lines={sheet} on />}{stub.map((x, i) => (i ? <span key={x} data-clear>{x}</span> : <b key={x} data-clear>{x}</b>))}</span>
       <span className="p-face">{no && <Lines side="order" sheet={size?.[1]} lines={sheet} on />}<strong data-clear>{what}</strong>{no && <span className="p-lines" aria-hidden="true">{[0, 1].map((i) => <svg key={i} viewBox="0 0 126 46"><path d={SIGNS[i]} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>)}<i><Cross /></i></span>}
-            <span className="p-word"><b>{word}</b><em data-clear>{how}</em></span><u data-clear>{see}</u><NewTab /></span></a></li>
+            <span className="p-word"><b>{word}</b><em data-clear>{how}</em></span><u data-clear>{see}<NewTab /></u></span></a></li>
   );
 }

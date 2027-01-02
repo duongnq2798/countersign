@@ -143,6 +143,7 @@ function Proof({ t: all }) {
       <ul>{ours('theft')}
         {PAID && (([what, word, how]) => <Ticket {...{ what, word, how }} tx={PAID.tx} see={t.see} stub={[t.on, day(PAID.day)]} />)(t.theirsPaid(PAID.signers === '0'))}
         {['both', 'paper', 'budget'].map(ours)}</ul>
+      <p className="more-jobs"><a className="inline" href="/cases">{t.cases}</a></p>
       <Ask t={t.ask} />
       <div className="acts">{live.payer && <><a className="go" href="/live">{t.real}</a><span className="fine">{all.realNote}</span></>}<p className="fine self">{t.self[0]}<a href={REPO} target="_blank" rel="noreferrer">{t.self[1]}<NewTab /></a>{t.self[2]} <code>npm run verify</code>{t.self[3]}</p></div>
     </section>

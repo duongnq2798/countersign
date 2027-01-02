@@ -97,7 +97,7 @@ Two exceptions. An OKX account signs its own wrapper of the digest (`okxTypedDat
 | [`pqc.js`](../core/pqc.js), [`paper.js`](../core/paper.js) | The two post-quantum keys, through X Layer's SDK |
 | [`okx.js`](../core/okx.js) | OKX post-quantum accounts as approvers, and as owners of a Safe 1.5.0 |
 
-It is not published as a package. Copy it, or import it from a clone.
+For an app, a bot or a script there is a package built from these files: [the Countersign SDK](../packages/sdk/README.md). It reads, explains, approves, sets up and watches protected Safes, and has types. It is installed from a clone, not yet from npm.
 
 ## Events
 
