@@ -27,7 +27,7 @@ A payment needs both kinds. The 24 words belong to this app only. They are not t
 2. Add the other owners, and choose how many must sign.
 3. Press **Make my keys**. Write the 24 words on paper, in order. The app asks for three of them, to be sure.
 4. Choose a passphrase of at least 12 characters. It locks the approval key on this device. Press **Finish**.
-5. Check everything, then press **Sign and create**. Your wallet signs once and sends one transaction. X Layer's fee is about 0.00002 OKB.
+5. Check everything, then press **Sign and create**. Your wallet signs once and sends one transaction. X Layer's fee is about 0.00003 OKB.
 
 **Better: keep the approval key on a phone.** On a computer, press **Make the key on a phone** in step 3 instead.
 

@@ -9,9 +9,10 @@ import { draftOf, drafts, dropDraft, keepDraft, keepMade, madeHere } from './dra
 import { TOKENS } from '../../core/tokens.js';
 import { keysPublished, loadPolicy, loadSafe, switchedOff } from './net.js';
 import { takePurse } from './purse.js';
+import { BY_PHONE, Fuel, useFuel } from './Fuel.jsx';
 import { Fund } from './Fund.jsx';
 import { CheckWords } from './Order.jsx';
-import { Btn, CopyBtn, Hand, NoWallet, OKB, Status, atTitle, coarse, go, hold, link, linesOf, money, useTask } from './ui.jsx';
+import { Btn, CopyBtn, Hand, NoWallet, OKB, Status, about, atTitle, coarse, go, hold, link, linesOf, money, useTask } from './ui.jsx';
 import { canPasskey, createKey, job, keyFor } from './vault.js';
 
 const shuffle = (a) => { const r = a.map((w, i) => ({ w, i })); for (let i = r.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -78,10 +79,10 @@ function KeyMaker({ t, address, names, at, task, onKeys, onStep, other }) {
 export function Setup({ t, safe, wallet }) {
   const [begun, setBegun] = useState(false), task = useTask(t);
   // Offered only to an account that already took the post-quantum upgrade; any other could not answer.
-  const [okx, setOkx] = useState(false);
+  const [okx, setOkx] = useState(false), fuel = useFuel(wallet);
   useEffect(() => { let on = true; setOkx(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOkx(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
   if (safe.modules.length && safe.version !== '1.5.0') return <section className="page"><h1>{t.setup.h}</h1><p className="note strong">{t.state.modules}</p></section>;
-  if (!begun) return <section className="page setup"><Steps names={t.setup.steps} at={0} /><h1>{safe.on ? t.setup.hChange : t.setup.h}</h1><p className="lead">{t.setup.intro}</p><OnIos t={t} /><div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div>{!coarse() && <Hand t={t} url={link(safe.address, 'setup')} note={t.setup.onPhone} />}</section>;
+  if (!begun) return <section className="page setup"><Steps names={t.setup.steps} at={0} /><h1>{safe.on ? t.setup.hChange : t.setup.h}</h1><p className="lead">{t.setup.intro}</p><OnIos t={t} /><Fuel {...{ t, wallet, fuel }} cost={t.fuel.setup} later={wallet && t.fuel.later} /><div className="acts"><Btn onClick={() => setBegun(true)}>{t.setup.begin}</Btn></div>{!coarse() && <Hand t={t} url={link(safe.address, 'setup')} note={t.setup.onPhone} />}</section>;
   return <section className="page setup"><KeyMaker {...{ t, task }} address={safe.address} names={t.setup.steps} at={0} onStep={() => setBegun(false)}
     onKeys={async (k, st) => { onward(safe.address, 'on', await A.publishKeys(safe, k, wallet, st)); }}
     other={(paper) => okx && <div className="aside"><h2>{t.up.key}</h2><p>{t.up.keyD}</p>{safe.owners.includes(wallet.address) && <p className="note">{t.up.keyOwner}</p>}<div className="acts"><Btn quiet busy={task.busy} onClick={() => task.run(async (st) => { onward(safe.address, 'on', await A.publishOkx(safe, paper.words, paper.publicKey, wallet, st)); }, 'owner')}>{t.up.keyGo}</Btn></div></div>} /></section>;
@@ -104,7 +105,7 @@ export function TurnOn({ t, safe, policy, propose: Propose, ...p }) {
 // ------------------------------------------------------------------------------------------------------------ a new Safe
 /** Who owns it. The connected wallet is the first owner, because it signs the opening. */
 function Owners({ t, wallet, onWallet, onDone, busy }) {
-  const [more, setMore] = useState(['']), [need, setNeed] = useState(2), [off, setOff] = useState(false), [show, setShow] = useState(false), last = useRef(null);
+  const [more, setMore] = useState(['']), [need, setNeed] = useState(2), [off, setOff] = useState(false), [show, setShow] = useState(false), last = useRef(null), fuel = useFuel(wallet);
   useEffect(() => { let on = true; setOff(false); if (wallet) switchedOff([wallet.address]).then((l) => on && setOff(l.length > 0), () => {}); return () => { on = false; }; }, [wallet]);
   const filled = more.map((x) => x.trim()).filter(Boolean), bad = more.map((x) => x.trim() && !isAddress(x.trim(), { strict: /[a-f]/.test(x.trim().slice(2)) && /[A-F]/.test(x.trim().slice(2)) })), owners = wallet && !bad.some(Boolean) ? [wallet.address, ...filled.map((x) => getAddress(x.toLowerCase()))] : null;
   const byPhone = () => (ready ? onDone(owners, threshold, true) : setShow(true)), count = filled.length + 1, threshold = Math.min(need, count), problem = owners ? ownersProblem(owners, threshold) : '', ready = owners && !problem && !off;
@@ -118,8 +119,9 @@ function Owners({ t, wallet, onWallet, onDone, busy }) {
     <fieldset className="seg"><legend>{t.create.need}</legend>{count > 5 ? <select aria-label={t.create.need} value={threshold} onChange={(e) => setNeed(Number(e.target.value))}>{Array.from({ length: count }, (_, i) => <option key={i} value={i + 1}>{t.create.of(i + 1, count)}</option>)}</select> : Array.from({ length: count }, (_, i) => <button type="button" key={i} aria-pressed={threshold === i + 1} onClick={() => setNeed(i + 1)}>{t.create.of(i + 1, count)}</button>)}<p className="fine">{t.create.plus(threshold)}</p></fieldset>
     {count === 1 && <p className="note">{t.create.alone}</p>}{count > 1 && threshold === count && <p className="note">{t.create.all(count)}</p>}
     {show && !ready && <p className="oops" role="alert">{!wallet ? t.create.connectD : off ? t.create.switched : t.create.problem.address}</p>}
+    {wallet ? <Fuel {...{ t, wallet, fuel }} cost={t.fuel.create} later={t.fuel.later} /> : <p className="fine fuel">{t.fuel.create}</p>}
     <div className="acts"><button className="go" disabled={busy}>{t.setup.begin}</button></div>
-    {!coarse() && <div className="aside"><h2>{t.byPhone.h}</h2><p>{t.byPhone.d}</p><div className="acts"><Btn quiet busy={busy} onClick={byPhone}>{t.byPhone.go}</Btn></div></div>}
+    {!coarse() && <div className="aside"><h2>{t.byPhone.h}</h2><p>{t.byPhone.d}</p><p>{t.fuel.phone}{fuel.mine !== null && ` ${t.fuel.mine(about(fuel.mine, OKB))}`}</p><div className="acts"><Btn quiet busy={busy} onClick={byPhone}>{t.byPhone.go}</Btn></div></div>}
   </form>;
 }
 /**
@@ -127,7 +129,7 @@ function Owners({ t, wallet, onWallet, onDone, busy }) {
  * keys, and this page finds them on X Layer. The code carries the Safe's future address and the phone's small purse, nothing else.
  */
 function ByPhone({ t, wallet, onWallet, draft, found, onKeys }) {
-  const task = useTask(t), [paid, setPaid] = useState(draft.phone.paid), [policy, setPolicy] = useState(found || ''), [slow, setSlow] = useState(false), [no, setNo] = useState(false);
+  const task = useTask(t), [paid, setPaid] = useState(draft.phone.paid), [policy, setPolicy] = useState(found || ''), [slow, setSlow] = useState(false), [no, setNo] = useState(false), fuel = useFuel(wallet);
   const keep = (phone) => { const d = draftOf(draft.safe); if (d) keepDraft({ ...d, phone: { ...d.phone, ...phone } }); }, filled = () => { keep({ paid: true }); setPaid(true); };
   useEffect(() => { window.scrollTo(0, 0); atTitle(); }, [paid, policy, no]);
   useEffect(() => { let on = true; if (!paid) A.phonePaid(draft).then((yes) => on && yes && filled(), () => {}); return () => { on = false; }; }, [paid]);
@@ -148,7 +150,7 @@ function ByPhone({ t, wallet, onWallet, draft, found, onKeys }) {
   return <section className="page setup"><Steps names={t.byPhone.steps} at={policy ? 2 : 1} />
     {no ? <><h1>{t.byPhone.no}</h1><p className="lead">{t.byPhone.noD}</p><div className="acts"><Btn busy={task.busy} onClick={again}>{t.byPhone.noGo}</Btn><Btn quiet onClick={() => setNo(false)}>{t.back}</Btn></div><Status t={t} task={task} /></>
       : policy ? <><h1>{t.byPhone.same}</h1><p className="lead">{t.byPhone.sameD}</p><CheckWords policy={policy} /><p className="note">{t.byPhone.noWords}</p><div className="acts"><Btn onClick={() => onKeys(policy)}>{t.byPhone.yes}</Btn><Btn quiet onClick={() => setNo(true)}>{t.byPhone.no}</Btn></div></>
-        : !paid ? <><h1>{t.byPhone.pay}</h1><p className="lead">{t.byPhone.payD}</p><div className="acts"><Btn busy={task.busy} onClick={wallet ? pay : onWallet}>{wallet ? t.byPhone.payGo : t.wallet}</Btn><Btn quiet busy={task.busy} onClick={discard}>{t.byPhone.drop}</Btn></div><Status t={t} task={task} /></>
+        : !paid ? <><h1>{t.byPhone.pay}</h1><p className="lead">{t.byPhone.payD}</p>{fuel.mine !== null && fuel.mine < BY_PHONE && <Fuel {...{ t, wallet, fuel: { ...fuel, short: () => true } }} cost={t.fuel.phone} />}<div className="acts"><Btn busy={task.busy} onClick={wallet ? pay : onWallet}>{wallet ? t.byPhone.payGo : t.wallet}</Btn><Btn quiet busy={task.busy} onClick={discard}>{t.byPhone.drop}</Btn></div><Status t={t} task={task} /></>
           : <><h1>{t.byPhone.scan}</h1><p className="lead">{t.byPhone.scanD}</p><Hand t={t} url={link('phone', draft.safe, draft.phone.key)} note={t.byPhone.note} /><div className="status" aria-live="polite"><p className="work"><i />{slow ? t.byPhone.slow : t.byPhone.wait}</p></div><div className="acts"><Btn quiet onClick={discard}>{t.byPhone.drop}</Btn></div></>}
   </section>;
 }
@@ -188,14 +190,14 @@ function NotHere({ t, at }) {
 }
 /** Everything is ready: one signature and one transaction. This screen can be closed and opened again. */
 function Opening({ t, wallet, onWallet, draft }) {
-  const task = useTask(t), moved = wallet?.address !== draft.owners[0], finished = () => { dropDraft(draft.safe); go(draft.safe, 'ready'); };
+  const task = useTask(t), fuel = useFuel(wallet), moved = wallet?.address !== draft.owners[0], finished = () => { dropDraft(draft.safe); go(draft.safe, 'ready'); };
   // It may have been created already: in another tab, or by a transaction whose answer never arrived. Only its first
   // owner can turn protection on there, so a protected Safe is this one, even with newer keys.
   useEffect(() => { let on = true; loadSafe(draft.safe).then((s) => on && s?.on && (s.policy.address === draft.policy ? finished() : (dropDraft(draft.safe), go(draft.safe))), () => {}); return () => { on = false; }; }, [draft.safe]);
   const open = () => task.run(async (st) => { await A.openSafe(draft, wallet, st); finished(); }, 'owner');
   return <section className="page setup"><Steps names={draft.phone ? t.byPhone.steps : t.create.steps} at={draft.phone ? 3 : 4} /><h1>{t.create.review}</h1><p className="lead">{t.create.reviewD}</p>
     <dl className="facts"><div><dt>{t.create.address}</dt><dd><code>{draft.safe}</code><p className="fine">{t.create.notYet}</p></dd></div><div><dt>{t.create.owners}</dt><dd>{draft.owners.map((o, i) => <code key={o}>{o}{i === 0 && ` · ${t.create.you}`}</code>)}</dd></div><div><dt>{t.create.need}</dt><dd>{t.create.of(draft.threshold, draft.owners.length)}, {t.create.plusShort}</dd></div><div><dt>{t.safety.words}</dt><dd><CheckWords policy={draft.policy} /></dd></div></dl>
-    {moved && <p className="note strong">{t.create.moved(short(draft.owners[0]))}</p>}
+    {moved && <p className="note strong">{t.create.moved(short(draft.owners[0]))}</p>}{!moved && !task.fee && <Fuel {...{ t, wallet, fuel }} cost={t.fuel.open} quiet />}
     <div className="acts">{moved ? <Btn onClick={onWallet}>{t.wallet}</Btn> : <Btn busy={task.busy} onClick={open}>{t.create.go}</Btn>}</div><p className="fine">{t.create.fee} {t.create.saved}</p>
     <Status t={t} task={task} />
     <details className="again"><summary>{t.create.again}</summary><p>{t.create.againD}</p><Btn quiet busy={task.busy} onClick={() => { dropDraft(draft.safe); go('new'); }}>{t.create.againGo}</Btn></details></section>;
